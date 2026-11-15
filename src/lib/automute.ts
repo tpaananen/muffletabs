@@ -66,7 +66,7 @@ export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
   });
 }
 
-/** Unmutes an auto-muted tab that has reached an excluded site, unless "mute all" is active. */
+/** Unmutes an auto-muted tab that has reached an excluded website, unless "mute all" is active. */
 export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string, incognito: boolean): Promise<void> {
   return enqueue(async () => {
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
@@ -84,7 +84,7 @@ export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string,
 }
 
 /**
- * Unmutes every auto-muted tab that is already on an excluded site. Run when the exclusions, their
+ * Unmutes every auto-muted tab that is already on an excluded website. Run when the exclusions, their
  * private-window or localhost switch, or the "tabs" permission change, and after "mute all" is restored.
  * Tabs that have closed are dropped from the list.
  */

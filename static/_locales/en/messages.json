@@ -53,10 +53,10 @@
     "message": "Not in effect: the extension is not allowed to run in private windows. Set “Run in Private Windows” to Allow on the Details tab at the top of this page."
   },
   "exclusionsHeading": {
-    "message": "Except on these sites"
+    "message": "Except on these websites"
   },
   "exclusionsHint": {
-    "message": "A muted new tab is unmuted when it opens or navigates to one of these sites. $1 matches that site with or without $2, and $3 also matches all its subdomains. Local addresses may name a port, as in $4.",
+    "message": "A muted new tab is unmuted when it opens or navigates to one of these websites. $1 matches that website with or without $2, and $3 also matches all its subdomains. Local addresses may name a port, as in $4.",
     "description": "$1 to $4 are shown as code: example.com, www., *.example.com and localhost:3000"
   },
   "autoMuteExclusionsPrivate": {
@@ -66,26 +66,43 @@
     "message": "Turn on “In private windows” above to change this."
   },
   "exclusionInputLabel": {
-    "message": "Add a site",
+    "message": "Add a website",
     "description": "Label of the input for a new exception"
   },
-  "exclusionListHeading": {
-    "message": "Your sites",
-    "description": "Heading of the list of added exceptions"
-  },
   "exclusionsEmpty": {
-    "message": "No sites added yet."
+    "message": "No websites added yet."
   },
   "exclusionPlaceholder": {
     "message": "example.com or *.example.com"
   },
   "exclusionAdd": {
-    "message": "Add site",
+    "message": "Add website",
     "description": "Accessible label and tooltip of the add button"
   },
   "exclusionRemoveLabel": {
     "message": "Remove $1",
-    "description": "Accessible label; $1 is a site"
+    "description": "Accessible label; $1 is a website"
+  },
+  "exclusionColumnWebsite": {
+    "message": "Website",
+    "description": "Header of the exceptions table's sortable column"
+  },
+  "exclusionColumnRemove": {
+    "message": "Remove",
+    "description": "Header of the column with each website's remove button"
+  },
+  "exclusionsRemoveAll": {
+    "message": "Remove all websites"
+  },
+  "exclusionsRemoveAllQuestion": {
+    "message": "Remove all websites?",
+    "description": "Shown in place of the Remove all websites button, before the list is cleared"
+  },
+  "exclusionsRemoveAllConfirm": {
+    "message": "Remove all"
+  },
+  "exclusionsRemoveAllCancel": {
+    "message": "Cancel"
   },
   "exclusionEmpty": {
     "message": "Enter a domain, such as example.com."
@@ -101,7 +118,7 @@
     "message": "That domain is too long. A domain has at most 253 characters, and at most 63 between dots."
   },
   "exclusionWildcardTooBroad": {
-    "message": "“$1” would match too many sites. Put a full domain after the *, as in *.example.com.",
+    "message": "“$1” would match too many websites. Put a full domain after the *, as in *.example.com.",
     "description": "$1 is a wildcard for a whole top-level domain, such as *.com"
   },
   "tabAccessHeading": {
@@ -125,7 +142,7 @@
     "description": "Link to the tab access section at the top of the page"
   },
   "permissionDenied": {
-    "message": "Firefox needs access to tab addresses to recognise these sites. Nothing was added."
+    "message": "Firefox needs access to tab addresses to recognise these websites. Nothing was added."
   },
   "saveFailed": {
     "message": "The change could not be saved: $1",

@@ -1,7 +1,7 @@
 # MUTETABS
 
 A Firefox extension that keeps new tabs quiet until you want to hear them. New tabs are muted
-automatically, in normal and private windows as you choose, except on the sites you list: whole domains,
+automatically, in normal and private windows as you choose, except on the websites you list: whole domains,
 all their subdomains, or local development servers on `localhost`, either on every port or just one.
 The toolbar button mutes every tab at once and remembers which ones it muted, so pressing it again unmutes
 only those and tabs you muted yourself stay muted. Optional keyboard shortcuts do the same, and also mute or
@@ -12,13 +12,13 @@ unmute the active tab.
 - **Auto-mute new tabs**, with separate switches for normal and private windows (both on by default).
   Private tabs are only affected once the extension is allowed to run in private windows. With both off,
   the options page warns that nothing is muted and "Except on localhost" cannot be changed.
-- **Auto-mute exceptions**: list sites on the options page where auto-mute does not apply. `example.com`
-  matches that site with or without `www.`, `*.example.com` also matches every subdomain. Local addresses
+- **Auto-mute exceptions**: list websites on the options page where auto-mute does not apply. `example.com`
+  matches that website with or without `www.`, `*.example.com` also matches every subdomain. Local addresses
   may name a port: `localhost` matches every port, `localhost:3000` only that one. A wildcard for a
   whole top-level domain, such as `*.com`, is refused. "Except on localhost" (off by default) adds every
   local address at once: `localhost`, `*.localhost`, `127.0.0.0/8` and `[::1]`, on any port. A tab that
-  auto-mute muted is unmuted when it opens or navigates to a listed site, and is not muted again when it
-  leaves. Adding a site also unmutes auto-muted tabs that are already open on it. Tabs you muted yourself
+  auto-mute muted is unmuted when it opens or navigates to a listed website, and is not muted again when it
+  leaves. Adding a website also unmutes auto-muted tabs that are already open on it. Tabs you muted yourself
   stay muted, and while "mute all" is active exceptions wait until it is restored. Exceptions also apply in
   private windows unless you turn that off, "Except on localhost" included; the switch can be changed while
   private tabs are auto-muted.
@@ -50,7 +50,7 @@ policy blocks every network request from its own pages.
 
 Open it from *about:addons → Mute Tabs → Preferences*. It follows Firefox's light or dark theme.
 
-![Mute Tabs options page: auto-mute switches for normal and private windows, the site exceptions with the localhost option and a list of sites, and the keyboard shortcuts with their on/off switch](docs/screenshots/options-light.png#gh-light-mode-only)
+![Mute Tabs options page: auto-mute switches for normal and private windows, the website exceptions with the localhost option and a table of websites, and the keyboard shortcuts with their on/off switch](docs/screenshots/options-light.png#gh-light-mode-only)
 ![Mute Tabs options page in dark mode](docs/screenshots/options-dark.png#gh-dark-mode-only)
 
 Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"

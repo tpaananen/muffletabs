@@ -1,7 +1,7 @@
 :root {
   color-scheme: light dark;
-  /* An icon button: 1.1em icon, 0.25em padding above and below, 1px borders. */
-  --control-height: calc(1.6em + 2px);
+  /* An input with buttons attached: one line of text, 0.45em padding above and below, 1px borders. */
+  --field-height: calc(2.1em + 2px);
   --error: #c50042;
   --warning: #9a5200;
   /* Checkbox colors follow Firefox's own settings pages. The checkmark is a file: the CSP blocks data: images. */
@@ -12,6 +12,15 @@
   --checkbox-hover: rgba(207, 207, 216, 0.66);
   --checkbox-active: rgb(207, 207, 216);
   --checkmark: url("checkmark-light.svg");
+  /* Firefox's settings boxes, buttons and list rows; mixed with currentColor, so they follow the theme. */
+  --box-border: color-mix(in srgb, currentColor 41%, transparent);
+  --button-background: color-mix(in srgb, currentColor 7%, transparent);
+  --button-hover: color-mix(in srgb, currentColor 14%, transparent);
+  --button-active: color-mix(in srgb, currentColor 21%, transparent);
+  --row-hover: color-mix(in srgb, var(--accent) 15%, transparent);
+  /* The table's Remove column, which the add button above matches. */
+  --remove-column-width: 6em;
+  --header-background: color-mix(in srgb, currentColor 7%, Field);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -108,9 +117,15 @@ h3 {
   margin: 1em 0 0.3em;
 }
 
-h4 {
-  font-size: 0.95em;
-  margin: 1.2em 0 0.3em;
+/* Full width, so the shortcut inputs and their buttons sit at the right edge like the website table. */
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+td {
+  padding: 0.3em 0.6em 0.3em 0;
+  vertical-align: top;
 }
 
 #exclusionForm {
@@ -122,41 +137,239 @@ h4 {
   margin-bottom: 0.3em;
 }
 
-/* The input fills the row and the button keeps the input's height. */
+/*
+ * An input like Firefox's search fields, continued by its buttons: one box split by lines, like the
+ * website table's header. Used for adding a website and for each keyboard shortcut.
+ */
 .field-row {
   display: flex;
   align-items: stretch;
-  /* The same as between a site and its remove button below, so the buttons line up. */
-  gap: 0.25em;
 }
 
-#exclusionInput {
+.field-row input {
   font: inherit;
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
+  height: var(--field-height);
   margin: 0;
+  padding: 0.45em 0.6em;
+  border: 1px solid var(--box-border);
+  border-inline-end: none;
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
+  background: Field;
+  color: FieldText;
 }
 
-.field-row .icon-button {
-  margin: 0;
+.field-row input:focus-visible,
+.field-row input.recording {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
 }
 
-#exclusions {
-  list-style: none;
-  padding: 0;
+/* Shortcuts can be changed only while they are on; the input and its buttons fade together. */
+.field-row:has(:disabled) {
+  opacity: 0.6;
+}
+
+/* Buttons look like the ones in Firefox's settings. */
+.ff-button {
+  font: inherit;
+  font-weight: 600;
+  margin: 0;
+  padding: 0.45em 1em;
+  border: none;
+  border-radius: 4px;
+  background: var(--button-background);
+  color: inherit;
+  cursor: pointer;
+}
+
+.ff-button:hover {
+  background: var(--button-hover);
+}
+
+.ff-button:active {
+  background: var(--button-active);
+}
+
+.ff-button:disabled {
+  opacity: 0.4;
+  background: var(--button-background);
+  cursor: default;
+}
+
+.ff-button:focus-visible,
+.ghost-button:focus-visible,
+.sort-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ff-button.danger {
+  color: var(--error);
+}
+
+.field-row .ff-button {
+  box-sizing: border-box;
+  padding: 0 0.6em;
+  border: 1px solid var(--box-border);
+  border-radius: 0;
+  background: var(--header-background);
+}
+
+.field-row .ff-button + .ff-button {
+  border-inline-start: none;
+}
+
+.field-row .ff-button:last-child {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+
+.field-row .ff-button:hover {
+  background: color-mix(in srgb, currentColor 14%, Field);
+}
+
+.field-row .ff-button:active {
+  background: color-mix(in srgb, currentColor 21%, Field);
+}
+
+/* The group fades as a whole, see .field-row:has(:disabled). */
+.field-row .ff-button:disabled {
+  opacity: 1;
+  background: var(--header-background);
+}
+
+/* As wide as the Remove column below, its right border included, so the dividing lines meet. */
+#exclusionForm .ff-button {
+  width: calc(var(--remove-column-width) + 1px);
+}
+
+/* A fixed-height box that scrolls under its header, like Firefox's website lists. */
+.table-box {
+  height: 14em;
+  overflow-y: auto;
   margin: 0.5em 0;
+  border: 1px solid var(--box-border);
+  border-radius: 4px;
+  background: Field;
+  color: FieldText;
 }
 
-#exclusions li {
+.website-table {
+  table-layout: fixed;
+}
+
+.website-table th {
+  position: sticky;
+  top: 0;
+  padding: 0;
+  font-weight: normal;
+  text-align: start;
+  /* Opaque, so rows scrolling under the header stay hidden. */
+  background: var(--header-background);
+  border-bottom: 1px solid var(--box-border);
+}
+
+.website-table th + th {
+  border-inline-start: 1px solid var(--box-border);
+}
+
+.website-table th.remove-column {
+  padding: 0.45em 0.6em;
+  text-align: center;
+}
+
+.remove-column {
+  box-sizing: border-box;
+  width: var(--remove-column-width);
+  text-align: center;
+}
+
+.website-table td {
+  padding: 0.3em 0.6em;
+  vertical-align: middle;
+}
+
+.website-table tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.sort-button {
+  font: inherit;
   display: flex;
   align-items: center;
-  /* The same as between the input and the add button above, so the buttons line up. */
-  gap: 0.25em;
-  margin: 0.2em 0;
+  justify-content: space-between;
+  gap: 0.5em;
+  width: 100%;
+  margin: 0;
+  padding: 0.45em 0.6em;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-/* --control-height: an icon button's height, which the shortcut inputs and their labels match. */
+.sort-button:hover {
+  background: var(--button-hover);
+}
+
+.sort-indicator {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[aria-sort="descending"] .sort-indicator {
+  transform: rotate(180deg);
+}
+
+/* The remove button shows its background only when pointed at or focused. */
+.ghost-button {
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ghost-button:hover {
+  background: var(--button-hover);
+}
+
+.ghost-button:active {
+  background: var(--button-active);
+}
+
+#exclusionsEmpty {
+  margin: 0;
+  padding: 0.6em;
+}
+
+/* "Remove all websites", or the question that replaces it, at the right edge under the table. */
+.table-actions,
+.remove-all-confirm {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.table-actions [hidden] {
+  display: none;
+}
+
 .icon-button {
   font: inherit;
   display: inline-flex;
@@ -176,13 +389,8 @@ h4 {
   stroke-linejoin: round;
 }
 
-/*
- * Fills the row like the input above, so the remove buttons sit at the right edge under the add button.
- * options.ts shortens long patterns; the ellipsis here only catches ones that are still too wide.
- */
+/* options.ts shortens long patterns; the ellipsis here only catches ones that are still too wide. */
 .pattern {
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -256,55 +464,34 @@ h4 {
   margin: 0.1em 0 0;
 }
 
-/* Full width, so the shortcut inputs and their buttons sit at the right edge like the site list. */
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-td {
-  padding: 0.3em 0.6em 0.3em 0;
-  vertical-align: top;
-}
-
+/* Lined up with the shortcut field beside it. */
 td.description {
   width: 100%;
-  line-height: var(--control-height);
+  line-height: var(--field-height);
 }
 
-td.buttons {
+td.shortcut-cell {
   padding-inline-end: 0;
 }
 
-.shortcut {
-  font: inherit;
-  box-sizing: border-box;
-  height: var(--control-height);
-  margin: 0;
+.field-row input.shortcut {
+  flex: none;
   width: 12em;
   cursor: pointer;
 }
 
-.shortcut:disabled {
+.field-row input.shortcut:disabled {
   cursor: default;
-}
-
-.shortcut.recording {
-  outline: 2px solid AccentColor;
-}
-
-.buttons {
-  white-space: nowrap;
 }
 
 .error {
   color: var(--error);
   font-size: 0.9em;
   margin-top: 0.2em;
-  max-width: 14em;
 }
 
-/* After .error so the narrower width above does not apply here. */
-#exclusionForm .error {
-  max-width: none;
+/* Wraps within the field above instead of widening the column. */
+td .error {
+  width: 0;
+  min-width: 100%;
 }

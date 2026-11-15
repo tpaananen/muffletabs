@@ -53,14 +53,14 @@ describe("handleTabUpdated", () => {
     assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
   });
 
-  it("unmutes an auto-muted tab that navigates to an excluded site", async () => {
+  it("unmutes an auto-muted tab that navigates to an excluded website", async () => {
     const { tabs, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false });
     await handleTabUpdated(deps, 1, { url: "https://video.test/" }, { incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), []);
   });
 
-  it("keeps a private tab muted on an excluded site when exclusions are off in private windows", async () => {
+  it("keeps a private tab muted on an excluded website when exclusions are off in private windows", async () => {
     const { tabs, deps } = setup();
     deps.settings.data.autoMuteExclusionsPrivate = false;
     await autoMuteNewTab(deps, { id: 1, incognito: true });

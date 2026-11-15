@@ -1,4 +1,4 @@
-import { ExclusionKind, parseExclusion } from "../lib/exclusions.ts";
+import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
 import { MessageId } from "../lib/messages.ts";
 import {
   BOOLEAN_SETTING_KEYS,
@@ -185,8 +185,11 @@ function editExclusions(change: (current: string[]) => string[]): Promise<void> 
   });
 }
 
-/** Longest pattern shown in full; about what fits the list's column, see options.css. */
-const PATTERN_MAX_LENGTH = 36;
+/** Longest pattern shown in full; about what fits the table's Website column, see options.css. */
+const PATTERN_MAX_LENGTH = 56;
+
+/** Order of the exceptions table, toggled by its Website header; A to Z when the page opens. */
+let exclusionSort: SortDirection = SortDirection.Ascending;
 
 /**
  * Shows a pattern on one line. A long one loses its middle, so its start and
@@ -211,12 +214,13 @@ function showPattern(element: HTMLElement, pattern: string): void {
 async function renderExclusions(): Promise<void> {
   const settings = await getSettings(settingsStorage);
   const patterns = settings.autoMuteExclusions;
-  const list = byId<HTMLUListElement>(ElementId.ExclusionList);
+  const list = byId<HTMLTableSectionElement>(ElementId.ExclusionList);
   const template = byId<HTMLTemplateElement>(ElementId.ExclusionRow);
   const error = byId<HTMLElement>(ElementId.ExclusionError);
 
+  byId(ElementId.ExclusionSortHeader).setAttribute("aria-sort", exclusionSort);
   list.replaceChildren();
-  for (const pattern of patterns) {
+  for (const pattern of sortExclusions(patterns, exclusionSort)) {
     const row = template.content.cloneNode(true) as DocumentFragment;
     showPattern(select<HTMLElement>(row, `.${RowClass.Pattern}`), pattern);
     const remove = select<HTMLButtonElement>(row, `.${RowClass.Remove}`);
@@ -230,6 +234,9 @@ async function renderExclusions(): Promise<void> {
     list.append(row);
   }
   byId(ElementId.ExclusionsEmpty).hidden = patterns.length > 0;
+  byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll).disabled = patterns.length === 0;
+  // The list may have been emptied in another options page while this one was asking.
+  if (patterns.length === 0) closeRemoveAll(false);
 
   await renderTabAccess(settings);
 }
@@ -304,7 +311,52 @@ function initExclusions(): Promise<void> {
     })();
   });
 
+  byId(ElementId.ExclusionSort).addEventListener("click", () => {
+    exclusionSort = exclusionSort === SortDirection.Ascending ? SortDirection.Descending : SortDirection.Ascending;
+    renderExclusions().catch(console.error);
+  });
+
+  initRemoveAll(input, error);
   return renderExclusions();
+}
+
+/** Hides the "Remove all websites?" question and shows its button again, focused if `focus`. */
+function closeRemoveAll(focus: boolean): void {
+  const confirm = byId(ElementId.ExclusionsRemoveAllConfirm);
+  if (confirm.hidden) return;
+  const removeAll = byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll);
+  confirm.hidden = true;
+  removeAll.hidden = false;
+  if (focus) removeAll.focus();
+}
+
+/** "Remove all websites" asks first, in place: the list is saved at once and cannot be restored. */
+function initRemoveAll(input: HTMLInputElement, error: HTMLElement): void {
+  const removeAll = byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll);
+  const confirm = byId(ElementId.ExclusionsRemoveAllConfirm);
+
+  removeAll.addEventListener("click", () => {
+    removeAll.hidden = true;
+    confirm.hidden = false;
+    // The harmless answer, so pressing Enter again does not clear the list.
+    byId(ElementId.ExclusionsRemoveAllNo).focus();
+  });
+  byId(ElementId.ExclusionsRemoveAllNo).addEventListener("click", () => closeRemoveAll(true));
+  confirm.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeRemoveAll(true);
+    }
+  });
+  byId(ElementId.ExclusionsRemoveAllYes).addEventListener("click", () => {
+    editExclusions(() => [])
+      .then(() => {
+        error.hidden = true;
+        closeRemoveAll(false);
+        input.focus();
+      })
+      .catch((e: unknown) => showError(error, t(MessageId.SaveFailed, errorMessage(e))));
+  });
 }
 
 // --- Shortcuts ---

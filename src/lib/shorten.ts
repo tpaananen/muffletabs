@@ -2,7 +2,7 @@ const ELLIPSIS = "…";
 
 /**
  * Shortens text longer than `max` characters by cutting out its middle, so
- * both ends stay readable: for a domain the end names the site, the start
+ * both ends stay readable: for a domain the end names the website, the start
  * the subdomain. The result, ellipsis included, is `max` characters long.
  */
 export function shortenMiddle(text: string, max: number): string {

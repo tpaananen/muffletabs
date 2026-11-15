@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ExclusionKind, isCanonicalPattern, isExcluded, isLocalUrl, parseExclusion } from "../src/lib/exclusions.ts";
+import {
+  ExclusionKind,
+  isCanonicalPattern,
+  isExcluded,
+  isLocalUrl,
+  parseExclusion,
+  SortDirection,
+  sortExclusions,
+} from "../src/lib/exclusions.ts";
 
 function pattern(input: string): string | undefined {
   const result = parseExclusion(input);
@@ -197,5 +205,30 @@ describe("isLocalUrl", () => {
       assert.equal(isLocalUrl(url), false, url);
     }
     assert.equal(isLocalUrl(undefined), false);
+  });
+});
+
+describe("sortExclusions", () => {
+  it("puts a wildcard right after its domain", () => {
+    assert.deepEqual(sortExclusions(["*.example.com", "music.example.org", "example.com", "b.com"], SortDirection.Ascending), [
+      "b.com",
+      "example.com",
+      "*.example.com",
+      "music.example.org",
+    ]);
+  });
+
+  it("orders ports numerically", () => {
+    assert.deepEqual(sortExclusions(["localhost:10000", "localhost:8080", "localhost"], SortDirection.Ascending), [
+      "localhost",
+      "localhost:8080",
+      "localhost:10000",
+    ]);
+  });
+
+  it("reverses for descending and leaves the input as it was", () => {
+    const input = ["b.com", "a.com", "*.a.com"];
+    assert.deepEqual(sortExclusions(input, SortDirection.Descending), ["b.com", "*.a.com", "a.com"]);
+    assert.deepEqual(input, ["b.com", "a.com", "*.a.com"]);
   });
 });

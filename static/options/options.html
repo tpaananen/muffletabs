@@ -12,7 +12,7 @@
       <h2 id="tabAccessHeading" data-i18n="tabAccessHeading"></h2>
       <p data-i18n="tabAccessText"></p>
       <div class="notice-actions">
-        <button type="button" id="grantPermission" data-i18n="permissionAllow" aria-describedby="revokeHint"></button>
+        <button type="button" id="grantPermission" class="ff-button" data-i18n="permissionAllow" aria-describedby="revokeHint"></button>
         <span class="hint" id="revokeHint" data-i18n="tabAccessRevokeHint"></span>
       </div>
     </section>
@@ -57,25 +57,67 @@
         <label for="exclusionInput" class="field-label" data-i18n="exclusionInputLabel"></label>
         <div class="field-row">
           <input type="text" id="exclusionInput" data-i18n-placeholder="exclusionPlaceholder" spellcheck="false" />
-          <button type="submit" class="icon-button" data-i18n-aria-label="exclusionAdd" data-i18n-title="exclusionAdd">
+          <button
+            type="submit"
+            class="icon-button ff-button"
+            data-i18n-aria-label="exclusionAdd"
+            data-i18n-title="exclusionAdd"
+          >
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
           </button>
         </div>
         <div class="error" id="exclusionError" role="alert" hidden></div>
       </form>
-      <h4 id="exclusionListHeading" data-i18n="exclusionListHeading"></h4>
-      <p class="hint" id="exclusionsEmpty" data-i18n="exclusionsEmpty" hidden></p>
-      <ul id="exclusions" aria-labelledby="exclusionListHeading"></ul>
+      <!-- Laid out like the website lists in Firefox's settings, see options.css. -->
+      <div class="table-box">
+        <table class="website-table" aria-labelledby="exclusionsHeading">
+          <thead>
+            <tr>
+              <th id="exclusionSortHeader" aria-sort="ascending">
+                <button type="button" id="exclusionSort" class="sort-button">
+                  <span data-i18n="exclusionColumnWebsite"></span>
+                  <svg class="sort-indicator" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
+                </button>
+              </th>
+              <th class="remove-column" data-i18n="exclusionColumnRemove"></th>
+            </tr>
+          </thead>
+          <tbody id="exclusions"></tbody>
+        </table>
+        <p class="hint" id="exclusionsEmpty" data-i18n="exclusionsEmpty" hidden></p>
+      </div>
+      <div class="table-actions">
+        <button type="button" id="exclusionsRemoveAll" class="ff-button" data-i18n="exclusionsRemoveAll"></button>
+        <!-- Asks before clearing the list: changes are saved at once, there is no dialog to cancel. -->
+        <div
+          class="remove-all-confirm"
+          id="exclusionsRemoveAllConfirm"
+          role="group"
+          aria-labelledby="exclusionsRemoveAllQuestion"
+          hidden
+        >
+          <span id="exclusionsRemoveAllQuestion" data-i18n="exclusionsRemoveAllQuestion"></span>
+          <button
+            type="button"
+            id="exclusionsRemoveAllYes"
+            class="ff-button danger"
+            data-i18n="exclusionsRemoveAllConfirm"
+          ></button>
+          <button type="button" id="exclusionsRemoveAllNo" class="ff-button" data-i18n="exclusionsRemoveAllCancel"></button>
+        </div>
+      </div>
     </section>
 
     <template id="exclusionRow">
-      <li>
-        <span class="pattern"></span>
-        <!-- Its label and tooltip name the site, see renderExclusions(). -->
-        <button type="button" class="remove icon-button">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5" /></svg>
-        </button>
-      </li>
+      <tr>
+        <td class="pattern"></td>
+        <td class="remove-column">
+          <!-- Its label and tooltip name the website, see renderExclusions(). -->
+          <button type="button" class="remove icon-button ghost-button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5" /></svg>
+          </button>
+        </td>
+      </tr>
     </template>
 
     <section>
@@ -95,18 +137,19 @@
     <template id="shortcutRow">
       <tr>
         <td class="description"></td>
-        <td>
-          <input type="text" class="shortcut" readonly />
+        <td class="shortcut-cell">
+          <!-- The buttons continue the input, like the add website field. -->
+          <div class="field-row">
+            <input type="text" class="shortcut" readonly />
+            <!-- Their labels and tooltips name the command, see bindShortcutRow(). -->
+            <button type="button" class="reset icon-button ff-button">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 3.4v3.6h3.6M3.1 10a5.4 5.4 0 1 0 1.28-5.62L1.6 7" /></svg>
+            </button>
+            <button type="button" class="clear icon-button ff-button">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+            </button>
+          </div>
           <div class="error" role="alert" hidden></div>
-        </td>
-        <td class="buttons">
-          <!-- Their labels and tooltips name the command, see bindShortcutRow(). -->
-          <button type="button" class="reset icon-button">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 3.4v3.6h3.6M3.1 10a5.4 5.4 0 1 0 1.28-5.62L1.6 7" /></svg>
-          </button>
-          <button type="button" class="clear icon-button">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-          </button>
         </td>
       </tr>
     </template>

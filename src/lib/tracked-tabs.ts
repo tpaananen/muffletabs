@@ -9,7 +9,7 @@ import type { StorageArea } from "./settings.ts";
 export const TrackedList = {
   /** Tabs that "mute all" muted and will unmute again. */
   GloballyMuted: "globallyMutedTabIds",
-  /** Tabs that auto-mute muted; only these are unmuted when they reach an excluded site. */
+  /** Tabs that auto-mute muted; only these are unmuted when they reach an excluded website. */
   AutoMuted: "autoMutedTabIds",
 } as const;
 

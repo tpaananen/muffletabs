@@ -119,3 +119,25 @@ export function isExcluded(url: string | undefined, patterns: readonly string[])
   const port = effectivePort(parsed);
   return patterns.some((pattern) => matches(host, port, pattern));
 }
+
+/** Order of the exceptions table; the values are those of aria-sort. */
+export const SortDirection = {
+  Ascending: "ascending",
+  Descending: "descending",
+} as const;
+
+export type SortDirection = (typeof SortDirection)[keyof typeof SortDirection];
+
+const collator = new Intl.Collator(undefined, { numeric: true });
+
+/**
+ * Sorts patterns by their domain, so "*.example.com" sits right after "example.com", and ports in
+ * numeric order. Returns a new array.
+ */
+export function sortExclusions(patterns: readonly string[], direction: SortDirection): string[] {
+  const domain = (pattern: string) => (pattern.startsWith(WILDCARD) ? pattern.slice(WILDCARD.length) : pattern);
+  const sorted = [...patterns].sort(
+    (a, b) => collator.compare(domain(a), domain(b)) || Number(a.startsWith(WILDCARD)) - Number(b.startsWith(WILDCARD)),
+  );
+  return direction === SortDirection.Descending ? sorted.reverse() : sorted;
+}

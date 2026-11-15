@@ -138,7 +138,7 @@ describe("autoMuteNewTab", () => {
     assert.deepEqual(mutedIds(tabs.tabs), []);
   });
 
-  it("mutes a private tab on an excluded site when exclusions are off in private windows", async () => {
+  it("mutes a private tab on an excluded website when exclusions are off in private windows", async () => {
     const { tabs, session, deps } = setup();
     deps.settings.data.autoMuteExclusionsPrivate = false;
     await autoMuteNewTab(deps, { id: 1, incognito: true, url: "https://video.test/" });
@@ -147,7 +147,7 @@ describe("autoMuteNewTab", () => {
     assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
   });
 
-  it("mutes local tabs like any other site by default", async () => {
+  it("mutes local tabs like any other website by default", async () => {
     const { tabs, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false, url: "http://localhost:3000/" });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
@@ -173,7 +173,7 @@ describe("autoMuteNewTab", () => {
 describe("isAutoMuteLifted", () => {
   const settings = { autoMuteExclusions: ["video.test"], autoMuteExclusionsPrivate: true, autoMuteExclusionsLocalhost: false };
 
-  it("lifts auto-mute on excluded sites only", () => {
+  it("lifts auto-mute on excluded websites only", () => {
     assert.equal(isAutoMuteLifted("https://video.test/", false, settings), true);
     assert.equal(isAutoMuteLifted("https://example.org/", false, settings), false);
     assert.equal(isAutoMuteLifted("http://localhost:3000/", false, settings), false);
@@ -199,7 +199,7 @@ describe("isAutoMuteLifted", () => {
 });
 
 describe("unmuteIfExcluded", () => {
-  it("unmutes an auto-muted tab that reaches an excluded site, once", async () => {
+  it("unmutes an auto-muted tab that reaches an excluded website, once", async () => {
     const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false });
     await unmuteIfExcluded(deps, 1, "https://example.org/", false);
