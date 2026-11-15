@@ -1,0 +1,62 @@
+/**
+ * Auto-mute exclusions are host patterns. "example.com" matches that host and
+ * "*.example.com" matches it plus every subdomain. A leading "www." is ignored
+ * on both sides, so "example.com" also matches "www.example.com".
+ */
+
+export type ExclusionResult = { kind: "pattern"; pattern: string } | { kind: "invalid"; reason: string };
+
+const WILDCARD = "*.";
+
+function invalid(reason: string): ExclusionResult {
+  return { kind: "invalid", reason };
+}
+
+/** Drops a leading "www." unless that would leave a bare top-level domain. */
+function stripWww(host: string): string {
+  const rest = host.startsWith("www.") ? host.slice(4) : host;
+  return rest.includes(".") ? rest : host;
+}
+
+/** True for http(s) addresses. The URL parser always lower-cases the scheme. */
+function isWebUrl(url: URL | null): url is URL {
+  return url?.protocol === "http:" || url?.protocol === "https:";
+}
+
+function normaliseHost(hostname: string): string {
+  return stripWww(hostname.replace(/\.$/, ""));
+}
+
+/** Validates user input and returns the pattern to store. Accepts pasted URLs. */
+export function parseExclusion(input: string): ExclusionResult {
+  const trimmed = input.trim();
+  let text = trimmed.toLowerCase();
+  if (!text) return invalid("Enter a domain, such as example.com.");
+
+  const wildcard = text.startsWith(WILDCARD);
+  if (wildcard) text = text.slice(WILDCARD.length);
+  if (text.includes("*")) return invalid("* can only be used at the start, as in *.example.com.");
+
+  const url = URL.parse(text.includes("://") ? text : `http://${text}`);
+  const host = isWebUrl(url) ? normaliseHost(url.hostname) : "";
+  if (!host) return invalid(`“${trimmed}” is not a valid domain.`);
+
+  return { kind: "pattern", pattern: wildcard ? `${WILDCARD}${host}` : host };
+}
+
+function matches(host: string, pattern: string): boolean {
+  if (pattern.startsWith(WILDCARD)) {
+    const base = pattern.slice(WILDCARD.length);
+    return host === base || host.endsWith(`.${base}`);
+  }
+  return host === pattern;
+}
+
+/** True when an http(s) address belongs to one of the patterns. */
+export function isExcluded(url: string | undefined, patterns: readonly string[]): boolean {
+  if (!url || patterns.length === 0) return false;
+  const parsed = URL.parse(url);
+  if (!isWebUrl(parsed)) return false;
+  const host = normaliseHost(parsed.hostname);
+  return patterns.some((pattern) => matches(host, pattern));
+}

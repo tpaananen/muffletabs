@@ -24,6 +24,36 @@ h2 {
   margin: 0.4em 0;
 }
 
+h3 {
+  font-size: 1em;
+  margin: 1em 0 0.3em;
+}
+
+#exclusionInput {
+  width: 18em;
+}
+
+#exclusionForm .error {
+  max-width: none;
+}
+
+#exclusions {
+  list-style: none;
+  padding: 0;
+  margin: 0.5em 0;
+}
+
+#exclusions li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0.2em 0;
+}
+
+.pattern {
+  min-width: 18em;
+}
+
 .hint {
   opacity: 0.8;
   margin: 0.5em 0;

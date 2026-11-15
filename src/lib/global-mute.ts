@@ -1,4 +1,5 @@
 import type { StorageArea } from "./settings.ts";
+import { createQueue, readTabIds, writeTabIds } from "./tracked-tabs.ts";
 
 /**
  * Global mute keeps the ids of the tabs it muted in storage.session, so the
@@ -18,23 +19,10 @@ export type ToggleResult = "muted" | "restored" | "nothing-to-mute";
 
 // Serialises every read-modify-write of the tracked list, so a quick double
 // press or a tab event arriving mid-toggle cannot interleave with a toggle.
-let queue: Promise<unknown> = Promise.resolve();
+const enqueue = createQueue();
 
-function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const result = queue.then(task);
-  queue = result.catch(() => undefined);
-  return result;
-}
-
-async function readTracked(session: StorageArea): Promise<number[]> {
-  const stored = await session.get(TRACKED_TABS_KEY);
-  const value = stored[TRACKED_TABS_KEY];
-  return Array.isArray(value) ? value.filter((id): id is number => typeof id === "number") : [];
-}
-
-async function writeTracked(session: StorageArea, ids: number[]): Promise<void> {
-  await session.set({ [TRACKED_TABS_KEY]: ids });
-}
+const readTracked = (session: StorageArea) => readTabIds(session, TRACKED_TABS_KEY);
+const writeTracked = (session: StorageArea, ids: number[]) => writeTabIds(session, TRACKED_TABS_KEY, ids);
 
 /** Returns ids whose update succeeded; tabs may close while we work on them. */
 async function setMuted(deps: GlobalMuteDeps, ids: number[], muted: boolean): Promise<number[]> {

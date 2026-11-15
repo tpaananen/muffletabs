@@ -1,4 +1,5 @@
-import { getSettings, saveSettings, type Settings } from "../lib/settings.ts";
+import { parseExclusion } from "../lib/exclusions.ts";
+import { BOOLEAN_SETTING_KEYS, getSettings, saveSettings } from "../lib/settings.ts";
 import { keyEventToShortcut } from "../lib/shortcut.ts";
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -15,7 +16,7 @@ function errorMessage(error: unknown): string {
 
 async function initSettings(): Promise<void> {
   const settings = await getSettings(browser.storage.local);
-  for (const key of Object.keys(settings) as (keyof Settings)[]) {
+  for (const key of BOOLEAN_SETTING_KEYS) {
     const checkbox = byId<HTMLInputElement>(key);
     checkbox.checked = settings[key];
     checkbox.addEventListener("change", () => {
@@ -25,6 +26,94 @@ async function initSettings(): Promise<void> {
 
   const privateAllowed = await browser.extension.isAllowedIncognitoAccess();
   byId("privateHint").hidden = privateAllowed;
+}
+
+// --- Auto-mute exclusions ---
+
+const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
+
+async function readExclusions(): Promise<string[]> {
+  return (await getSettings(browser.storage.local)).autoMuteExclusions;
+}
+
+async function saveExclusions(patterns: string[]): Promise<void> {
+  await saveSettings(browser.storage.local, { autoMuteExclusions: patterns });
+  await renderExclusions();
+}
+
+async function renderExclusions(): Promise<void> {
+  const patterns = await readExclusions();
+  const list = byId<HTMLUListElement>("exclusions");
+  const template = byId<HTMLTemplateElement>("exclusionRow");
+
+  list.replaceChildren();
+  for (const pattern of patterns) {
+    const row = template.content.cloneNode(true) as DocumentFragment;
+    row.querySelector<HTMLElement>(".pattern")!.textContent = pattern;
+    row.querySelector(".remove")!.addEventListener("click", () => {
+      readExclusions()
+        .then((current) => saveExclusions(current.filter((p) => p !== pattern)))
+        .catch(console.error);
+    });
+    list.append(row);
+  }
+
+  const granted = await browser.permissions.contains(TABS_PERMISSION);
+  byId("permissionHint").hidden = granted || patterns.length === 0;
+}
+
+function initExclusions(): Promise<void> {
+  const form = byId<HTMLFormElement>("exclusionForm");
+  const input = byId<HTMLInputElement>("exclusionInput");
+  const error = byId<HTMLElement>("exclusionError");
+
+  const showError = (message: string) => {
+    error.textContent = message;
+    error.hidden = false;
+  };
+
+  input.addEventListener("input", () => {
+    error.hidden = true;
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const result = parseExclusion(input.value);
+    if (result.kind === "invalid") {
+      showError(result.reason);
+      return;
+    }
+    // The request must start before any await so it still counts as a user action.
+    const permission = browser.permissions.request(TABS_PERMISSION);
+    void (async () => {
+      try {
+        if (!(await permission)) {
+          showError("Firefox needs access to tab addresses to recognise these sites. Nothing was added.");
+          return;
+        }
+        const current = await readExclusions();
+        if (!current.includes(result.pattern)) {
+          await saveExclusions([...current, result.pattern]);
+        } else {
+          await renderExclusions();
+        }
+        input.value = "";
+        error.hidden = true;
+      } catch (e) {
+        showError(errorMessage(e));
+      }
+    })();
+  });
+
+  byId("grantPermission").addEventListener("click", () => {
+    browser.permissions.request(TABS_PERMISSION).then(renderExclusions).catch(console.error);
+  });
+
+  // Keep the hint in sync when the permission changes in Add-ons Manager.
+  browser.permissions.onAdded.addListener(() => void renderExclusions().catch(console.error));
+  browser.permissions.onRemoved.addListener(() => void renderExclusions().catch(console.error));
+
+  return renderExclusions();
 }
 
 // --- Shortcuts ---
@@ -111,7 +200,7 @@ function bindShortcutRow(row: HTMLTableRowElement, name: string, description: st
 
 async function init(): Promise<void> {
   const { os } = await browser.runtime.getPlatformInfo();
-  await Promise.all([initSettings(), renderShortcuts(os === "mac")]);
+  await Promise.all([initSettings(), initExclusions(), renderShortcuts(os === "mac")]);
 }
 
 init().catch(console.error);

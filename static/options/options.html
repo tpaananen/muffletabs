@@ -20,7 +20,31 @@
         Private tabs are only muted when the extension is allowed to run in private windows. Turn on
         “Run in Private Windows” on this extension's Details tab in Add-ons Manager.
       </p>
+
+      <h3>Except on these sites</h3>
+      <p class="hint">
+        A muted new tab is unmuted when it opens or navigates to one of these sites.
+        <code>example.com</code> matches that site with or without <code>www.</code>, and
+        <code>*.example.com</code> also matches all its subdomains.
+      </p>
+      <form id="exclusionForm">
+        <input type="text" id="exclusionInput" placeholder="example.com or *.example.com" spellcheck="false" />
+        <button type="submit">Add</button>
+        <div class="error" id="exclusionError" role="alert" hidden></div>
+      </form>
+      <p class="hint" id="permissionHint" hidden>
+        These exceptions need access to tab addresses, which is not allowed at the moment.
+        <button type="button" id="grantPermission">Allow</button>
+      </p>
+      <ul id="exclusions"></ul>
     </section>
+
+    <template id="exclusionRow">
+      <li>
+        <span class="pattern"></span>
+        <button type="button" class="remove">Remove</button>
+      </li>
+    </template>
 
     <section>
       <h2>Keyboard shortcuts</h2>
