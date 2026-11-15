@@ -1,5 +1,6 @@
 import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
 import { MessageId } from "../lib/messages.ts";
+import { toUnicodeHost } from "../lib/punycode.ts";
 import {
   BOOLEAN_SETTING_KEYS,
   type BooleanSettingKey,
@@ -192,23 +193,41 @@ const PATTERN_MAX_LENGTH = 56;
 let exclusionSort: SortDirection = SortDirection.Ascending;
 
 /**
- * Shows a pattern on one line. A long one loses its middle, so its start and
- * end stay readable; the full pattern is in the tooltip and for screen readers.
+ * Shows a pattern on one line, as `display`. A long one loses its middle, so
+ * its start and end stay readable; the full pattern is in the tooltip and for
+ * screen readers.
  */
-function showPattern(element: HTMLElement, pattern: string): void {
-  const short = shortenMiddle(pattern, PATTERN_MAX_LENGTH);
-  if (short === pattern) {
-    element.textContent = pattern;
+function showPattern(element: HTMLElement, display: string): void {
+  const short = shortenMiddle(display, PATTERN_MAX_LENGTH);
+  if (short === display) {
+    element.textContent = display;
     return;
   }
   const visible = document.createElement("span");
   visible.textContent = short;
   visible.setAttribute("aria-hidden", "true");
   const full = document.createElement("span");
-  full.textContent = pattern;
+  full.textContent = display;
   full.className = VISUALLY_HIDDEN_CLASS;
   element.replaceChildren(visible, full);
-  element.title = pattern;
+  element.title = display;
+}
+
+/**
+ * Shows a check for a plain ASCII domain, or an info icon for an
+ * internationalised one, whose tooltip gives the stored ASCII form: that tells
+ * apart look-alike letters from different scripts.
+ */
+function showDomainNote(row: ParentNode, pattern: string, display: string): void {
+  if (display === pattern) {
+    select<HTMLElement>(row, `.${RowClass.AsciiNote}`).hidden = false;
+    return;
+  }
+  const idnNote = select<HTMLElement>(row, `.${RowClass.IdnNote}`);
+  const note = t(MessageId.ExclusionIdnNote, pattern);
+  idnNote.setAttribute("aria-label", note);
+  idnNote.title = note;
+  idnNote.hidden = false;
 }
 
 async function renderExclusions(): Promise<void> {
@@ -222,9 +241,11 @@ async function renderExclusions(): Promise<void> {
   list.replaceChildren();
   for (const pattern of sortExclusions(patterns, exclusionSort)) {
     const row = template.content.cloneNode(true) as DocumentFragment;
-    showPattern(select<HTMLElement>(row, `.${RowClass.Pattern}`), pattern);
+    const display = toUnicodeHost(pattern);
+    showDomainNote(row, pattern, display);
+    showPattern(select<HTMLElement>(row, `.${RowClass.Pattern}`), display);
     const remove = select<HTMLButtonElement>(row, `.${RowClass.Remove}`);
-    remove.setAttribute("aria-label", t(MessageId.ExclusionRemoveLabel, pattern));
+    remove.setAttribute("aria-label", t(MessageId.ExclusionRemoveLabel, display));
     remove.title = remove.getAttribute("aria-label") ?? "";
     remove.addEventListener("click", () => {
       editExclusions((current) => current.filter((p) => p !== pattern)).catch((e: unknown) =>

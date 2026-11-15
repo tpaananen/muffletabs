@@ -226,6 +226,15 @@ describe("sortExclusions", () => {
     ]);
   });
 
+  it("sorts internationalised domains by how they are shown", () => {
+    // xn--bcher-kva.de is bücher.de.
+    assert.deepEqual(sortExclusions(["zoo.com", "xn--bcher-kva.de", "car.com"], SortDirection.Ascending), [
+      "xn--bcher-kva.de",
+      "car.com",
+      "zoo.com",
+    ]);
+  });
+
   it("reverses for descending and leaves the input as it was", () => {
     const input = ["b.com", "a.com", "*.a.com"];
     assert.deepEqual(sortExclusions(input, SortDirection.Descending), ["b.com", "*.a.com", "a.com"]);

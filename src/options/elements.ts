@@ -34,6 +34,8 @@ export const ElementId = {
 /** Classes of the elements inside the exclusionRow and shortcutRow templates. */
 export const RowClass = {
   Pattern: "pattern",
+  AsciiNote: "ascii-note",
+  IdnNote: "idn-note",
   Remove: "remove",
   Description: "description",
   Shortcut: "shortcut",

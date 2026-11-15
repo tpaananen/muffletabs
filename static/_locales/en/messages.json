@@ -87,6 +87,18 @@
     "message": "Website",
     "description": "Header of the exceptions table's sortable column"
   },
+  "exclusionColumnNote": {
+    "message": "Notes",
+    "description": "Accessible name of the exceptions table's narrow first column, whose icon tells whether a domain is plain ASCII or has letters from other alphabets"
+  },
+  "exclusionAsciiNote": {
+    "message": "Written in plain ASCII, exactly as shown.",
+    "description": "Tooltip and accessible label of the check icon next to a domain that has only ASCII letters"
+  },
+  "exclusionIdnNote": {
+    "message": "Written in ASCII as $1. Letters from other alphabets can look like Latin ones, so check that this is the address you meant.",
+    "description": "Tooltip and accessible label of the icon next to a domain with non-ASCII letters; $1 is the domain's ASCII (punycode) form, such as xn--bcher-kva.de"
+  },
   "exclusionColumnRemove": {
     "message": "Remove",
     "description": "Header of the column with each website's remove button"

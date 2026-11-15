@@ -17,6 +17,7 @@ export const MessageId = {
   ExclusionWildcardTooBroad: "exclusionWildcardTooBroad",
   ExclusionTooLong: "exclusionTooLong",
   ExclusionRemoveLabel: "exclusionRemoveLabel",
+  ExclusionIdnNote: "exclusionIdnNote",
 
   ShortcutKeyNotAllowed: "shortcutKeyNotAllowed",
   ShortcutSuperKey: "shortcutSuperKey",

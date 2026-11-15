@@ -73,6 +73,7 @@
         <table class="website-table" aria-labelledby="exclusionsHeading">
           <thead>
             <tr>
+              <th class="note-column"><span class="visually-hidden" data-i18n="exclusionColumnNote"></span></th>
               <th id="exclusionSortHeader" aria-sort="ascending">
                 <button type="button" id="exclusionSort" class="sort-button">
                   <span data-i18n="exclusionColumnWebsite"></span>
@@ -110,6 +111,15 @@
 
     <template id="exclusionRow">
       <tr>
+        <td class="note-column">
+          <!-- One of the two is shown, see showDomainNote(): a check for a plain ASCII domain, info for an internationalised one. -->
+          <span class="note-icon ascii-note" role="img" data-i18n-aria-label="exclusionAsciiNote" data-i18n-title="exclusionAsciiNote" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M5.25 8.25l1.9 1.9 3.6-4" /></svg>
+          </span>
+          <span class="note-icon idn-note" role="img" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.25v4" /><circle class="dot" cx="8" cy="4.9" r="0.9" /></svg>
+          </span>
+        </td>
         <td class="pattern"></td>
         <td class="remove-column">
           <!-- Its label and tooltip name the website, see renderExclusions(). -->

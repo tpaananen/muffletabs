@@ -50,7 +50,7 @@ policy blocks every network request from its own pages.
 
 Open it from *about:addons → Mute Tabs → Preferences*. It follows Firefox's light or dark theme.
 
-![Mute Tabs options page: auto-mute switches for normal and private windows, the website exceptions with the localhost option and a table of websites, and the keyboard shortcuts with their on/off switch](docs/screenshots/options-light.png#gh-light-mode-only)
+![Mute Tabs options page: auto-mute switches for normal and private windows, the website exceptions with the localhost option and a table of websites with an icon telling whether each address is plain ASCII or has letters from other alphabets, and the keyboard shortcuts with their on/off switch](docs/screenshots/options-light.png#gh-light-mode-only)
 ![Mute Tabs options page in dark mode](docs/screenshots/options-dark.png#gh-dark-mode-only)
 
 Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"

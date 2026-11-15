@@ -7,6 +7,7 @@
  */
 
 import { MessageId } from "./messages.ts";
+import { toUnicodeHost } from "./punycode.ts";
 
 /** What parseExclusion() made of the input. */
 export const ExclusionKind = {
@@ -131,11 +132,11 @@ export type SortDirection = (typeof SortDirection)[keyof typeof SortDirection];
 const collator = new Intl.Collator(undefined, { numeric: true });
 
 /**
- * Sorts patterns by their domain, so "*.example.com" sits right after "example.com", and ports in
- * numeric order. Returns a new array.
+ * Sorts patterns by their domain as shown, so "*.example.com" sits right after "example.com",
+ * "xn--4caaa.com" sorts as "öäö.com", and ports go in numeric order. Returns a new array.
  */
 export function sortExclusions(patterns: readonly string[], direction: SortDirection): string[] {
-  const domain = (pattern: string) => (pattern.startsWith(WILDCARD) ? pattern.slice(WILDCARD.length) : pattern);
+  const domain = (pattern: string) => toUnicodeHost(pattern.startsWith(WILDCARD) ? pattern.slice(WILDCARD.length) : pattern);
   const sorted = [...patterns].sort(
     (a, b) => collator.compare(domain(a), domain(b)) || Number(a.startsWith(WILDCARD)) - Number(b.startsWith(WILDCARD)),
   );
