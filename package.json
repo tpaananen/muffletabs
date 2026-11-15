@@ -29,5 +29,8 @@
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "web-ext": "^10.8.0"
+  },
+  "allowScripts": {
+    "esbuild": false
   }
 }
