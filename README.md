@@ -84,15 +84,17 @@ npm ci
 
 ### Scripts
 
-| Command           | Does                                                                     |
-| ----------------- | ------------------------------------------------------------------------ |
-| `npm run build`   | Type-check, then bundle into `dist/`                                     |
-| `npm run watch`   | Rebuild `dist/` and type-check on every change                           |
-| `npm test`        | Unit tests (Node's built-in test runner, run straight from `.ts`)        |
-| `npm run format`  | Format and apply safe lint fixes with Biome                              |
-| `npm run lint`    | Biome check, build, then `web-ext lint`                                  |
-| `npm start`       | Build, then open Firefox with a temporary profile and the extension      |
-| `npm run package` | Build, then create the AMO upload zip in `web-ext-artifacts/`            |
+| Command                  | Does                                                                     |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `npm run build`          | Type-check, then bundle into `dist/`                                     |
+| `npm run watch`          | Rebuild `dist/` and type-check on every change                           |
+| `npm test`               | Unit tests (Node's built-in test runner, run straight from `.ts`)        |
+| `npm run format`         | Format and apply safe lint fixes with Biome                              |
+| `npm run lint`           | Biome check, build, then `web-ext lint`                                  |
+| `npm start`              | Build, then open Firefox with a temporary profile and the extension      |
+| `npm run package`        | Build, then create the AMO upload zip in `web-ext-artifacts/`            |
+| `npm run package:source` | Zip the committed source for AMO into `web-ext-artifacts/`               |
+| `npm run release`        | Both AMO uploads: source zip and add-on zip (needs a clean working tree) |
 
 Run `npm run watch` in one terminal and `npm start` in another for live reloading. To try another Firefox,
 for example ESR: `npx web-ext run --source-dir dist --firefox=/path/to/firefox`.
@@ -125,15 +127,29 @@ To use an existing profile instead, close Firefox first, then:
 
 ### Building from source (for AMO review)
 
-The submitted package is generated code, so AMO reviewers need the source and these steps. Any OS with
-Node 22.18 or newer and npm works:
+The submitted package is generated code, so AMO reviewers need the source and these steps.
+
+**Environment:** AMO's default build environment works (Ubuntu 24.04, Node 24, npm 11). Any OS with
+Node 22.18 or newer, npm and Bash does; development uses Node 26 (`.node-version`). No other tools are
+needed, and all build tools are open source npm packages pinned in `package-lock.json`.
+
+**Build:** from the source root, run
 
 ```sh
-npm ci
-npm run build
+./build.sh
 ```
 
-`dist/` then holds exactly the files in the package. esbuild bundles without minification.
+It runs `npm ci` and `npm run package`: a type-check, the esbuild bundle (no minification) of `src/`
+together with `static/` into `dist/`, and the zip in `web-ext-artifacts/`. `dist/` then holds exactly the
+files in the submitted package.
+
+**Making the uploads:** `npm run release` writes both files to `web-ext-artifacts/`:
+
+- `mute_tabs-<version>.zip`, the add-on (`npm run package`: `web-ext build` of `dist/`, manifest at the zip root)
+- `mutetabs-<version>-source.zip`, the source (`npm run package:source`: `git archive` of `HEAD`)
+
+It refuses to run with uncommitted changes, so the source always matches the package built from the same
+commit.
 
 ## Licence
 

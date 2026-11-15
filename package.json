@@ -20,7 +20,9 @@
     "format": "biome check --write",
     "lint": "biome check && npm run build && web-ext lint --source-dir dist",
     "start": "npm run build && web-ext run --source-dir dist",
-    "package": "npm run build && web-ext build --source-dir dist --overwrite-dest"
+    "package": "npm run build && web-ext build --source-dir dist --overwrite-dest",
+    "package:source": "node scripts/package-source.mjs",
+    "release": "npm run package:source && npm run package"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.2",
