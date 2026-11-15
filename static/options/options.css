@@ -1,13 +1,30 @@
 :root {
   color-scheme: light dark;
+  /* An icon button: 1.1em icon, 0.25em padding above and below, 1px borders. */
+  --control-height: calc(1.6em + 2px);
   --error: #c50042;
   --warning: #9a5200;
+  /* Checkbox colors follow Firefox's own settings pages. The checkmark is a file: the CSP blocks data: images. */
+  --accent: #0061e0;
+  --accent-hover: #0250bb;
+  --accent-active: #053e94;
+  --checkbox-border: #8f8f9d;
+  --checkbox-hover: rgba(207, 207, 216, 0.66);
+  --checkbox-active: rgb(207, 207, 216);
+  --checkmark: url("checkmark-light.svg");
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --error: #ff848b;
     --warning: #ffbd4f;
+    --accent: #00ddff;
+    --accent-hover: #80ebff;
+    --accent-active: #aaf2ff;
+    --checkbox-border: #bfbfc9;
+    --checkbox-hover: rgba(251, 251, 254, 0.14);
+    --checkbox-active: rgba(251, 251, 254, 0.24);
+    --checkmark: url("checkmark-dark.svg");
   }
 }
 
@@ -23,8 +40,63 @@ h2 {
 }
 
 .setting {
-  display: block;
-  margin: 0.4em 0;
+  display: flex;
+  align-items: center;
+  /* Firefox's settings pages use 8px between a checkbox and its label. */
+  gap: 0.5em;
+  margin: 0.5em 0;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--checkbox-border);
+  border-radius: 4px;
+  background: Field center / 100% no-repeat;
+  cursor: pointer;
+}
+
+input[type="checkbox"]:hover {
+  background-color: var(--checkbox-hover);
+}
+
+input[type="checkbox"]:active {
+  background-color: var(--checkbox-active);
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: var(--checkmark);
+}
+
+input[type="checkbox"]:checked:hover {
+  border-color: var(--accent-hover);
+  background-color: var(--accent-hover);
+}
+
+input[type="checkbox"]:checked:active {
+  border-color: var(--accent-active);
+  background-color: var(--accent-active);
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"]:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+label.setting,
+.setting label {
+  cursor: pointer;
 }
 
 .setting:has(input:disabled) {
@@ -50,12 +122,24 @@ h4 {
   margin-bottom: 0.3em;
 }
 
-/* The page's font and border-box sizing make 22em match the .pattern column below. */
+/* The input fills the row and the button keeps the input's height. */
+.field-row {
+  display: flex;
+  align-items: stretch;
+  /* The same as between a site and its remove button below, so the buttons line up. */
+  gap: 0.25em;
+}
+
 #exclusionInput {
   font: inherit;
   box-sizing: border-box;
-  width: 22em;
-  max-width: 100%;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.field-row .icon-button {
+  margin: 0;
 }
 
 #exclusions {
@@ -67,12 +151,14 @@ h4 {
 #exclusions li {
   display: flex;
   align-items: center;
-  /* About the space between the input and the add button above, so the buttons line up. */
+  /* The same as between the input and the add button above, so the buttons line up. */
   gap: 0.25em;
   margin: 0.2em 0;
 }
 
+/* --control-height: an icon button's height, which the shortcut inputs and their labels match. */
 .icon-button {
+  font: inherit;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -91,11 +177,11 @@ h4 {
 }
 
 /*
- * As wide as the input above, so the buttons line up. options.ts shortens long patterns to fit; the
- * ellipsis here only catches ones that are still too wide, e.g. with many wide letters.
+ * Fills the row like the input above, so the remove buttons sit at the right edge under the add button.
+ * options.ts shortens long patterns; the ellipsis here only catches ones that are still too wide.
  */
 .pattern {
-  flex: 0 1 22em;
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -121,8 +207,8 @@ h4 {
   display: grid;
   grid-template-columns: auto 1fr;
   /* Matches the space between checkbox and text in the other settings. */
-  column-gap: 0.25em;
-  align-items: baseline;
+  column-gap: 0.5em;
+  align-items: center;
 }
 
 /* Missing "tabs" permission: the section at the top and the notes that point to it. */
@@ -170,8 +256,10 @@ h4 {
   margin: 0.1em 0 0;
 }
 
+/* Full width, so the shortcut inputs and their buttons sit at the right edge like the site list. */
 table {
   border-collapse: collapse;
+  width: 100%;
 }
 
 td {
@@ -179,7 +267,20 @@ td {
   vertical-align: top;
 }
 
+td.description {
+  width: 100%;
+  line-height: var(--control-height);
+}
+
+td.buttons {
+  padding-inline-end: 0;
+}
+
 .shortcut {
+  font: inherit;
+  box-sizing: border-box;
+  height: var(--control-height);
+  margin: 0;
   width: 12em;
   cursor: pointer;
 }
