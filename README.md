@@ -1,6 +1,11 @@
-# mutetabs
+# MUTETABS
 
-Mute tabs in Firefox with keyboard shortcut support.
+A Firefox extension that keeps new tabs quiet until you want to hear them. New tabs are muted
+automatically, in normal and private windows as you choose, except on the sites you list: whole domains,
+all their subdomains, or local development servers on `localhost`, either on every port or just one.
+The toolbar button mutes every tab at once and remembers which ones it muted, so pressing it again unmutes
+only those and tabs you muted yourself stay muted. Optional keyboard shortcuts do the same, and also mute or
+unmute the active tab.
 
 ## Features
 
@@ -40,6 +45,19 @@ Supports Firefox 153 ESR and newer. The extension needs only the `storage` permi
 auto-mute exception asks for the optional `tabs` permission ("Access browser tabs"), which lets it read tab
 addresses; without it the exceptions do nothing. Turning on "Except on localhost" asks for the same permission. The extension collects no data, and its content security
 policy blocks every network request from its own pages.
+
+## Options page
+
+Open it from *about:addons → Mute Tabs → Preferences*. It follows Firefox's light or dark theme.
+
+![Mute Tabs options page: auto-mute switches for normal and private windows, the site exceptions with the localhost option and a list of sites, and the keyboard shortcuts with their on/off switch](docs/screenshots/options-light.png#gh-light-mode-only)
+![Mute Tabs options page in dark mode](docs/screenshots/options-dark.png#gh-dark-mode-only)
+
+Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"
+section with a button to allow it, and a note in the exceptions:
+
+![Mute Tabs options page without tab access: a "Tab access needed" section at the top with an "Allow tab access" button, and a "Not in effect: needs tab access" note in the exceptions](docs/screenshots/options-no-tab-access-light.png#gh-light-mode-only)
+![Mute Tabs options page without tab access, in dark mode](docs/screenshots/options-no-tab-access-dark.png#gh-dark-mode-only)
 
 ## Development
 
