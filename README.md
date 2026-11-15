@@ -54,6 +54,32 @@ npm ci
 Run `npm run watch` in one terminal and `npm start` in another for live reloading. To try another Firefox,
 for example ESR: `npx web-ext run --source-dir dist --firefox=/path/to/firefox`.
 
+### Testing locally in Firefox
+
+**Temporary add-on in your own Firefox** (no signing needed):
+
+1. `npm run build`
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and select `dist/manifest.json`.
+4. After code changes, rebuild (or keep `npm run watch` running) and click **Reload** on the add-on's card.
+
+The add-on is removed when Firefox restarts. Click **Inspect** on its card to open the background script
+console. Shortcuts can be checked or rebound at `about:addons` → gear icon → **Manage Extension Shortcuts**.
+
+**With `web-ext`** (fresh profile, reloads automatically):
+
+```sh
+npm run watch     # terminal 1
+npm start         # terminal 2
+```
+
+To use an existing profile instead, close Firefox first, then:
+`npx web-ext run --source-dir dist --firefox-profile=<name> --keep-profile-changes`.
+
+**Keeping it installed:** release Firefox only accepts signed add-ons permanently. Either upload the
+`npm run package` zip to AMO as an unlisted add-on to get it signed, or use Developer Edition/Nightly with
+`xpinstall.signatures.required` set to `false` in `about:config` and install the zip.
+
 ### Building from source (for AMO review)
 
 The submitted package is generated code, so AMO reviewers need the source and these steps. Any OS with
