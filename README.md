@@ -10,8 +10,8 @@ Mute tabs in Firefox with keyboard shortcut support.
   matches that site with or without `www.`, `*.example.com` also matches every subdomain. A tab that
   auto-mute muted is unmuted when it opens or navigates to a listed site, and is not muted again when it
   leaves. Tabs you muted yourself stay muted.
-- **Toggle the active tab**: `Alt+Shift+M` by default.
-- **Toggle all tabs**: `Alt+Shift+A` by default. The first press mutes every
+- **Toggle the active tab**: `Alt+M` by default.
+- **Toggle all tabs**: `Alt+Shift+M` by default. The first press mutes every
   unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
   yourself stay muted. Closed tabs and tabs you unmute by hand are dropped from the list, and the list is
   cleared when Firefox restarts.
