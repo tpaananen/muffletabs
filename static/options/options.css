@@ -1,0 +1,59 @@
+:root {
+  color-scheme: light dark;
+  --error: #c50042;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --error: #ff848b;
+  }
+}
+
+body {
+  font: message-box;
+  margin: 0 0 1em;
+}
+
+h2 {
+  font-size: 1.1em;
+  margin: 1em 0 0.5em;
+}
+
+.setting {
+  display: block;
+  margin: 0.4em 0;
+}
+
+.hint {
+  opacity: 0.8;
+  margin: 0.5em 0;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+td {
+  padding: 0.3em 0.6em 0.3em 0;
+  vertical-align: top;
+}
+
+.shortcut {
+  width: 12em;
+  cursor: pointer;
+}
+
+.shortcut.recording {
+  outline: 2px solid AccentColor;
+}
+
+.buttons {
+  white-space: nowrap;
+}
+
+.error {
+  color: var(--error);
+  font-size: 0.9em;
+  margin-top: 0.2em;
+  max-width: 14em;
+}

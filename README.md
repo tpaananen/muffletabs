@@ -1,2 +1,65 @@
 # mutetabs
-Mute tabs in Firefox with keyboard shortcut support
+
+Mute tabs in Firefox with keyboard shortcut support.
+
+## Features
+
+- **Auto-mute new tabs**, with separate switches for normal and private windows (both on by default).
+  Private tabs are only affected once the extension is allowed to run in private windows.
+- **Toggle the active tab**: `Alt+Shift+M` by default.
+- **Toggle all tabs**: `Alt+Shift+A` by default. The first press mutes every
+  unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
+  yourself stay muted. Closed tabs and tabs you unmute by hand are dropped from the list, and the list is
+  cleared when Firefox restarts.
+
+Shortcuts can be changed on the extension's options page, or under
+*about:addons → ⚙ → Manage Extension Shortcuts*.
+
+Supports Firefox 153 ESR and newer. The only permission is `storage`, and the extension collects no data.
+
+## Development
+
+The source is TypeScript in `src/`, bundled by esbuild into `dist/` together with the files in `static/`.
+
+### Node setup
+
+The project uses Node 26 (see `.node-version`); any version from 22.18 works. With
+[fnm](https://github.com/Schniz/fnm):
+
+```sh
+sudo pacman -S fnm                                    # or see the fnm README for other systems
+echo 'eval "$(fnm env --use-on-cd --shell zsh)"' >> ~/.zshrc
+# fish: echo 'fnm env --use-on-cd --shell fish | source' > ~/.config/fish/conf.d/fnm.fish
+fnm install                                           # in the repo: installs the version in .node-version
+npm ci
+```
+
+### Scripts
+
+| Command           | Does                                                                     |
+| ----------------- | ------------------------------------------------------------------------ |
+| `npm run build`   | Type-check, then bundle into `dist/`                                     |
+| `npm run watch`   | Rebuild `dist/` on every change                                          |
+| `npm test`        | Unit tests (Node's built-in test runner, run straight from `.ts`)        |
+| `npm run lint`    | Build, then `web-ext lint`                                               |
+| `npm start`       | Build, then open Firefox with a temporary profile and the extension      |
+| `npm run package` | Build, then create the AMO upload zip in `web-ext-artifacts/`            |
+
+Run `npm run watch` in one terminal and `npm start` in another for live reloading. To try another Firefox,
+for example ESR: `npx web-ext run --source-dir dist --firefox=/path/to/firefox`.
+
+### Building from source (for AMO review)
+
+The submitted package is generated code, so AMO reviewers need the source and these steps. Any OS with
+Node 22.18 or newer and npm works:
+
+```sh
+npm ci
+npm run build
+```
+
+`dist/` then holds exactly the files in the package. esbuild bundles without minification.
+
+## Licence
+
+GPL-3.0, see [LICENSE](LICENSE).

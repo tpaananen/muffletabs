@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Mute Tabs",
+  "version": "1.0.0",
+  "description": "Automatically mute new tabs and toggle mute with keyboard shortcuts.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "permissions": ["storage"],
+  "options_ui": {
+    "page": "options/options.html"
+  },
+  "commands": {
+    "toggle-mute-active-tab": {
+      "suggested_key": { "default": "Alt+Shift+M" },
+      "description": "Mute or unmute the active tab"
+    },
+    "toggle-mute-all-tabs": {
+      "suggested_key": { "default": "Alt+Shift+A" },
+      "description": "Mute all tabs, or restore the tabs muted this way"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "mutetabs@tpaananen",
+      "strict_min_version": "153.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}

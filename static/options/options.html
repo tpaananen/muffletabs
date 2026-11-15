@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mute Tabs options</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <section>
+      <h2>Automatically mute new tabs</h2>
+      <label class="setting">
+        <input type="checkbox" id="autoMuteNormal" />
+        In normal windows
+      </label>
+      <label class="setting">
+        <input type="checkbox" id="autoMutePrivate" />
+        In private windows
+      </label>
+      <p class="hint" id="privateHint" hidden>
+        Private tabs are only muted when the extension is allowed to run in private windows. Turn on
+        “Run in Private Windows” on this extension's Details tab in Add-ons Manager.
+      </p>
+    </section>
+
+    <section>
+      <h2>Keyboard shortcuts</h2>
+      <p class="hint">
+        Click a shortcut field and press the new key combination. Press Escape to cancel.
+      </p>
+      <table>
+        <tbody id="shortcuts"></tbody>
+      </table>
+    </section>
+
+    <template id="shortcutRow">
+      <tr>
+        <td class="description"></td>
+        <td>
+          <input type="text" class="shortcut" readonly />
+          <div class="error" role="alert" hidden></div>
+        </td>
+        <td class="buttons">
+          <button type="button" class="reset">Reset</button>
+          <button type="button" class="clear">Clear</button>
+        </td>
+      </tr>
+    </template>
+
+    <script src="options.js"></script>
+  </body>
+</html>
