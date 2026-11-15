@@ -17,7 +17,7 @@ export interface AutoMuteDeps {
   tabs: {
     update(tabId: number, updateProperties: { muted: boolean }): Promise<unknown>;
     /** The address is only reported with the optional "tabs" permission. */
-    get(tabId: number): Promise<{ url?: string }>;
+    get(tabId: number): Promise<{ url?: string; incognito: boolean }>;
   };
   /** Where settings live (storage.sync). */
   settings: StorageArea;
@@ -32,6 +32,14 @@ export function shouldAutoMute(tab: TabMuteState, settings: Pick<Settings, "auto
   return tab.incognito ? settings.autoMutePrivate : settings.autoMuteNormal;
 }
 
+/** The exclusions that apply to a tab: none in a private window when they are switched off there. */
+export function exclusionsFor(
+  incognito: boolean,
+  settings: Pick<Settings, "autoMuteExclusions" | "autoMuteExclusionsPrivate">,
+): readonly string[] {
+  return incognito && !settings.autoMuteExclusionsPrivate ? [] : settings.autoMuteExclusions;
+}
+
 /**
  * Mutes a new tab unless auto-mute is off for it or its address is already
  * excluded. While "mute all" is active exclusions wait: the tab is muted and
@@ -42,7 +50,7 @@ export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
     if (tab.id === undefined) return;
     const settings = await getSettings(deps.settings);
     if (!shouldAutoMute(tab, settings)) return;
-    if (isExcluded(tab.url, settings.autoMuteExclusions) && !(await isGlobalMuteActive(deps.session))) return;
+    if (isExcluded(tab.url, exclusionsFor(tab.incognito, settings)) && !(await isGlobalMuteActive(deps.session))) return;
     await deps.tabs.update(tab.id, { muted: true });
     const tracked = await readTabIds(deps.session, AUTO_MUTED_KEY);
     await writeTabIds(deps.session, AUTO_MUTED_KEY, [...tracked, tab.id]);
@@ -50,12 +58,12 @@ export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
 }
 
 /** Unmutes an auto-muted tab that has reached an excluded site, unless "mute all" is active. */
-export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string): Promise<void> {
+export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string, incognito: boolean): Promise<void> {
   return enqueue(async () => {
     const tracked = await readTabIds(deps.session, AUTO_MUTED_KEY);
     if (!tracked.includes(tabId)) return;
-    const { autoMuteExclusions } = await getSettings(deps.settings);
-    if (!isExcluded(url, autoMuteExclusions)) return;
+    const settings = await getSettings(deps.settings);
+    if (!isExcluded(url, exclusionsFor(incognito, settings))) return;
     if (await isGlobalMuteActive(deps.session)) return;
     await writeTabIds(
       deps.session,
@@ -68,7 +76,7 @@ export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string)
 
 /**
  * Unmutes every auto-muted tab that is already on an excluded site. Run when
- * the exclusions or the "tabs" permission change, and after "mute all" is
+ * the exclusions, their private-window switch or the "tabs" permission change, and after "mute all" is
  * restored. Tabs that have closed are dropped from the list.
  */
 export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
@@ -76,7 +84,7 @@ export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
     if (await isGlobalMuteActive(deps.session)) return;
     const tracked = await readTabIds(deps.session, AUTO_MUTED_KEY);
     if (tracked.length === 0) return;
-    const { autoMuteExclusions } = await getSettings(deps.settings);
+    const settings = await getSettings(deps.settings);
 
     const tabs = await Promise.allSettled(tracked.map((id) => deps.tabs.get(id)));
     const keep: number[] = [];
@@ -84,7 +92,8 @@ export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
     tracked.forEach((id, i) => {
       const result = tabs[i];
       if (result?.status !== "fulfilled") return;
-      (isExcluded(result.value.url, autoMuteExclusions) ? unmute : keep).push(id);
+      const { url, incognito } = result.value;
+      (isExcluded(url, exclusionsFor(incognito, settings)) ? unmute : keep).push(id);
     });
 
     if (keep.length !== tracked.length) {

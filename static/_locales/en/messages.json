@@ -46,6 +46,12 @@
     "message": "A muted new tab is unmuted when it opens or navigates to one of these sites. $1 matches that site with or without $2, and $3 also matches all its subdomains.",
     "description": "$1, $2 and $3 are shown as code: example.com, www. and *.example.com"
   },
+  "autoMuteExclusionsPrivate": {
+    "message": "Also in private windows"
+  },
+  "exclusionsPrivateHint": {
+    "message": "Turn on “In private windows” above to change this."
+  },
   "exclusionInputLabel": {
     "message": "Site to add",
     "description": "Accessible label of the input"

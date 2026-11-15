@@ -76,6 +76,14 @@ function showBooleanSettings(settings: Pick<Settings, (typeof BOOLEAN_SETTING_KE
   for (const key of BOOLEAN_SETTING_KEYS) {
     byId<HTMLInputElement>(key).checked = settings[key];
   }
+  updateDependentSettings();
+}
+
+/** Exclusions in private windows can only be changed while private tabs are auto-muted. */
+function updateDependentSettings(): void {
+  const privateOn = byId<HTMLInputElement>("autoMutePrivate").checked;
+  byId<HTMLInputElement>("autoMuteExclusionsPrivate").disabled = !privateOn;
+  byId("exclusionsPrivateHint").hidden = privateOn;
 }
 
 async function initSettings(): Promise<void> {
@@ -85,12 +93,14 @@ async function initSettings(): Promise<void> {
     const checkbox = byId<HTMLInputElement>(key);
     checkbox.addEventListener("change", () => {
       const value = checkbox.checked;
+      updateDependentSettings();
       saveSettings(settingsStorage, { [key]: value }).then(
         () => {
           error.hidden = true;
         },
         (e: unknown) => {
           checkbox.checked = !value;
+          updateDependentSettings();
           showError(error, t("saveFailed", errorMessage(e)));
         },
       );

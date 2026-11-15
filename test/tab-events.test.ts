@@ -41,7 +41,7 @@ describe("handleTabUpdated", () => {
     const { session, deps } = setup();
     session.data[GLOBALLY_MUTED_KEY] = [1];
     session.data[AUTO_MUTED_KEY] = [1];
-    await handleTabUpdated(deps, 1, { mutedInfo: { muted: false } });
+    await handleTabUpdated(deps, 1, { mutedInfo: { muted: false } }, { incognito: false });
     assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], []);
     assert.deepEqual(session.data[AUTO_MUTED_KEY], []);
   });
@@ -49,15 +49,23 @@ describe("handleTabUpdated", () => {
   it("keeps tracking a tab that was muted", async () => {
     const { session, deps } = setup();
     session.data[AUTO_MUTED_KEY] = [1];
-    await handleTabUpdated(deps, 1, { mutedInfo: { muted: true } });
+    await handleTabUpdated(deps, 1, { mutedInfo: { muted: true } }, { incognito: false });
     assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
   });
 
   it("unmutes an auto-muted tab that navigates to an excluded site", async () => {
     const { tabs, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false });
-    await handleTabUpdated(deps, 1, { url: "https://video.test/" });
+    await handleTabUpdated(deps, 1, { url: "https://video.test/" }, { incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), []);
+  });
+
+  it("keeps a private tab muted on an excluded site when exclusions are off in private windows", async () => {
+    const { tabs, deps } = setup();
+    deps.settings.data.autoMuteExclusionsPrivate = false;
+    await autoMuteNewTab(deps, { id: 1, incognito: true });
+    await handleTabUpdated(deps, 1, { url: "https://video.test/" }, { incognito: true });
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
   });
 });
 

@@ -76,8 +76,8 @@ browser.tabs.onRemoved.addListener((tabId) => {
 });
 
 browser.tabs.onUpdated.addListener(
-  (tabId, changeInfo) => {
-    handleTabUpdated(autoMuteDeps, tabId, changeInfo)
+  (tabId, changeInfo, tab) => {
+    handleTabUpdated(autoMuteDeps, tabId, changeInfo, tab)
       .then(() => (changeInfo.mutedInfo ? refreshBadge(badgeDeps) : undefined))
       .catch(logError("tab update"));
   },
@@ -86,7 +86,7 @@ browser.tabs.onUpdated.addListener(
 
 // Apply new exclusions, or newly readable addresses, to tabs that are already open.
 browser.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === "sync" && "autoMuteExclusions" in changes) {
+  if (areaName === "sync" && ("autoMuteExclusions" in changes || "autoMuteExclusionsPrivate" in changes)) {
     recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
   }
 });

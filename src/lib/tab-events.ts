@@ -26,11 +26,11 @@ export interface TabChange {
 }
 
 /** Handles tabs.onUpdated for the "url" and "mutedInfo" properties. */
-export async function handleTabUpdated(deps: AutoMuteDeps, tabId: number, change: TabChange): Promise<void> {
+export async function handleTabUpdated(deps: AutoMuteDeps, tabId: number, change: TabChange, tab: { incognito: boolean }): Promise<void> {
   const tasks: Promise<void>[] = [];
   // Addresses are only reported with the optional "tabs" permission.
   if (change.url) {
-    tasks.push(unmuteIfExcluded(deps, tabId, change.url));
+    tasks.push(unmuteIfExcluded(deps, tabId, change.url, tab.incognito));
   }
   // A tab that was unmuted, by the user or by us, is no longer ours to restore.
   if (change.mutedInfo && !change.mutedInfo.muted) {

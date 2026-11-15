@@ -5,11 +5,13 @@ export interface Settings {
   autoMutePrivate: boolean;
   /** Host patterns where auto-mute is lifted, see exclusions.ts. */
   autoMuteExclusions: string[];
+  /** Apply the exclusions to tabs in private windows too. */
+  autoMuteExclusionsPrivate: boolean;
 }
 
-export type BooleanSettingKey = "autoMuteNormal" | "autoMutePrivate";
+export type BooleanSettingKey = "autoMuteNormal" | "autoMutePrivate" | "autoMuteExclusionsPrivate";
 
-export const BOOLEAN_SETTING_KEYS: readonly BooleanSettingKey[] = ["autoMuteNormal", "autoMutePrivate"];
+export const BOOLEAN_SETTING_KEYS: readonly BooleanSettingKey[] = ["autoMuteNormal", "autoMutePrivate", "autoMuteExclusionsPrivate"];
 
 export const SETTING_KEYS: readonly (keyof Settings)[] = [...BOOLEAN_SETTING_KEYS, "autoMuteExclusions"];
 
@@ -17,6 +19,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   autoMuteNormal: true,
   autoMutePrivate: true,
   autoMuteExclusions: [],
+  autoMuteExclusionsPrivate: true,
 };
 
 export type StorageArea = Pick<browser.storage.StorageArea, "get" | "set">;
