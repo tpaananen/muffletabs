@@ -1,8 +1,20 @@
 import type { StorageArea } from "./settings.ts";
 
 /**
+ * Tab id lists kept in storage.session, so they survive the background page
+ * being unloaded but not a browser restart.
+ */
+
+/** Tabs that "mute all" muted and will unmute again. */
+export const GLOBALLY_MUTED_KEY = "globallyMutedTabIds";
+/** Tabs that auto-mute muted; only these are unmuted when they reach an excluded site. */
+export const AUTO_MUTED_KEY = "autoMutedTabIds";
+
+export type TrackedListKey = typeof GLOBALLY_MUTED_KEY | typeof AUTO_MUTED_KEY;
+
+/**
  * Returns a function that runs tasks one after another, so read-modify-write
- * cycles on a tracked list cannot interleave.
+ * cycles cannot interleave.
  */
 export function createQueue(): <T>(task: () => Promise<T>) => Promise<T> {
   let queue: Promise<unknown> = Promise.resolve();
@@ -13,12 +25,40 @@ export function createQueue(): <T>(task: () => Promise<T>) => Promise<T> {
   };
 }
 
-export async function readTabIds(session: StorageArea, key: string): Promise<number[]> {
+/**
+ * One queue for every change to the tracked lists. Creation, navigation,
+ * toggle and forget events then run in the order they arrived, and a task may
+ * read both lists consistently. A queued task must not wait for another
+ * queued task, or both stop.
+ */
+export const enqueue = createQueue();
+
+export async function readTabIds(session: StorageArea, key: TrackedListKey): Promise<number[]> {
   const stored = await session.get(key);
   const value = stored[key];
   return Array.isArray(value) ? value.filter((id): id is number => typeof id === "number") : [];
 }
 
-export async function writeTabIds(session: StorageArea, key: string, ids: number[]): Promise<void> {
+export async function writeTabIds(session: StorageArea, key: TrackedListKey, ids: number[]): Promise<void> {
   await session.set({ [key]: ids });
+}
+
+/** Removes a tab from one list. Call from inside a queued task. */
+export async function removeTabId(session: StorageArea, key: TrackedListKey, tabId: number): Promise<void> {
+  const ids = await readTabIds(session, key);
+  if (ids.includes(tabId)) {
+    await writeTabIds(
+      session,
+      key,
+      ids.filter((id) => id !== tabId),
+    );
+  }
+}
+
+/** Stops tracking a tab in every list, e.g. because it closed or the user unmuted it. */
+export function forgetTab(session: StorageArea, tabId: number): Promise<void> {
+  return enqueue(async () => {
+    await removeTabId(session, GLOBALLY_MUTED_KEY, tabId);
+    await removeTabId(session, AUTO_MUTED_KEY, tabId);
+  });
 }

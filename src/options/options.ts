@@ -1,6 +1,9 @@
 import { parseExclusion } from "../lib/exclusions.ts";
-import { BOOLEAN_SETTING_KEYS, getSettings, saveSettings } from "../lib/settings.ts";
-import { keyEventToShortcut } from "../lib/shortcut.ts";
+import { BOOLEAN_SETTING_KEYS, getSettings, type Settings, saveSettings } from "../lib/settings.ts";
+import { type CommandShortcut, findShortcutConflict, keyEventToShortcut } from "../lib/shortcut.ts";
+import { createQueue } from "../lib/tracked-tabs.ts";
+
+const settingsStorage = browser.storage.sync;
 
 function byId<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -8,19 +11,89 @@ function byId<T extends HTMLElement>(id: string): T {
   return element as T;
 }
 
+/** querySelector() for elements the page's own markup guarantees. */
+function select<T extends Element>(root: ParentNode, selector: string): T {
+  const element = root.querySelector<T>(selector);
+  if (!element) throw new Error(`Missing element ${selector}`);
+  return element;
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function showError(element: HTMLElement, message: string): void {
+  element.textContent = message;
+  element.hidden = false;
+}
+
+// --- Localisation ---
+
+function t(name: string, substitutions?: string | string[]): string {
+  return browser.i18n.getMessage(name, substitutions) || name;
+}
+
+/** Private-use character that marks where a data-i18n-code value goes. */
+const CODE_MARK = "\uE000";
+
+/** Fills in texts named by data-i18n* attributes, including inside templates. */
+function localize(root: ParentNode): void {
+  for (const element of root.querySelectorAll<HTMLElement>("[data-i18n]")) {
+    const name = element.dataset.i18n ?? "";
+    const codes = element.dataset.i18nCode?.split("|");
+    if (!codes) {
+      element.textContent = t(name);
+      continue;
+    }
+    // Substitutions are shown as <code>: odd parts of the split are their indexes.
+    const parts = t(
+      name,
+      codes.map((_, i) => `${CODE_MARK}${i}${CODE_MARK}`),
+    ).split(CODE_MARK);
+    element.replaceChildren(
+      ...parts.map((part, i) => {
+        if (i % 2 === 0) return part;
+        const code = document.createElement("code");
+        code.textContent = codes[Number(part)] ?? "";
+        return code;
+      }),
+    );
+  }
+  for (const element of root.querySelectorAll<HTMLElement>("[data-i18n-placeholder]")) {
+    element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder ?? ""));
+  }
+  for (const element of root.querySelectorAll<HTMLElement>("[data-i18n-aria-label]")) {
+    element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel ?? ""));
+  }
+  for (const template of root.querySelectorAll("template")) {
+    localize(template.content);
+  }
+}
+
 // --- Auto-mute settings ---
 
+function showBooleanSettings(settings: Pick<Settings, (typeof BOOLEAN_SETTING_KEYS)[number]>): void {
+  for (const key of BOOLEAN_SETTING_KEYS) {
+    byId<HTMLInputElement>(key).checked = settings[key];
+  }
+}
+
 async function initSettings(): Promise<void> {
-  const settings = await getSettings(browser.storage.local);
+  const error = byId<HTMLElement>("settingsError");
+  showBooleanSettings(await getSettings(settingsStorage));
   for (const key of BOOLEAN_SETTING_KEYS) {
     const checkbox = byId<HTMLInputElement>(key);
-    checkbox.checked = settings[key];
     checkbox.addEventListener("change", () => {
-      saveSettings(browser.storage.local, { [key]: checkbox.checked }).catch(console.error);
+      const value = checkbox.checked;
+      saveSettings(settingsStorage, { [key]: value }).then(
+        () => {
+          error.hidden = true;
+        },
+        (e: unknown) => {
+          checkbox.checked = !value;
+          showError(error, t("saveFailed", errorMessage(e)));
+        },
+      );
     });
   }
 
@@ -32,28 +105,41 @@ async function initSettings(): Promise<void> {
 
 const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
 
+// Edits run one at a time, so two quick clicks cannot both start from the same
+// list and the second write cannot bring back what the first removed.
+const enqueueEdit = createQueue();
+
 async function readExclusions(): Promise<string[]> {
-  return (await getSettings(browser.storage.local)).autoMuteExclusions;
+  return (await getSettings(settingsStorage)).autoMuteExclusions;
 }
 
-async function saveExclusions(patterns: string[]): Promise<void> {
-  await saveSettings(browser.storage.local, { autoMuteExclusions: patterns });
-  await renderExclusions();
+function editExclusions(change: (current: string[]) => string[]): Promise<void> {
+  return enqueueEdit(async () => {
+    const current = await readExclusions();
+    const next = change(current);
+    if (next !== current) {
+      await saveSettings(settingsStorage, { autoMuteExclusions: next });
+    }
+    await renderExclusions();
+  });
 }
 
 async function renderExclusions(): Promise<void> {
   const patterns = await readExclusions();
   const list = byId<HTMLUListElement>("exclusions");
   const template = byId<HTMLTemplateElement>("exclusionRow");
+  const error = byId<HTMLElement>("exclusionError");
 
   list.replaceChildren();
   for (const pattern of patterns) {
     const row = template.content.cloneNode(true) as DocumentFragment;
-    row.querySelector<HTMLElement>(".pattern")!.textContent = pattern;
-    row.querySelector(".remove")!.addEventListener("click", () => {
-      readExclusions()
-        .then((current) => saveExclusions(current.filter((p) => p !== pattern)))
-        .catch(console.error);
+    select<HTMLElement>(row, ".pattern").textContent = pattern;
+    const remove = select<HTMLButtonElement>(row, ".remove");
+    remove.setAttribute("aria-label", t("exclusionRemoveLabel", pattern));
+    remove.addEventListener("click", () => {
+      editExclusions((current) => current.filter((p) => p !== pattern)).catch((e: unknown) =>
+        showError(error, t("saveFailed", errorMessage(e))),
+      );
     });
     list.append(row);
   }
@@ -67,11 +153,6 @@ function initExclusions(): Promise<void> {
   const input = byId<HTMLInputElement>("exclusionInput");
   const error = byId<HTMLElement>("exclusionError");
 
-  const showError = (message: string) => {
-    error.textContent = message;
-    error.hidden = false;
-  };
-
   input.addEventListener("input", () => {
     error.hidden = true;
   });
@@ -80,7 +161,7 @@ function initExclusions(): Promise<void> {
     event.preventDefault();
     const result = parseExclusion(input.value);
     if (result.kind === "invalid") {
-      showError(result.reason);
+      showError(error, t(result.messageId, result.args));
       return;
     }
     // The request must start before any await so it still counts as a user action.
@@ -88,19 +169,14 @@ function initExclusions(): Promise<void> {
     void (async () => {
       try {
         if (!(await permission)) {
-          showError("Firefox needs access to tab addresses to recognise these sites. Nothing was added.");
+          showError(error, t("permissionDenied"));
           return;
         }
-        const current = await readExclusions();
-        if (!current.includes(result.pattern)) {
-          await saveExclusions([...current, result.pattern]);
-        } else {
-          await renderExclusions();
-        }
+        await editExclusions((current) => (current.includes(result.pattern) ? current : [...current, result.pattern]));
         input.value = "";
         error.hidden = true;
       } catch (e) {
-        showError(errorMessage(e));
+        showError(error, t("saveFailed", errorMessage(e)));
       }
     })();
   });
@@ -118,7 +194,31 @@ function initExclusions(): Promise<void> {
 
 // --- Shortcuts ---
 
-async function renderShortcuts(isMac: boolean): Promise<void> {
+interface Platform {
+  os: browser.runtime.PlatformOs;
+  isMac: boolean;
+}
+
+/** Manifest keys for per-platform suggested shortcuts, by runtime.getPlatformInfo() os. */
+const SUGGESTED_KEY_PLATFORMS: Partial<Record<browser.runtime.PlatformOs, string>> = {
+  mac: "mac",
+  win: "windows",
+  linux: "linux",
+  android: "android",
+  cros: "chromeos",
+};
+
+/** The shortcut commands.reset() would restore, read from the manifest. */
+function defaultShortcut(name: string, platform: Platform): string {
+  const commands = browser.runtime.getManifest().commands as
+    | Record<string, { suggested_key?: Record<string, string | undefined> }>
+    | undefined;
+  const suggested = commands?.[name]?.suggested_key;
+  const platformKey = SUGGESTED_KEY_PLATFORMS[platform.os];
+  return (platformKey && suggested?.[platformKey]) || suggested?.default || "";
+}
+
+async function renderShortcuts(platform: Platform): Promise<void> {
   const tbody = byId<HTMLTableSectionElement>("shortcuts");
   const template = byId<HTMLTemplateElement>("shortcutRow");
   const commands = await browser.commands.getAll();
@@ -126,26 +226,43 @@ async function renderShortcuts(isMac: boolean): Promise<void> {
   tbody.replaceChildren();
   for (const command of commands) {
     if (!command.name) continue;
-    const row = template.content.cloneNode(true) as DocumentFragment;
-    tbody.append(row);
+    tbody.append(template.content.cloneNode(true));
     const tr = tbody.lastElementChild as HTMLTableRowElement;
-    bindShortcutRow(tr, command.name, command.description ?? command.name, command.shortcut ?? "", isMac);
+    bindShortcutRow(tr, command, commands, platform);
   }
 }
 
-function bindShortcutRow(row: HTMLTableRowElement, name: string, description: string, current: string, isMac: boolean): void {
-  const input = row.querySelector<HTMLInputElement>(".shortcut")!;
-  const error = row.querySelector<HTMLElement>(".error")!;
-  row.querySelector<HTMLElement>(".description")!.textContent = description;
+function bindShortcutRow(row: HTMLTableRowElement, command: CommandShortcut, commands: CommandShortcut[], platform: Platform): void {
+  const name = command.name ?? "";
+  const description = command.description || name;
+  const current = command.shortcut ?? "";
+  const input = select<HTMLInputElement>(row, ".shortcut");
+  const error = select<HTMLElement>(row, ".error");
+  const reset = select<HTMLButtonElement>(row, ".reset");
+  const clear = select<HTMLButtonElement>(row, ".clear");
+
+  select<HTMLElement>(row, ".description").textContent = description;
+  error.id = `shortcutError-${name}`;
+  input.setAttribute("aria-describedby", error.id);
+  input.setAttribute("aria-label", t("shortcutInputLabel", description));
+  reset.setAttribute("aria-label", t("shortcutResetLabel", description));
+  clear.setAttribute("aria-label", t("shortcutClearLabel", description));
+
+  /** Message for a shortcut another command already uses, if any. */
+  const conflictWith = (shortcut: string): string | undefined => {
+    const other = findShortcutConflict(shortcut, name, commands, platform.isMac);
+    return other && t("shortcutConflict", [shortcut, other.description || other.name || ""]);
+  };
+  // Both may already be equal if they were set in Firefox's own shortcut page.
+  const existingConflict = conflictWith(current);
 
   const showCurrent = () => {
     input.value = current;
-    input.placeholder = "Not set";
+    input.placeholder = t("shortcutNotSet");
     input.classList.remove("recording");
-  };
-  const showError = (message: string) => {
-    error.textContent = message;
-    error.hidden = false;
+    if (existingConflict) {
+      showError(error, existingConflict);
+    }
   };
   const clearError = () => {
     error.hidden = true;
@@ -154,9 +271,9 @@ function bindShortcutRow(row: HTMLTableRowElement, name: string, description: st
     try {
       await action();
       clearError();
-      await renderShortcuts(isMac);
+      await renderShortcuts(platform);
     } catch (e) {
-      showError(shortcut ? `Firefox did not accept “${shortcut}”: ${errorMessage(e)}` : errorMessage(e));
+      showError(error, shortcut ? t("shortcutRejected", [shortcut, errorMessage(e)]) : errorMessage(e));
     }
   };
 
@@ -164,7 +281,7 @@ function bindShortcutRow(row: HTMLTableRowElement, name: string, description: st
 
   input.addEventListener("focus", () => {
     input.value = "";
-    input.placeholder = "Press a key combination…";
+    input.placeholder = t("shortcutRecording");
     input.classList.add("recording");
     clearError();
   });
@@ -177,30 +294,59 @@ function bindShortcutRow(row: HTMLTableRowElement, name: string, description: st
       input.blur();
       return;
     }
-    const result = keyEventToShortcut(event, isMac);
+    const result = keyEventToShortcut(event, platform.isMac);
     switch (result.kind) {
       case "incomplete":
         return;
       case "invalid":
-        showError(result.reason);
+        showError(error, t(result.messageId));
         return;
-      case "shortcut":
+      case "shortcut": {
+        // Keep recording so another combination can be tried.
+        const conflict = conflictWith(result.shortcut);
+        if (conflict) {
+          showError(error, conflict);
+          return;
+        }
         input.blur();
         void apply(result.shortcut, () => browser.commands.update({ name, shortcut: result.shortcut }));
+      }
     }
   });
 
-  row.querySelector(".reset")!.addEventListener("click", () => {
+  reset.addEventListener("click", () => {
+    const conflict = conflictWith(defaultShortcut(name, platform));
+    if (conflict) {
+      showError(error, conflict);
+      return;
+    }
     void apply("", () => browser.commands.reset(name));
   });
-  row.querySelector(".clear")!.addEventListener("click", () => {
+  clear.addEventListener("click", () => {
     void apply("", () => browser.commands.update({ name, shortcut: "" }));
   });
 }
 
+// --- Start ---
+
 async function init(): Promise<void> {
+  localize(document);
   const { os } = await browser.runtime.getPlatformInfo();
-  await Promise.all([initSettings(), initExclusions(), renderShortcuts(os === "mac")]);
+  const platform: Platform = { os, isMac: os === "mac" };
+
+  // Follow changes made in another options page or in Add-ons Manager.
+  browser.commands.onChanged.addListener(() => void renderShortcuts(platform).catch(console.error));
+  browser.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "sync") return;
+    if (BOOLEAN_SETTING_KEYS.some((key) => key in changes)) {
+      getSettings(settingsStorage).then(showBooleanSettings).catch(console.error);
+    }
+    if ("autoMuteExclusions" in changes) {
+      renderExclusions().catch(console.error);
+    }
+  });
+
+  await Promise.all([initSettings(), initExclusions(), renderShortcuts(platform)]);
 }
 
 init().catch(console.error);

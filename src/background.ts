@@ -1,7 +1,11 @@
 // Event page: Firefox may unload it when idle, so every listener is registered
 // synchronously at top level and no state is kept in variables between events.
-import { autoMuteNewTab, forgetAutoMuted, unmuteIfExcluded, type AutoMuteDeps } from "./lib/automute.ts";
-import { forgetTab, toggleGlobalMute, type GlobalMuteDeps } from "./lib/global-mute.ts";
+import { type AutoMuteDeps, autoMuteNewTab, recheckExclusions } from "./lib/automute.ts";
+import { type BadgeDeps, refreshBadge } from "./lib/badge.ts";
+import { type GlobalMuteDeps, type ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
+import { migrateSettings } from "./lib/settings.ts";
+import { handleTabUpdated, toggleActiveTab } from "./lib/tab-events.ts";
+import { forgetTab } from "./lib/tracked-tabs.ts";
 
 const globalMuteDeps: GlobalMuteDeps = {
   tabs: browser.tabs,
@@ -10,19 +14,43 @@ const globalMuteDeps: GlobalMuteDeps = {
 
 const autoMuteDeps: AutoMuteDeps = {
   tabs: browser.tabs,
-  local: browser.storage.local,
+  settings: browser.storage.sync,
   session: browser.storage.session,
 };
+
+const badgeDeps: BadgeDeps = {
+  action: browser.action,
+  session: browser.storage.session,
+  getMessage: (name, substitutions) => browser.i18n.getMessage(name, substitutions),
+};
+
+/** How long the badge shows "0" when "mute all" found nothing to mute. */
+const NOTHING_TO_MUTE_MS = 1500;
 
 function logError(context: string) {
   return (error: unknown) => console.error(`[mutetabs] ${context}:`, error);
 }
 
-async function toggleActiveTab(tab: browser.tabs.Tab | undefined): Promise<void> {
-  const target = tab ?? (await browser.tabs.query({ active: true, lastFocusedWindow: true }))[0];
-  if (target?.id === undefined) return;
-  await browser.tabs.update(target.id, { muted: !target.mutedInfo?.muted });
+async function showToggleResult(result: ToggleResult): Promise<void> {
+  if (result === "restored") {
+    await recheckExclusions(autoMuteDeps);
+  }
+  await refreshBadge(badgeDeps);
+  if (result === "nothing-to-mute") {
+    await browser.action.setBadgeText({ text: "0" });
+    setTimeout(() => refreshBadge(badgeDeps).catch(logError("badge")), NOTHING_TO_MUTE_MS);
+  }
 }
+
+function toggleAllTabs(): void {
+  toggleGlobalMute(globalMuteDeps).then(showToggleResult).catch(logError("toggle all tabs"));
+}
+
+browser.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === "update") {
+    migrateSettings(browser.storage.local, browser.storage.sync).catch(logError("migrate settings"));
+  }
+});
 
 browser.tabs.onCreated.addListener((tab) => {
   autoMuteNewTab(autoMuteDeps, tab).catch(logError("auto-mute"));
@@ -31,30 +59,38 @@ browser.tabs.onCreated.addListener((tab) => {
 browser.commands.onCommand.addListener((command: string, tab?: browser.tabs.Tab) => {
   switch (command) {
     case "toggle-mute-active-tab":
-      toggleActiveTab(tab).catch(logError("toggle active tab"));
+      toggleActiveTab({ tabs: browser.tabs }, tab).catch(logError("toggle active tab"));
       break;
     case "toggle-mute-all-tabs":
-      toggleGlobalMute(globalMuteDeps).catch(logError("toggle all tabs"));
+      toggleAllTabs();
       break;
   }
 });
 
+browser.action.onClicked.addListener(toggleAllTabs);
+
 browser.tabs.onRemoved.addListener((tabId) => {
-  forgetTab(globalMuteDeps, tabId).catch(logError("forget closed tab"));
-  forgetAutoMuted(autoMuteDeps, tabId).catch(logError("forget closed tab"));
+  forgetTab(browser.storage.session, tabId)
+    .then(() => refreshBadge(badgeDeps))
+    .catch(logError("forget closed tab"));
 });
 
 browser.tabs.onUpdated.addListener(
   (tabId, changeInfo) => {
-    // Addresses are only reported with the optional "tabs" permission.
-    if (changeInfo.url) {
-      unmuteIfExcluded(autoMuteDeps, tabId, changeInfo.url).catch(logError("auto-mute exclusion"));
-    }
-    // A tab the user unmuted by hand is no longer ours to restore.
-    if (changeInfo.mutedInfo && !changeInfo.mutedInfo.muted) {
-      forgetTab(globalMuteDeps, tabId).catch(logError("forget unmuted tab"));
-      forgetAutoMuted(autoMuteDeps, tabId).catch(logError("forget unmuted tab"));
-    }
+    handleTabUpdated(autoMuteDeps, tabId, changeInfo)
+      .then(() => (changeInfo.mutedInfo ? refreshBadge(badgeDeps) : undefined))
+      .catch(logError("tab update"));
   },
   { properties: ["mutedInfo", "url"] },
 );
+
+// Apply new exclusions, or newly readable addresses, to tabs that are already open.
+browser.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === "sync" && "autoMuteExclusions" in changes) {
+    recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
+  }
+});
+
+browser.permissions.onAdded.addListener(() => {
+  recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
+});

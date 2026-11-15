@@ -1,12 +1,7 @@
 import { isExcluded } from "./exclusions.ts";
+import { isGlobalMuteActive } from "./global-mute.ts";
 import { getSettings, type Settings, type StorageArea } from "./settings.ts";
-import { createQueue, readTabIds, writeTabIds } from "./tracked-tabs.ts";
-
-/**
- * Tabs that auto-mute muted, kept in storage.session. Only these are unmuted
- * when they reach an excluded site; a tab muted by hand or by shortcut is not.
- */
-export const AUTO_MUTED_TABS_KEY = "autoMutedTabIds";
+import { AUTO_MUTED_KEY, enqueue, readTabIds, writeTabIds } from "./tracked-tabs.ts";
 
 export interface TabMuteState {
   incognito: boolean;
@@ -21,9 +16,11 @@ export interface NewTab extends TabMuteState {
 export interface AutoMuteDeps {
   tabs: {
     update(tabId: number, updateProperties: { muted: boolean }): Promise<unknown>;
+    /** The address is only reported with the optional "tabs" permission. */
+    get(tabId: number): Promise<{ url?: string }>;
   };
-  /** Where settings live (storage.local). */
-  local: StorageArea;
+  /** Where settings live (storage.sync). */
+  settings: StorageArea;
   session: StorageArea;
 }
 
@@ -35,48 +32,64 @@ export function shouldAutoMute(tab: TabMuteState, settings: Pick<Settings, "auto
   return tab.incognito ? settings.autoMutePrivate : settings.autoMuteNormal;
 }
 
-// One queue for creation, navigation and forget events, so a navigation event
-// cannot be handled before the creation event that muted the tab.
-const enqueue = createQueue();
-
-/** Mutes a new tab unless auto-mute is off for it or its address is already excluded. */
+/**
+ * Mutes a new tab unless auto-mute is off for it or its address is already
+ * excluded. While "mute all" is active exclusions wait: the tab is muted and
+ * tracked, and recheckExclusions() unmutes it once "mute all" is restored.
+ */
 export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
   return enqueue(async () => {
     if (tab.id === undefined) return;
-    const settings = await getSettings(deps.local);
-    if (!shouldAutoMute(tab, settings) || isExcluded(tab.url, settings.autoMuteExclusions)) return;
+    const settings = await getSettings(deps.settings);
+    if (!shouldAutoMute(tab, settings)) return;
+    if (isExcluded(tab.url, settings.autoMuteExclusions) && !(await isGlobalMuteActive(deps.session))) return;
     await deps.tabs.update(tab.id, { muted: true });
-    const tracked = await readTabIds(deps.session, AUTO_MUTED_TABS_KEY);
-    await writeTabIds(deps.session, AUTO_MUTED_TABS_KEY, [...tracked, tab.id]);
+    const tracked = await readTabIds(deps.session, AUTO_MUTED_KEY);
+    await writeTabIds(deps.session, AUTO_MUTED_KEY, [...tracked, tab.id]);
   });
 }
 
-/** Unmutes an auto-muted tab that has reached an excluded site. */
+/** Unmutes an auto-muted tab that has reached an excluded site, unless "mute all" is active. */
 export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string): Promise<void> {
   return enqueue(async () => {
-    const tracked = await readTabIds(deps.session, AUTO_MUTED_TABS_KEY);
+    const tracked = await readTabIds(deps.session, AUTO_MUTED_KEY);
     if (!tracked.includes(tabId)) return;
-    const { autoMuteExclusions } = await getSettings(deps.local);
+    const { autoMuteExclusions } = await getSettings(deps.settings);
     if (!isExcluded(url, autoMuteExclusions)) return;
+    if (await isGlobalMuteActive(deps.session)) return;
     await writeTabIds(
       deps.session,
-      AUTO_MUTED_TABS_KEY,
+      AUTO_MUTED_KEY,
       tracked.filter((id) => id !== tabId),
     );
     await deps.tabs.update(tabId, { muted: false });
   });
 }
 
-/** Stops tracking a tab, e.g. because it closed or was unmuted. */
-export function forgetAutoMuted(deps: Pick<AutoMuteDeps, "session">, tabId: number): Promise<void> {
+/**
+ * Unmutes every auto-muted tab that is already on an excluded site. Run when
+ * the exclusions or the "tabs" permission change, and after "mute all" is
+ * restored. Tabs that have closed are dropped from the list.
+ */
+export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
   return enqueue(async () => {
-    const tracked = await readTabIds(deps.session, AUTO_MUTED_TABS_KEY);
-    if (tracked.includes(tabId)) {
-      await writeTabIds(
-        deps.session,
-        AUTO_MUTED_TABS_KEY,
-        tracked.filter((id) => id !== tabId),
-      );
+    if (await isGlobalMuteActive(deps.session)) return;
+    const tracked = await readTabIds(deps.session, AUTO_MUTED_KEY);
+    if (tracked.length === 0) return;
+    const { autoMuteExclusions } = await getSettings(deps.settings);
+
+    const tabs = await Promise.allSettled(tracked.map((id) => deps.tabs.get(id)));
+    const keep: number[] = [];
+    const unmute: number[] = [];
+    tracked.forEach((id, i) => {
+      const result = tabs[i];
+      if (result?.status !== "fulfilled") return;
+      (isExcluded(result.value.url, autoMuteExclusions) ? unmute : keep).push(id);
+    });
+
+    if (keep.length !== tracked.length) {
+      await writeTabIds(deps.session, AUTO_MUTED_KEY, keep);
     }
+    await Promise.allSettled(unmute.map((id) => deps.tabs.update(id, { muted: false })));
   });
 }

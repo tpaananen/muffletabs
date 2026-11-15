@@ -1,11 +1,5 @@
 import type { StorageArea } from "./settings.ts";
-import { createQueue, readTabIds, writeTabIds } from "./tracked-tabs.ts";
-
-/**
- * Global mute keeps the ids of the tabs it muted in storage.session, so the
- * list survives the background page being unloaded but not a browser restart.
- */
-export const TRACKED_TABS_KEY = "globallyMutedTabIds";
+import { enqueue, GLOBALLY_MUTED_KEY, readTabIds, writeTabIds } from "./tracked-tabs.ts";
 
 export interface GlobalMuteDeps {
   tabs: {
@@ -17,12 +11,15 @@ export interface GlobalMuteDeps {
 
 export type ToggleResult = "muted" | "restored" | "nothing-to-mute";
 
-// Serialises every read-modify-write of the tracked list, so a quick double
-// press or a tab event arriving mid-toggle cannot interleave with a toggle.
-const enqueue = createQueue();
+/** Ids of the tabs that "mute all" will unmute; empty when it is not active. */
+export function readGloballyMuted(session: StorageArea): Promise<number[]> {
+  return readTabIds(session, GLOBALLY_MUTED_KEY);
+}
 
-const readTracked = (session: StorageArea) => readTabIds(session, TRACKED_TABS_KEY);
-const writeTracked = (session: StorageArea, ids: number[]) => writeTabIds(session, TRACKED_TABS_KEY, ids);
+/** True while "mute all" is active, i.e. it has tabs to restore. */
+export async function isGlobalMuteActive(session: StorageArea): Promise<boolean> {
+  return (await readGloballyMuted(session)).length > 0;
+}
 
 /** Returns ids whose update succeeded; tabs may close while we work on them. */
 async function setMuted(deps: GlobalMuteDeps, ids: number[], muted: boolean): Promise<number[]> {
@@ -36,9 +33,9 @@ async function setMuted(deps: GlobalMuteDeps, ids: number[], muted: boolean): Pr
  */
 export function toggleGlobalMute(deps: GlobalMuteDeps): Promise<ToggleResult> {
   return enqueue(async () => {
-    const tracked = await readTracked(deps.session);
+    const tracked = await readGloballyMuted(deps.session);
     if (tracked.length > 0) {
-      await writeTracked(deps.session, []);
+      await writeTabIds(deps.session, GLOBALLY_MUTED_KEY, []);
       await setMuted(deps, tracked, false);
       return "restored";
     }
@@ -46,20 +43,7 @@ export function toggleGlobalMute(deps: GlobalMuteDeps): Promise<ToggleResult> {
     const unmuted = await deps.tabs.query({ muted: false });
     const ids = unmuted.map((tab) => tab.id).filter((id): id is number => id !== undefined);
     const muted = await setMuted(deps, ids, true);
-    await writeTracked(deps.session, muted);
+    await writeTabIds(deps.session, GLOBALLY_MUTED_KEY, muted);
     return muted.length > 0 ? "muted" : "nothing-to-mute";
-  });
-}
-
-/** Stops tracking a tab, e.g. because it closed or the user unmuted it by hand. */
-export function forgetTab(deps: Pick<GlobalMuteDeps, "session">, tabId: number): Promise<void> {
-  return enqueue(async () => {
-    const tracked = await readTracked(deps.session);
-    if (tracked.includes(tabId)) {
-      await writeTracked(
-        deps.session,
-        tracked.filter((id) => id !== tabId),
-      );
-    }
   });
 }

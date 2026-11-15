@@ -1,10 +1,11 @@
 {
+  // Extension code: browser and WebExtension APIs only. Tests use test/tsconfig.json.
   "compilerOptions": {
     "target": "ES2024",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "types": ["firefox-webext-browser", "node"],
+    "types": ["firefox-webext-browser"],
     "strict": true,
     "noEmit": true,
     "erasableSyntaxOnly": true,
@@ -13,5 +14,5 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test"]
+  "include": ["src"]
 }

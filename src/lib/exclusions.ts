@@ -4,12 +4,13 @@
  * on both sides, so "example.com" also matches "www.example.com".
  */
 
-export type ExclusionResult = { kind: "pattern"; pattern: string } | { kind: "invalid"; reason: string };
+/** `messageId` names an entry in _locales/<lang>/messages.json; `args` are its substitutions. */
+export type ExclusionResult = { kind: "pattern"; pattern: string } | { kind: "invalid"; messageId: string; args?: string[] };
 
 const WILDCARD = "*.";
 
-function invalid(reason: string): ExclusionResult {
-  return { kind: "invalid", reason };
+function invalid(messageId: string, args?: string[]): ExclusionResult {
+  return args ? { kind: "invalid", messageId, args } : { kind: "invalid", messageId };
 }
 
 /** Drops a leading "www." unless that would leave a bare top-level domain. */
@@ -31,15 +32,15 @@ function normaliseHost(hostname: string): string {
 export function parseExclusion(input: string): ExclusionResult {
   const trimmed = input.trim();
   let text = trimmed.toLowerCase();
-  if (!text) return invalid("Enter a domain, such as example.com.");
+  if (!text) return invalid("exclusionEmpty");
 
   const wildcard = text.startsWith(WILDCARD);
   if (wildcard) text = text.slice(WILDCARD.length);
-  if (text.includes("*")) return invalid("* can only be used at the start, as in *.example.com.");
+  if (text.includes("*")) return invalid("exclusionMisplacedWildcard");
 
   const url = URL.parse(text.includes("://") ? text : `http://${text}`);
   const host = isWebUrl(url) ? normaliseHost(url.hostname) : "";
-  if (!host) return invalid(`“${trimmed}” is not a valid domain.`);
+  if (!host) return invalid("exclusionInvalidDomain", [trimmed]);
 
   return { kind: "pattern", pattern: wildcard ? `${WILDCARD}${host}` : host };
 }

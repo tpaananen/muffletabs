@@ -9,15 +9,21 @@ Mute tabs in Firefox with keyboard shortcut support.
 - **Auto-mute exceptions**: list sites on the options page where auto-mute does not apply. `example.com`
   matches that site with or without `www.`, `*.example.com` also matches every subdomain. A tab that
   auto-mute muted is unmuted when it opens or navigates to a listed site, and is not muted again when it
-  leaves. Tabs you muted yourself stay muted.
-- **Toggle the active tab**: `Alt+M` by default.
-- **Toggle all tabs**: `Alt+Shift+M` by default. The first press mutes every
+  leaves. Adding a site also unmutes auto-muted tabs that are already open on it. Tabs you muted yourself
+  stay muted, and while "mute all" is active exceptions wait until it is restored.
+- **Toggle the active tab**: `Alt+K` by default.
+- **Toggle all tabs**: `Alt+Shift+K` by default, or the toolbar button. The first press mutes every
   unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
   yourself stay muted. Closed tabs and tabs you unmute by hand are dropped from the list, and the list is
-  cleared when Firefox restarts.
+  cleared when Firefox restarts. While active, the toolbar button shows how many tabs it will restore; it
+  briefly shows 0 when there was nothing to mute.
 
 Shortcuts can be changed on the extension's options page, or under
-*about:addons → ⚙ → Manage Extension Shortcuts*.
+*about:addons → ⚙ → Manage Extension Shortcuts*. The options page records the key as your keyboard layout
+types it, and refuses a shortcut the other command already uses.
+
+Settings are kept in `storage.sync`, so they follow Firefox Sync when it is on. Texts are in
+`static/_locales/`; English is the only translation so far.
 
 Supports Firefox 153 ESR and newer. The extension needs only the `storage` permission. Adding the first
 auto-mute exception asks for the optional `tabs` permission ("Access browser tabs"), which lets it read tab
@@ -26,6 +32,9 @@ addresses; without it the exceptions do nothing. The extension collects no data.
 ## Development
 
 The source is TypeScript in `src/`, bundled by esbuild into `dist/` together with the files in `static/`.
+The version lives only in `package.json`; the build writes it into `dist/manifest.json`. `tsconfig.json`
+covers the extension code and `test/tsconfig.json` the tests, which also see Node's types. GitHub Actions
+runs the tests and `npm run lint` on every push and pull request.
 
 ### Node setup
 
@@ -45,9 +54,10 @@ npm ci
 | Command           | Does                                                                     |
 | ----------------- | ------------------------------------------------------------------------ |
 | `npm run build`   | Type-check, then bundle into `dist/`                                     |
-| `npm run watch`   | Rebuild `dist/` on every change                                          |
+| `npm run watch`   | Rebuild `dist/` and type-check on every change                           |
 | `npm test`        | Unit tests (Node's built-in test runner, run straight from `.ts`)        |
-| `npm run lint`    | Build, then `web-ext lint`                                               |
+| `npm run format`  | Format and apply safe lint fixes with Biome                              |
+| `npm run lint`    | Biome check, build, then `web-ext lint`                                  |
 | `npm start`       | Build, then open Firefox with a temporary profile and the extension      |
 | `npm run package` | Build, then create the AMO upload zip in `web-ext-artifacts/`            |
 

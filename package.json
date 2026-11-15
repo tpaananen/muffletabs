@@ -13,15 +13,17 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json",
     "build": "npm run typecheck && node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
     "test": "node --test \"test/*.test.ts\"",
-    "lint": "npm run build && web-ext lint --source-dir dist",
+    "format": "biome check --write",
+    "lint": "biome check && npm run build && web-ext lint --source-dir dist",
     "start": "npm run build && web-ext run --source-dir dist",
     "package": "npm run build && web-ext build --source-dir dist --overwrite-dest"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.2",
     "@types/firefox-webext-browser": "^143.0.1",
     "@types/node": "^26.6.6",
     "esbuild": "^0.28.2",

@@ -11,6 +11,8 @@ export type BooleanSettingKey = "autoMuteNormal" | "autoMutePrivate";
 
 export const BOOLEAN_SETTING_KEYS: readonly BooleanSettingKey[] = ["autoMuteNormal", "autoMutePrivate"];
 
+export const SETTING_KEYS: readonly (keyof Settings)[] = [...BOOLEAN_SETTING_KEYS, "autoMuteExclusions"];
+
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   autoMuteNormal: true,
   autoMutePrivate: true,
@@ -18,10 +20,11 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
 };
 
 export type StorageArea = Pick<browser.storage.StorageArea, "get" | "set">;
+export type RemovableStorageArea = Pick<browser.storage.StorageArea, "get" | "set" | "remove">;
 
 /** Reads settings from storage, filling in defaults for anything unset or malformed. */
 export async function getSettings(storage: StorageArea): Promise<Settings> {
-  const stored = await storage.get([...BOOLEAN_SETTING_KEYS, "autoMuteExclusions"]);
+  const stored = await storage.get([...SETTING_KEYS]);
   const settings: Settings = { ...DEFAULT_SETTINGS, autoMuteExclusions: [] };
   for (const key of BOOLEAN_SETTING_KEYS) {
     const value = stored[key];
@@ -38,4 +41,20 @@ export async function getSettings(storage: StorageArea): Promise<Settings> {
 
 export async function saveSettings(storage: StorageArea, changes: Partial<Settings>): Promise<void> {
   await storage.set(changes);
+}
+
+/**
+ * Moves settings saved by earlier versions in storage.local to storage.sync.
+ * Values already in `to` win, so running it again changes nothing.
+ */
+export async function migrateSettings(from: RemovableStorageArea, to: StorageArea): Promise<void> {
+  const old = await from.get([...SETTING_KEYS]);
+  const keys = Object.keys(old);
+  if (keys.length === 0) return;
+  const current = await to.get(keys);
+  const missing = Object.fromEntries(Object.entries(old).filter(([key]) => !(key in current)));
+  if (Object.keys(missing).length > 0) {
+    await to.set(missing);
+  }
+  await from.remove(keys);
 }

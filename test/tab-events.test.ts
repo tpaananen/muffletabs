@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { autoMuteNewTab } from "../src/lib/automute.ts";
+import { refreshBadge } from "../src/lib/badge.ts";
+import { handleTabUpdated, toggleActiveTab } from "../src/lib/tab-events.ts";
+import { AUTO_MUTED_KEY, GLOBALLY_MUTED_KEY } from "../src/lib/tracked-tabs.ts";
+import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
+
+describe("toggleActiveTab", () => {
+  it("flips the given tab", async () => {
+    const tabs = fakeTabs([{ id: 1, muted: false }]);
+    await toggleActiveTab({ tabs }, { id: 1, mutedInfo: { muted: false } });
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+    await toggleActiveTab({ tabs }, { id: 1, mutedInfo: { muted: true } });
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+  });
+
+  it("falls back to the active tab", async () => {
+    const tabs = fakeTabs([
+      { id: 1, muted: false },
+      { id: 2, muted: true, active: true },
+    ]);
+    await toggleActiveTab({ tabs });
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+  });
+
+  it("does nothing without a tab", async () => {
+    await toggleActiveTab({ tabs: fakeTabs([]) });
+  });
+});
+
+describe("handleTabUpdated", () => {
+  function setup() {
+    const tabs = fakeTabs([{ id: 1, muted: false }]);
+    const settings = fakeStorage({ autoMuteExclusions: ["video.test"] });
+    const session = fakeStorage();
+    return { tabs, session, deps: { tabs, settings, session } };
+  }
+
+  it("forgets a tab when it is unmuted", async () => {
+    const { session, deps } = setup();
+    session.data[GLOBALLY_MUTED_KEY] = [1];
+    session.data[AUTO_MUTED_KEY] = [1];
+    await handleTabUpdated(deps, 1, { mutedInfo: { muted: false } });
+    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], []);
+    assert.deepEqual(session.data[AUTO_MUTED_KEY], []);
+  });
+
+  it("keeps tracking a tab that was muted", async () => {
+    const { session, deps } = setup();
+    session.data[AUTO_MUTED_KEY] = [1];
+    await handleTabUpdated(deps, 1, { mutedInfo: { muted: true } });
+    assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
+  });
+
+  it("unmutes an auto-muted tab that navigates to an excluded site", async () => {
+    const { tabs, deps } = setup();
+    await autoMuteNewTab(deps, { id: 1, incognito: false });
+    await handleTabUpdated(deps, 1, { url: "https://video.test/" });
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+  });
+});
+
+describe("refreshBadge", () => {
+  function setup(tracked: number[]) {
+    const calls: Record<string, string> = {};
+    const deps = {
+      action: {
+        async setBadgeText({ text }: { text: string }) {
+          calls.text = text;
+        },
+        async setTitle({ title }: { title: string }) {
+          calls.title = title;
+        },
+      },
+      session: fakeStorage({ [GLOBALLY_MUTED_KEY]: tracked }),
+      getMessage: (name: string, substitutions?: string | string[]) => [name, substitutions].flat().filter(Boolean).join(":"),
+    };
+    return { calls, deps };
+  }
+
+  it("shows the number of tabs mute all will restore", async () => {
+    const { calls, deps } = setup([4, 5]);
+    await refreshBadge(deps);
+    assert.deepEqual(calls, { text: "2", title: "actionTitleRestore:2" });
+  });
+
+  it("is empty when mute all is not active", async () => {
+    const { calls, deps } = setup([]);
+    await refreshBadge(deps);
+    assert.deepEqual(calls, { text: "", title: "actionTitleMute" });
+  });
+});

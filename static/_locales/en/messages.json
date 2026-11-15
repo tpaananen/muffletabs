@@ -1,0 +1,147 @@
+{
+  "extensionName": {
+    "message": "Mute Tabs",
+    "description": "Name of the extension"
+  },
+  "extensionDescription": {
+    "message": "Automatically mute new tabs and toggle mute with keyboard shortcuts.",
+    "description": "Add-ons Manager description"
+  },
+  "commandToggleActiveTab": {
+    "message": "Mute or unmute the active tab",
+    "description": "Keyboard command"
+  },
+  "commandToggleAllTabs": {
+    "message": "Mute all tabs, or restore the tabs muted this way",
+    "description": "Keyboard command"
+  },
+  "actionTitleMute": {
+    "message": "Mute all tabs",
+    "description": "Toolbar button tooltip"
+  },
+  "actionTitleRestore": {
+    "message": "Unmute the $1 tabs muted by this button",
+    "description": "Toolbar button tooltip; $1 is the number of tabs"
+  },
+  "optionsTitle": {
+    "message": "Mute Tabs options",
+    "description": "Options page title"
+  },
+  "autoMuteHeading": {
+    "message": "Automatically mute new tabs"
+  },
+  "autoMuteNormal": {
+    "message": "In normal windows"
+  },
+  "autoMutePrivate": {
+    "message": "In private windows"
+  },
+  "privateHint": {
+    "message": "Private tabs are only muted when the extension is allowed to run in private windows. Turn on “Run in Private Windows” on this extension's Details tab in Add-ons Manager."
+  },
+  "exclusionsHeading": {
+    "message": "Except on these sites"
+  },
+  "exclusionsHint": {
+    "message": "A muted new tab is unmuted when it opens or navigates to one of these sites. $1 matches that site with or without $2, and $3 also matches all its subdomains.",
+    "description": "$1, $2 and $3 are shown as code: example.com, www. and *.example.com"
+  },
+  "exclusionInputLabel": {
+    "message": "Site to add",
+    "description": "Accessible label of the input"
+  },
+  "exclusionPlaceholder": {
+    "message": "example.com or *.example.com"
+  },
+  "exclusionAdd": {
+    "message": "Add"
+  },
+  "exclusionRemove": {
+    "message": "Remove"
+  },
+  "exclusionRemoveLabel": {
+    "message": "Remove $1",
+    "description": "Accessible label; $1 is a site"
+  },
+  "exclusionEmpty": {
+    "message": "Enter a domain, such as example.com."
+  },
+  "exclusionMisplacedWildcard": {
+    "message": "* can only be used at the start, as in *.example.com."
+  },
+  "exclusionInvalidDomain": {
+    "message": "“$1” is not a valid domain.",
+    "description": "$1 is what the user typed"
+  },
+  "permissionHint": {
+    "message": "These exceptions need access to tab addresses, which is not allowed at the moment."
+  },
+  "permissionAllow": {
+    "message": "Allow"
+  },
+  "permissionDenied": {
+    "message": "Firefox needs access to tab addresses to recognise these sites. Nothing was added."
+  },
+  "saveFailed": {
+    "message": "The change could not be saved: $1",
+    "description": "$1 is the error from Firefox"
+  },
+  "shortcutsHeading": {
+    "message": "Keyboard shortcuts"
+  },
+  "shortcutsHint": {
+    "message": "Click a shortcut field and press the new key combination. Press Escape to cancel."
+  },
+  "shortcutNotSet": {
+    "message": "Not set",
+    "description": "Placeholder of an empty shortcut field"
+  },
+  "shortcutRecording": {
+    "message": "Press a key combination…",
+    "description": "Placeholder while recording"
+  },
+  "shortcutInputLabel": {
+    "message": "Shortcut for “$1”",
+    "description": "Accessible label; $1 is the command"
+  },
+  "shortcutReset": {
+    "message": "Reset"
+  },
+  "shortcutResetLabel": {
+    "message": "Reset the shortcut for “$1”",
+    "description": "Accessible label; $1 is the command"
+  },
+  "shortcutClear": {
+    "message": "Clear"
+  },
+  "shortcutClearLabel": {
+    "message": "Clear the shortcut for “$1”",
+    "description": "Accessible label; $1 is the command"
+  },
+  "shortcutKeyNotAllowed": {
+    "message": "This key cannot be used in a shortcut."
+  },
+  "shortcutSuperKey": {
+    "message": "The Super/Windows key cannot be used in a shortcut."
+  },
+  "shortcutMediaModifiers": {
+    "message": "Media keys must be used without modifiers."
+  },
+  "shortcutNeedModifier": {
+    "message": "Include Ctrl or Alt."
+  },
+  "shortcutNeedModifierMac": {
+    "message": "Include Command, Ctrl or Alt."
+  },
+  "shortcutTooManyModifiers": {
+    "message": "Use at most two modifier keys."
+  },
+  "shortcutConflict": {
+    "message": "$1 is already used for “$2”.",
+    "description": "$1 is a shortcut, $2 the other command"
+  },
+  "shortcutRejected": {
+    "message": "Firefox did not accept “$1”: $2",
+    "description": "$1 is a shortcut, $2 the error from Firefox"
+  }
+}

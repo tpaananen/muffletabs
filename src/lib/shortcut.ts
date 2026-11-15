@@ -3,12 +3,10 @@
  * `commands` key and `commands.update()`, e.g. "Ctrl+Shift+M".
  */
 
-export type KeyEventLike = Pick<KeyboardEvent, "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
+export type KeyEventLike = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
 
-export type ShortcutResult =
-  | { kind: "incomplete" }
-  | { kind: "invalid"; reason: string }
-  | { kind: "shortcut"; shortcut: string };
+/** `messageId` names an entry in _locales/<lang>/messages.json. */
+export type ShortcutResult = { kind: "incomplete" } | { kind: "invalid"; messageId: string } | { kind: "shortcut"; shortcut: string };
 
 const MODIFIER_CODES = new Set([
   "ControlLeft",
@@ -46,7 +44,21 @@ const MEDIA_KEYS: Record<string, string> = {
   MediaTrackPrevious: "MediaPrevTrack",
 };
 
-function keyName(code: string): string | undefined {
+const TYPED_PUNCTUATION: Record<string, string> = {
+  ",": "Comma",
+  ".": "Period",
+};
+
+function keyName(event: KeyEventLike): string | undefined {
+  // Firefox matches letter, comma and period shortcuts by the character the
+  // key types, so follow the keyboard layout (AZERTY's A key reports code
+  // "KeyQ"). Other keys, and keys that type something else (Shift+digit,
+  // Option+letter on macOS, non-Latin layouts), fall back to the key position.
+  if (/^[a-z]$/i.test(event.key)) return event.key.toUpperCase();
+  const punctuation = TYPED_PUNCTUATION[event.key];
+  if (punctuation) return punctuation;
+
+  const { code } = event;
   const letter = /^Key([A-Z])$/.exec(code);
   if (letter) return letter[1];
   const digit = /^Digit([0-9])$/.exec(code);
@@ -60,9 +72,9 @@ export function keyEventToShortcut(event: KeyEventLike, isMac: boolean): Shortcu
     return { kind: "incomplete" };
   }
 
-  const key = keyName(event.code);
+  const key = keyName(event);
   if (key === undefined) {
-    return { kind: "invalid", reason: "This key cannot be used in a shortcut." };
+    return { kind: "invalid", messageId: "shortcutKeyNotAllowed" };
   }
 
   const modifiers: string[] = [];
@@ -71,7 +83,7 @@ export function keyEventToShortcut(event: KeyEventLike, isMac: boolean): Shortcu
     if (event.ctrlKey) modifiers.push("MacCtrl");
   } else {
     if (event.metaKey) {
-      return { kind: "invalid", reason: "The Super/Windows key cannot be used in a shortcut." };
+      return { kind: "invalid", messageId: "shortcutSuperKey" };
     }
     if (event.ctrlKey) modifiers.push("Ctrl");
   }
@@ -82,20 +94,53 @@ export function keyEventToShortcut(event: KeyEventLike, isMac: boolean): Shortcu
 
   if (isMedia) {
     if (modifiers.length > 0 || event.shiftKey) {
-      return { kind: "invalid", reason: "Media keys must be used without modifiers." };
+      return { kind: "invalid", messageId: "shortcutMediaModifiers" };
     }
     return { kind: "shortcut", shortcut: key };
   }
 
   if (modifiers.length === 0 && !isFunction) {
-    const needed = isMac ? "Command, Ctrl or Alt" : "Ctrl or Alt";
-    return { kind: "invalid", reason: `Include ${needed}.` };
+    return { kind: "invalid", messageId: isMac ? "shortcutNeedModifierMac" : "shortcutNeedModifier" };
   }
 
   if (event.shiftKey) modifiers.push("Shift");
   if (modifiers.length > 2) {
-    return { kind: "invalid", reason: "Use at most two modifier keys." };
+    return { kind: "invalid", messageId: "shortcutTooManyModifiers" };
   }
 
   return { kind: "shortcut", shortcut: [...modifiers, key].join("+") };
+}
+
+/**
+ * Canonical form for comparing shortcuts: lower case, modifiers sorted, and
+ * on macOS "Ctrl" read as "Command", which is what Firefox does with it.
+ */
+export function normaliseShortcut(shortcut: string, isMac: boolean): string {
+  const parts = shortcut
+    .split("+")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean)
+    .map((part) => (isMac && part === "ctrl" ? "command" : part));
+  const key = parts.pop() ?? "";
+  return [...parts.sort(), key].join("+");
+}
+
+export interface CommandShortcut {
+  name?: string;
+  description?: string;
+  shortcut?: string;
+}
+
+/** Returns another command that already uses `shortcut`, if any. */
+export function findShortcutConflict<T extends CommandShortcut>(
+  shortcut: string,
+  ownName: string,
+  commands: readonly T[],
+  isMac: boolean,
+): T | undefined {
+  if (!shortcut) return undefined;
+  const wanted = normaliseShortcut(shortcut, isMac);
+  return commands.find(
+    (command) => command.name !== ownName && !!command.shortcut && normaliseShortcut(command.shortcut, isMac) === wanted,
+  );
 }

@@ -1,0 +1,8 @@
+{
+  // Tests run in Node and import the extension code, so they see both sets of types.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["firefox-webext-browser", "node"]
+  },
+  "include": [".", "../src"]
+}

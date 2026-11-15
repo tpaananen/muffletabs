@@ -2,55 +2,54 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Mute Tabs options</title>
+    <!-- Texts come from _locales via the data-i18n* attributes, see options.ts. -->
+    <title data-i18n="optionsTitle"></title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
     <section>
-      <h2>Automatically mute new tabs</h2>
+      <h2 data-i18n="autoMuteHeading"></h2>
       <label class="setting">
         <input type="checkbox" id="autoMuteNormal" />
-        In normal windows
+        <span data-i18n="autoMuteNormal"></span>
       </label>
       <label class="setting">
         <input type="checkbox" id="autoMutePrivate" />
-        In private windows
+        <span data-i18n="autoMutePrivate"></span>
       </label>
-      <p class="hint" id="privateHint" hidden>
-        Private tabs are only muted when the extension is allowed to run in private windows. Turn on
-        “Run in Private Windows” on this extension's Details tab in Add-ons Manager.
-      </p>
+      <div class="error" id="settingsError" role="alert" hidden></div>
+      <p class="hint" id="privateHint" data-i18n="privateHint" hidden></p>
 
-      <h3>Except on these sites</h3>
-      <p class="hint">
-        A muted new tab is unmuted when it opens or navigates to one of these sites.
-        <code>example.com</code> matches that site with or without <code>www.</code>, and
-        <code>*.example.com</code> also matches all its subdomains.
-      </p>
+      <h3 id="exclusionsHeading" data-i18n="exclusionsHeading"></h3>
+      <p class="hint" data-i18n="exclusionsHint" data-i18n-code="example.com|www.|*.example.com"></p>
       <form id="exclusionForm">
-        <input type="text" id="exclusionInput" placeholder="example.com or *.example.com" spellcheck="false" />
-        <button type="submit">Add</button>
+        <input
+          type="text"
+          id="exclusionInput"
+          data-i18n-placeholder="exclusionPlaceholder"
+          data-i18n-aria-label="exclusionInputLabel"
+          spellcheck="false"
+        />
+        <button type="submit" data-i18n="exclusionAdd"></button>
         <div class="error" id="exclusionError" role="alert" hidden></div>
       </form>
       <p class="hint" id="permissionHint" hidden>
-        These exceptions need access to tab addresses, which is not allowed at the moment.
-        <button type="button" id="grantPermission">Allow</button>
+        <span data-i18n="permissionHint"></span>
+        <button type="button" id="grantPermission" data-i18n="permissionAllow"></button>
       </p>
-      <ul id="exclusions"></ul>
+      <ul id="exclusions" aria-labelledby="exclusionsHeading"></ul>
     </section>
 
     <template id="exclusionRow">
       <li>
         <span class="pattern"></span>
-        <button type="button" class="remove">Remove</button>
+        <button type="button" class="remove" data-i18n="exclusionRemove"></button>
       </li>
     </template>
 
     <section>
-      <h2>Keyboard shortcuts</h2>
-      <p class="hint">
-        Click a shortcut field and press the new key combination. Press Escape to cancel.
-      </p>
+      <h2 data-i18n="shortcutsHeading"></h2>
+      <p class="hint" data-i18n="shortcutsHint"></p>
       <table>
         <tbody id="shortcuts"></tbody>
       </table>
@@ -64,8 +63,8 @@
           <div class="error" role="alert" hidden></div>
         </td>
         <td class="buttons">
-          <button type="button" class="reset">Reset</button>
-          <button type="button" class="clear">Clear</button>
+          <button type="button" class="reset" data-i18n="shortcutReset"></button>
+          <button type="button" class="clear" data-i18n="shortcutClear"></button>
         </td>
       </tr>
     </template>

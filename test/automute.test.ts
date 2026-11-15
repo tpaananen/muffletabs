@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { AUTO_MUTED_TABS_KEY, autoMuteNewTab, forgetAutoMuted, shouldAutoMute, unmuteIfExcluded } from "../src/lib/automute.ts";
-import { DEFAULT_SETTINGS, getSettings } from "../src/lib/settings.ts";
-import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
+import { autoMuteNewTab, recheckExclusions, shouldAutoMute, unmuteIfExcluded } from "../src/lib/automute.ts";
+import { toggleGlobalMute } from "../src/lib/global-mute.ts";
+import { DEFAULT_SETTINGS, getSettings, migrateSettings } from "../src/lib/settings.ts";
+import { AUTO_MUTED_KEY, forgetTab } from "../src/lib/tracked-tabs.ts";
+import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
 
 describe("shouldAutoMute", () => {
   const unmuted = { muted: false };
@@ -49,14 +51,32 @@ describe("getSettings", () => {
   });
 });
 
-function setup(exclusions: string[] = ["*.video.test"]) {
-  const tabs = fakeTabs([
-    { id: 1, muted: false },
-    { id: 2, muted: false },
-  ]);
-  const local = fakeStorage({ autoMuteExclusions: exclusions });
+describe("migrateSettings", () => {
+  it("moves settings to the new area without overwriting values already there", async () => {
+    const local = fakeStorage({ autoMuteNormal: false, autoMuteExclusions: ["a.com"], unrelated: 1 });
+    const sync = fakeStorage({ autoMuteExclusions: ["b.com"] });
+    await migrateSettings(local, sync);
+    assert.deepEqual(sync.data, { autoMuteNormal: false, autoMuteExclusions: ["b.com"] });
+    assert.deepEqual(local.data, { unrelated: 1 });
+  });
+
+  it("does nothing when there is nothing to move", async () => {
+    const sync = fakeStorage({ autoMuteNormal: true });
+    await migrateSettings(fakeStorage(), sync);
+    assert.deepEqual(sync.data, { autoMuteNormal: true });
+  });
+});
+
+function setup(exclusions: string[] = ["*.video.test"], tabList?: FakeTab[]) {
+  const tabs = fakeTabs(
+    tabList ?? [
+      { id: 1, muted: false },
+      { id: 2, muted: false },
+    ],
+  );
+  const settings = fakeStorage({ autoMuteExclusions: exclusions });
   const session = fakeStorage();
-  return { tabs, session, deps: { tabs, local, session } };
+  return { tabs, settings, session, deps: { tabs, settings, session } };
 }
 
 describe("autoMuteNewTab", () => {
@@ -64,20 +84,32 @@ describe("autoMuteNewTab", () => {
     const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false, url: "about:blank" });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
-    assert.deepEqual(session.data[AUTO_MUTED_TABS_KEY], [1]);
+    assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
   });
 
   it("skips a tab whose address is already excluded", async () => {
     const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false, url: "https://www.video.test/" });
     assert.deepEqual(mutedIds(tabs.tabs), []);
-    assert.equal(AUTO_MUTED_TABS_KEY in session.data, false);
+    assert.equal(AUTO_MUTED_KEY in session.data, false);
   });
 
   it("skips tabs when auto-mute is off", async () => {
     const { tabs, deps } = setup();
-    deps.local.data.autoMuteNormal = false;
+    deps.settings.data.autoMuteNormal = false;
     await autoMuteNewTab(deps, { id: 1, incognito: false });
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+  });
+
+  it("mutes an excluded tab while mute all is active, and unmutes it after restore", async () => {
+    const { tabs, deps } = setup(["*.video.test"], [{ id: 1, muted: false }]);
+    await toggleGlobalMute(deps);
+    tabs.tabs.push({ id: 2, muted: false, url: "https://video.test/" });
+    await autoMuteNewTab(deps, { id: 2, incognito: false, url: "https://video.test/" });
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
+
+    await toggleGlobalMute(deps);
+    await recheckExclusions(deps);
     assert.deepEqual(mutedIds(tabs.tabs), []);
   });
 });
@@ -91,7 +123,7 @@ describe("unmuteIfExcluded", () => {
 
     await unmuteIfExcluded(deps, 1, "https://music.video.test/");
     assert.deepEqual(mutedIds(tabs.tabs), []);
-    assert.deepEqual(session.data[AUTO_MUTED_TABS_KEY], []);
+    assert.deepEqual(session.data[AUTO_MUTED_KEY], []);
   });
 
   it("handles a navigation event that arrives before creation finishes", async () => {
@@ -110,9 +142,9 @@ describe("unmuteIfExcluded", () => {
   });
 
   it("does not unmute a tab muted again after it was forgotten", async () => {
-    const { tabs, deps } = setup();
+    const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false });
-    await forgetAutoMuted(deps, 1); // e.g. the user unmuted and muted it by hand
+    await forgetTab(session, 1); // e.g. the user unmuted and muted it by hand
     await unmuteIfExcluded(deps, 1, "https://video.test/");
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
   });
@@ -122,5 +154,49 @@ describe("unmuteIfExcluded", () => {
     await autoMuteNewTab(deps, { id: 1, incognito: false });
     await unmuteIfExcluded(deps, 1, "https://video.test/");
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
+  });
+
+  it("waits while mute all is active", async () => {
+    const { tabs, session, deps } = setup();
+    await autoMuteNewTab(deps, { id: 1, incognito: false });
+    await toggleGlobalMute(deps); // mutes tab 2
+    await unmuteIfExcluded(deps, 1, "https://video.test/");
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
+    assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
+  });
+});
+
+describe("recheckExclusions", () => {
+  const openTabs = (): FakeTab[] => [
+    { id: 1, muted: false, url: "https://video.test/" },
+    { id: 2, muted: false, url: "https://example.org/" },
+    { id: 3, muted: false, url: "https://video.test/" },
+  ];
+
+  it("unmutes open auto-muted tabs that a new exclusion covers", async () => {
+    const { tabs, session, deps } = setup([], openTabs());
+    for (const id of [1, 2]) await autoMuteNewTab(deps, { id, incognito: false });
+    tabs.tabs[2]!.muted = true; // muted by hand, not tracked
+
+    deps.settings.data.autoMuteExclusions = ["video.test"];
+    await recheckExclusions(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [2, 3]);
+    assert.deepEqual(session.data[AUTO_MUTED_KEY], [2]);
+  });
+
+  it("drops closed tabs and keeps tabs whose address is unknown", async () => {
+    const { tabs, session, deps } = setup(["video.test"], [...openTabs(), { id: 4, muted: false }]);
+    session.data[AUTO_MUTED_KEY] = [2, 3, 4];
+    tabs.closed.add(3);
+    await recheckExclusions(deps);
+    assert.deepEqual(session.data[AUTO_MUTED_KEY], [2, 4]);
+  });
+
+  it("waits while mute all is active", async () => {
+    const { tabs, deps } = setup(["video.test"], openTabs());
+    await autoMuteNewTab(deps, { id: 1, incognito: false });
+    await toggleGlobalMute(deps);
+    await recheckExclusions(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2, 3]);
   });
 });

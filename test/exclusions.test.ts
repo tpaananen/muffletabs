@@ -32,7 +32,18 @@ describe("parseExclusion", () => {
   });
 
   it("rejects empty input, misplaced wildcards and non-web addresses", () => {
-    for (const input of ["", "   ", "*", "*.", "ex*ample.com", "example.*", "*.*.example.com", "about:config", "file:///tmp/x", "a b.com"]) {
+    for (const input of [
+      "",
+      "   ",
+      "*",
+      "*.",
+      "ex*ample.com",
+      "example.*",
+      "*.*.example.com",
+      "about:config",
+      "file:///tmp/x",
+      "a b.com",
+    ]) {
       assert.equal(parseExclusion(input).kind, "invalid", input);
     }
   });

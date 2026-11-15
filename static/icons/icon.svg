@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
-  <path d="M6 18h8l11-9v30l-11-9H6z" fill="#4a4a55"/>
-  <path d="M32 18l12 12M44 18L32 30" stroke="#d70022" stroke-width="4" stroke-linecap="round"/>
+  <!-- Mid-tone colours keep the icon visible on both light and dark toolbars. -->
+  <path d="M6 18h8l11-9v30l-11-9H6z" fill="#8f8f9d"/>
+  <path d="M32 18l12 12M44 18L32 30" stroke="#e22850" stroke-width="4" stroke-linecap="round"/>
 </svg>

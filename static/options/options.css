@@ -33,10 +33,6 @@ h3 {
   width: 18em;
 }
 
-#exclusionForm .error {
-  max-width: none;
-}
-
 #exclusions {
   list-style: none;
   padding: 0;
@@ -86,4 +82,9 @@ td {
   font-size: 0.9em;
   margin-top: 0.2em;
   max-width: 14em;
+}
+
+/* After .error so the narrower width above does not apply here. */
+#exclusionForm .error {
+  max-width: none;
 }
