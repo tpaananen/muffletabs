@@ -7,7 +7,8 @@ Mute tabs in Firefox with keyboard shortcut support.
 - **Auto-mute new tabs**, with separate switches for normal and private windows (both on by default).
   Private tabs are only affected once the extension is allowed to run in private windows.
 - **Auto-mute exceptions**: list sites on the options page where auto-mute does not apply. `example.com`
-  matches that site with or without `www.`, `*.example.com` also matches every subdomain. A tab that
+  matches that site with or without `www.`, `*.example.com` also matches every subdomain. A wildcard for a
+  whole top-level domain, such as `*.com`, is refused. A tab that
   auto-mute muted is unmuted when it opens or navigates to a listed site, and is not muted again when it
   leaves. Adding a site also unmutes auto-muted tabs that are already open on it. Tabs you muted yourself
   stay muted, and while "mute all" is active exceptions wait until it is restored. Exceptions also apply in
@@ -28,7 +29,8 @@ Settings are kept in `storage.sync`, so they follow Firefox Sync when it is on. 
 
 Supports Firefox 153 ESR and newer. The extension needs only the `storage` permission. Adding the first
 auto-mute exception asks for the optional `tabs` permission ("Access browser tabs"), which lets it read tab
-addresses; without it the exceptions do nothing. The extension collects no data.
+addresses; without it the exceptions do nothing. The extension collects no data, and its content security
+policy blocks every network request from its own pages.
 
 ## Development
 
@@ -49,6 +51,9 @@ echo 'eval "$(fnm env --use-on-cd --shell zsh)"' >> ~/.zshrc
 fnm install                                           # in the repo: installs the version in .node-version
 npm ci
 ```
+
+`.npmrc` sets `strict-allow-scripts`, so the install fails when a dependency has an install script that
+`allowScripts` in `package.json` does not cover. Review it with `npm approve-scripts` or `npm deny-scripts`.
 
 ### Scripts
 

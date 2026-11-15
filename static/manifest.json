@@ -10,6 +10,9 @@
   "background": {
     "scripts": ["background.js"]
   },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'"
+  },
   "permissions": ["storage"],
   "optional_permissions": ["tabs"],
   "action": {

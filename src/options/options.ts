@@ -1,4 +1,4 @@
-import { parseExclusion } from "../lib/exclusions.ts";
+import { ExclusionKind, parseExclusion } from "../lib/exclusions.ts";
 import { MessageId } from "../lib/messages.ts";
 import {
   BOOLEAN_SETTING_KEYS,
@@ -186,7 +186,7 @@ function initExclusions(): Promise<void> {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const result = parseExclusion(input.value);
-    if (result.kind === "invalid") {
+    if (result.kind === ExclusionKind.Invalid) {
       showError(error, t(result.messageId, result.args));
       return;
     }

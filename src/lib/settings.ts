@@ -1,3 +1,5 @@
+import { isCanonicalPattern } from "./exclusions.ts";
+
 export interface Settings {
   /** Mute tabs created in normal windows. */
   autoMuteNormal: boolean;
@@ -48,7 +50,8 @@ export async function getSettings(storage: StorageArea): Promise<Settings> {
   }
   const exclusions = stored[SettingKey.AutoMuteExclusions];
   if (Array.isArray(exclusions)) {
-    settings.autoMuteExclusions = exclusions.filter((p): p is string => typeof p === "string");
+    // Synced values come from other devices, so they get the same checks as typed input.
+    settings.autoMuteExclusions = [...new Set(exclusions.filter(isCanonicalPattern))];
   }
   return settings;
 }

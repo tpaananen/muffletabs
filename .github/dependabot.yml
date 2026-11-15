@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # Skip versions published in the last week; a hijacked release is usually pulled sooner.
+    cooldown:
+      default-days: 7
+  # Keeps the commit SHAs in the workflows current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7

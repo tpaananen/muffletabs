@@ -13,6 +13,7 @@ export const MessageId = {
   ExclusionEmpty: "exclusionEmpty",
   ExclusionMisplacedWildcard: "exclusionMisplacedWildcard",
   ExclusionInvalidDomain: "exclusionInvalidDomain",
+  ExclusionWildcardTooBroad: "exclusionWildcardTooBroad",
   ExclusionRemoveLabel: "exclusionRemoveLabel",
 
   ShortcutKeyNotAllowed: "shortcutKeyNotAllowed",

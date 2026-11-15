@@ -1,6 +1,6 @@
 import { isExcluded } from "./exclusions.ts";
 import { isGlobalMuteActive } from "./global-mute.ts";
-import { getSettings, type Settings, type StorageArea } from "./settings.ts";
+import { DEFAULT_SETTINGS, getSettings, type Settings, type StorageArea } from "./settings.ts";
 import { enqueue, readTabIds, TrackedList, writeTabIds } from "./tracked-tabs.ts";
 
 export interface TabMuteState {
@@ -48,7 +48,11 @@ export function exclusionsFor(
 export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
   return enqueue(async () => {
     if (tab.id === undefined) return;
-    const settings = await getSettings(deps.settings);
+    // Settings that cannot be read must not leave the tab unmuted: the defaults mute it.
+    const settings = await getSettings(deps.settings).catch((error: unknown) => {
+      console.error("[mutetabs] read settings, using defaults:", error);
+      return DEFAULT_SETTINGS;
+    });
     if (!shouldAutoMute(tab, settings)) return;
     if (isExcluded(tab.url, exclusionsFor(tab.incognito, settings)) && !(await isGlobalMuteActive(deps.session))) return;
     await deps.tabs.update(tab.id, { muted: true });

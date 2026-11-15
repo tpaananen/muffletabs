@@ -6,13 +6,23 @@
 
 import { MessageId } from "./messages.ts";
 
+/** What parseExclusion() made of the input. */
+export const ExclusionKind = {
+  Pattern: "pattern",
+  Invalid: "invalid",
+} as const;
+
+export type ExclusionKind = (typeof ExclusionKind)[keyof typeof ExclusionKind];
+
 /** `args` are the substitutions for the `messageId` text. */
-export type ExclusionResult = { kind: "pattern"; pattern: string } | { kind: "invalid"; messageId: MessageId; args?: string[] };
+export type ExclusionResult =
+  | { kind: typeof ExclusionKind.Pattern; pattern: string }
+  | { kind: typeof ExclusionKind.Invalid; messageId: MessageId; args?: string[] };
 
 const WILDCARD = "*.";
 
 function invalid(messageId: MessageId, args?: string[]): ExclusionResult {
-  return args ? { kind: "invalid", messageId, args } : { kind: "invalid", messageId };
+  return args ? { kind: ExclusionKind.Invalid, messageId, args } : { kind: ExclusionKind.Invalid, messageId };
 }
 
 /** Drops a leading "www." unless that would leave a bare top-level domain. */
@@ -43,8 +53,17 @@ export function parseExclusion(input: string): ExclusionResult {
   const url = URL.parse(text.includes("://") ? text : `http://${text}`);
   const host = isWebUrl(url) ? normaliseHost(url.hostname) : "";
   if (!host) return invalid(MessageId.ExclusionInvalidDomain, [trimmed]);
+  // "*.com" would lift auto-mute on most of the web.
+  if (wildcard && !host.includes(".")) return invalid(MessageId.ExclusionWildcardTooBroad, [`${WILDCARD}${host}`]);
 
-  return { kind: "pattern", pattern: wildcard ? `${WILDCARD}${host}` : host };
+  return { kind: ExclusionKind.Pattern, pattern: wildcard ? `${WILDCARD}${host}` : host };
+}
+
+/** True for a pattern exactly as parseExclusion() stores it; used on values read from storage. */
+export function isCanonicalPattern(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const result = parseExclusion(value);
+  return result.kind === ExclusionKind.Pattern && result.pattern === value;
 }
 
 function matches(host: string, pattern: string): boolean {

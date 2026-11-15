@@ -50,6 +50,12 @@ describe("getSettings", () => {
     const settings = await getSettings(fakeStorage({ autoMuteExclusions: "a.com" }));
     assert.deepEqual(settings.autoMuteExclusions, []);
   });
+
+  it("drops stored exclusions that the options page would not have saved", async () => {
+    const stored = ["a.com", "*.com", "A.com", "www.b.com", "https://c.com/", "*.d.com", "a.com", ""];
+    const settings = await getSettings(fakeStorage({ autoMuteExclusions: stored }));
+    assert.deepEqual(settings.autoMuteExclusions, ["a.com", "*.d.com"]);
+  });
 });
 
 describe("migrateSettings", () => {
@@ -86,6 +92,17 @@ describe("autoMuteNewTab", () => {
     await autoMuteNewTab(deps, { id: 1, incognito: false, url: "about:blank" });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
     assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
+  });
+
+  it("mutes with the default settings when the settings cannot be read", async (t) => {
+    const { tabs, session, deps } = setup();
+    deps.settings.data.autoMuteNormal = false;
+    deps.settings.get = () => Promise.reject(new Error("storage is broken"));
+    const logged = t.mock.method(console, "error", () => {});
+    await autoMuteNewTab(deps, { id: 1, incognito: false, url: "https://www.video.test/" });
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
+    assert.equal(logged.mock.callCount(), 1);
   });
 
   it("skips a tab whose address is already excluded", async () => {

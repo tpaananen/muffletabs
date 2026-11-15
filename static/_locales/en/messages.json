@@ -79,6 +79,10 @@
     "message": "“$1” is not a valid domain.",
     "description": "$1 is what the user typed"
   },
+  "exclusionWildcardTooBroad": {
+    "message": "“$1” would match too many sites. Put a full domain after the *, as in *.example.com.",
+    "description": "$1 is a wildcard for a whole top-level domain, such as *.com"
+  },
   "permissionHint": {
     "message": "These exceptions need access to tab addresses, which is not allowed at the moment."
   },

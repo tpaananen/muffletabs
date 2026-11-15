@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isExcluded, parseExclusion } from "../src/lib/exclusions.ts";
+import { ExclusionKind, isCanonicalPattern, isExcluded, parseExclusion } from "../src/lib/exclusions.ts";
 
 function pattern(input: string): string | undefined {
   const result = parseExclusion(input);
-  return result.kind === "pattern" ? result.pattern : undefined;
+  return result.kind === ExclusionKind.Pattern ? result.pattern : undefined;
 }
 
 describe("parseExclusion", () => {
@@ -44,7 +44,26 @@ describe("parseExclusion", () => {
       "file:///tmp/x",
       "a b.com",
     ]) {
-      assert.equal(parseExclusion(input).kind, "invalid", input);
+      assert.equal(parseExclusion(input).kind, ExclusionKind.Invalid, input);
+    }
+  });
+
+  it("rejects a wildcard for a whole top-level domain", () => {
+    for (const input of ["*.com", "*.uk", "*.localhost", "*.COM."]) {
+      assert.equal(parseExclusion(input).kind, ExclusionKind.Invalid, input);
+    }
+    assert.equal(pattern("com"), "com");
+    assert.equal(pattern("*.co.uk"), "*.co.uk");
+  });
+});
+
+describe("isCanonicalPattern", () => {
+  it("accepts only patterns as parseExclusion stores them", () => {
+    for (const value of ["example.com", "*.example.com", "xn--bcher-kva.example"]) {
+      assert.equal(isCanonicalPattern(value), true, value);
+    }
+    for (const value of ["Example.com", "www.example.com", "https://example.com/", "*.com", "*.", "", " example.com", 3, null]) {
+      assert.equal(isCanonicalPattern(value), false, String(value));
     }
   });
 });
