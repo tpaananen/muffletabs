@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { autoMuteNewTab, exclusionsFor, recheckExclusions, shouldAutoMute, unmuteIfExcluded } from "../src/lib/automute.ts";
+import { autoMuteNewTab, isAutoMuteLifted, recheckExclusions, shouldAutoMute, unmuteIfExcluded } from "../src/lib/automute.ts";
 import { toggleGlobalMute } from "../src/lib/global-mute.ts";
 import { DEFAULT_SETTINGS, getSettings, migrateSettings } from "../src/lib/settings.ts";
 import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
@@ -43,6 +43,7 @@ describe("getSettings", () => {
       autoMutePrivate: true,
       autoMuteExclusions: ["a.com"],
       autoMuteExclusionsPrivate: true,
+      autoMuteExclusionsLocalhost: false,
     });
   });
 
@@ -145,18 +146,55 @@ describe("autoMuteNewTab", () => {
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
     assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
   });
-});
 
-describe("exclusionsFor", () => {
-  const patterns = ["video.test"];
-
-  it("returns the exclusions for normal tabs whatever the private switch says", () => {
-    assert.deepEqual(exclusionsFor(false, { autoMuteExclusions: patterns, autoMuteExclusionsPrivate: false }), patterns);
+  it("mutes local tabs like any other site by default", async () => {
+    const { tabs, deps } = setup();
+    await autoMuteNewTab(deps, { id: 1, incognito: false, url: "http://localhost:3000/" });
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
   });
 
-  it("follows the private switch for private tabs", () => {
-    assert.deepEqual(exclusionsFor(true, { autoMuteExclusions: patterns, autoMuteExclusionsPrivate: true }), patterns);
-    assert.deepEqual(exclusionsFor(true, { autoMuteExclusions: patterns, autoMuteExclusionsPrivate: false }), []);
+  it("skips local tabs while localhost is excepted", async () => {
+    const { tabs, session, deps } = setup([]);
+    deps.settings.data.autoMuteExclusionsLocalhost = true;
+    await autoMuteNewTab(deps, { id: 1, incognito: false, url: "http://localhost:3000/" });
+    await autoMuteNewTab(deps, { id: 2, incognito: false, url: "https://example.org/" });
+    assert.deepEqual(mutedIds(tabs.tabs), [2]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [2]);
+  });
+
+  it("lets a local exception with a port lift auto-mute on that port only", async () => {
+    const { tabs, deps } = setup(["localhost:3000"]);
+    await autoMuteNewTab(deps, { id: 1, incognito: false, url: "http://localhost:3000/" });
+    await autoMuteNewTab(deps, { id: 2, incognito: false, url: "http://localhost:4000/" });
+    assert.deepEqual(mutedIds(tabs.tabs), [2]);
+  });
+});
+
+describe("isAutoMuteLifted", () => {
+  const settings = { autoMuteExclusions: ["video.test"], autoMuteExclusionsPrivate: true, autoMuteExclusionsLocalhost: false };
+
+  it("lifts auto-mute on excluded sites only", () => {
+    assert.equal(isAutoMuteLifted("https://video.test/", false, settings), true);
+    assert.equal(isAutoMuteLifted("https://example.org/", false, settings), false);
+    assert.equal(isAutoMuteLifted("http://localhost:3000/", false, settings), false);
+  });
+
+  it("lifts auto-mute on every local address while localhost is excepted", () => {
+    const local = { ...settings, autoMuteExclusionsLocalhost: true };
+    for (const url of ["http://localhost:3000/", "http://127.0.0.1/", "http://[::1]:8080/", "http://app.localhost/"]) {
+      assert.equal(isAutoMuteLifted(url, false, local), true, url);
+    }
+    assert.equal(isAutoMuteLifted("https://example.org/", false, local), false);
+  });
+
+  it("follows the private switch for private tabs, localhost included", () => {
+    const all = { ...settings, autoMuteExclusionsLocalhost: true };
+    assert.equal(isAutoMuteLifted("https://video.test/", true, all), true);
+    assert.equal(isAutoMuteLifted("http://localhost/", true, all), true);
+    const off = { ...all, autoMuteExclusionsPrivate: false };
+    assert.equal(isAutoMuteLifted("https://video.test/", true, off), false);
+    assert.equal(isAutoMuteLifted("http://localhost/", true, off), false);
+    assert.equal(isAutoMuteLifted("http://localhost/", false, off), true);
   });
 });
 
@@ -225,6 +263,20 @@ describe("unmuteIfExcluded", () => {
   });
 });
 
+describe("unmuteIfExcluded with localhost", () => {
+  it("unmutes a tab that reaches localhost while localhost is excepted", async () => {
+    const { tabs, session, deps } = setup([]);
+    await autoMuteNewTab(deps, { id: 1, incognito: false });
+    await unmuteIfExcluded(deps, 1, "http://localhost:3000/", false);
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+
+    deps.settings.data.autoMuteExclusionsLocalhost = true;
+    await unmuteIfExcluded(deps, 1, "http://localhost:3000/", false);
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], []);
+  });
+});
+
 describe("recheckExclusions", () => {
   const openTabs = (): FakeTab[] => [
     { id: 1, muted: false, url: "https://video.test/" },
@@ -274,5 +326,25 @@ describe("recheckExclusions", () => {
     deps.settings.data.autoMuteExclusionsPrivate = true;
     await recheckExclusions(deps);
     assert.deepEqual(mutedIds(tabs.tabs), []);
+  });
+
+  it("unmutes open local tabs when localhost becomes excepted, unless mute all is active", async () => {
+    const tabList: FakeTab[] = [
+      { id: 1, muted: false, url: "http://localhost:3000/" },
+      { id: 2, muted: false, url: "https://example.org/" },
+    ];
+    const { tabs, session, deps } = setup([], tabList);
+    for (const id of [1, 2]) await autoMuteNewTab(deps, { id, incognito: false });
+    deps.settings.data.autoMuteExclusionsLocalhost = true;
+
+    tabs.tabs.push({ id: 3, muted: false });
+    await toggleGlobalMute(deps); // mutes tab 3
+    await recheckExclusions(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2, 3]);
+
+    await toggleGlobalMute(deps);
+    await recheckExclusions(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [2]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [2]);
   });
 });

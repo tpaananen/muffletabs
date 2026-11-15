@@ -1,7 +1,9 @@
 /**
  * Auto-mute exclusions are host patterns. "example.com" matches that host and
  * "*.example.com" matches it plus every subdomain. A leading "www." is ignored
- * on both sides, so "example.com" also matches "www.example.com".
+ * on both sides, so "example.com" also matches "www.example.com". Patterns for
+ * local hosts (see isLocalHost) may carry a port: "localhost" matches every
+ * port, "localhost:3000" only that one. Other hosts match on every port.
  */
 
 import { MessageId } from "./messages.ts";
@@ -40,6 +42,31 @@ function normaliseHost(hostname: string): string {
   return stripWww(hostname.replace(/\.$/, ""));
 }
 
+/** localhost, its subdomains and the loopback addresses. The URL parser has already normalised IPv4 forms. */
+function isLocalHost(host: string): boolean {
+  return host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(host);
+}
+
+/** DNS limits on a host name, which the URL parser does not check. */
+const MAX_HOST_LENGTH = 253;
+const MAX_LABEL_LENGTH = 63;
+
+/** True when a host name, in its ASCII (punycode) form, is within the DNS length limits. */
+function fitsDns(host: string): boolean {
+  return host.length <= MAX_HOST_LENGTH && host.split(".").every((label) => label.length <= MAX_LABEL_LENGTH);
+}
+
+/** The port an http(s) address connects to, also when it is the scheme's default. */
+function effectivePort(url: URL): string {
+  return url.port || (url.protocol === "https:" ? "443" : "80");
+}
+
+/** True for an http(s) address on this machine, on any port. */
+export function isLocalUrl(url: string | undefined): boolean {
+  const parsed = url ? URL.parse(url) : null;
+  return isWebUrl(parsed) && isLocalHost(normaliseHost(parsed.hostname));
+}
+
 /** Validates user input and returns the pattern to store. Accepts pasted URLs. */
 export function parseExclusion(input: string): ExclusionResult {
   const trimmed = input.trim();
@@ -54,9 +81,12 @@ export function parseExclusion(input: string): ExclusionResult {
   const host = isWebUrl(url) ? normaliseHost(url.hostname) : "";
   if (!host) return invalid(MessageId.ExclusionInvalidDomain, [trimmed]);
   // "*.com" would lift auto-mute on most of the web.
+  if (!fitsDns(host)) return invalid(MessageId.ExclusionTooLong);
   if (wildcard && !host.includes(".")) return invalid(MessageId.ExclusionWildcardTooBroad, [`${WILDCARD}${host}`]);
 
-  return { kind: ExclusionKind.Pattern, pattern: wildcard ? `${WILDCARD}${host}` : host };
+  // Only local hosts keep a port. The URL parser drops a scheme's default port, so "localhost:80" covers every port.
+  const hostPort = isLocalHost(host) && url?.port ? `${host}:${url.port}` : host;
+  return { kind: ExclusionKind.Pattern, pattern: wildcard ? `${WILDCARD}${hostPort}` : hostPort };
 }
 
 /** True for a pattern exactly as parseExclusion() stores it; used on values read from storage. */
@@ -66,12 +96,18 @@ export function isCanonicalPattern(value: unknown): value is string {
   return result.kind === ExclusionKind.Pattern && result.pattern === value;
 }
 
-function matches(host: string, pattern: string): boolean {
-  if (pattern.startsWith(WILDCARD)) {
-    const base = pattern.slice(WILDCARD.length);
+/** A port at the end of a pattern; "[::1]" ends in "]", so its colons never match. */
+const PATTERN_PORT = /:(\d+)$/;
+
+function matches(host: string, port: string, pattern: string): boolean {
+  const patternPort = PATTERN_PORT.exec(pattern)?.[1];
+  if (patternPort !== undefined && patternPort !== port) return false;
+  const hostPattern = patternPort === undefined ? pattern : pattern.slice(0, -(patternPort.length + 1));
+  if (hostPattern.startsWith(WILDCARD)) {
+    const base = hostPattern.slice(WILDCARD.length);
     return host === base || host.endsWith(`.${base}`);
   }
-  return host === pattern;
+  return host === hostPattern;
 }
 
 /** True when an http(s) address belongs to one of the patterns. */
@@ -80,5 +116,6 @@ export function isExcluded(url: string | undefined, patterns: readonly string[])
   const parsed = URL.parse(url);
   if (!isWebUrl(parsed)) return false;
   const host = normaliseHost(parsed.hostname);
-  return patterns.some((pattern) => matches(host, pattern));
+  const port = effectivePort(parsed);
+  return patterns.some((pattern) => matches(host, port, pattern));
 }

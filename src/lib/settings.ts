@@ -9,6 +9,8 @@ export interface Settings {
   autoMuteExclusions: string[];
   /** Apply the exclusions to tabs in private windows too. */
   autoMuteExclusionsPrivate: boolean;
+  /** Treat local addresses (localhost, loopback IPs) on any port as an exclusion. */
+  autoMuteExclusionsLocalhost: boolean;
 }
 
 /** Storage keys of the settings, for code that handles keys by name (storage.onChanged, element ids). */
@@ -17,12 +19,18 @@ export const SettingKey = {
   AutoMutePrivate: "autoMutePrivate",
   AutoMuteExclusions: "autoMuteExclusions",
   AutoMuteExclusionsPrivate: "autoMuteExclusionsPrivate",
+  AutoMuteExclusionsLocalhost: "autoMuteExclusionsLocalhost",
 } as const satisfies Record<string, keyof Settings>;
 
 /** The storage.onChanged area name of the storage that holds settings (storage.sync). */
 export const SETTINGS_AREA = "sync";
 
-export const BOOLEAN_SETTING_KEYS = [SettingKey.AutoMuteNormal, SettingKey.AutoMutePrivate, SettingKey.AutoMuteExclusionsPrivate] as const;
+export const BOOLEAN_SETTING_KEYS = [
+  SettingKey.AutoMuteNormal,
+  SettingKey.AutoMutePrivate,
+  SettingKey.AutoMuteExclusionsPrivate,
+  SettingKey.AutoMuteExclusionsLocalhost,
+] as const;
 
 export type BooleanSettingKey = (typeof BOOLEAN_SETTING_KEYS)[number];
 
@@ -33,6 +41,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   autoMutePrivate: true,
   autoMuteExclusions: [],
   autoMuteExclusionsPrivate: true,
+  autoMuteExclusionsLocalhost: false,
 };
 
 export type StorageArea = Pick<browser.storage.StorageArea, "get" | "set">;

@@ -5,20 +5,29 @@ Mute tabs in Firefox with keyboard shortcut support.
 ## Features
 
 - **Auto-mute new tabs**, with separate switches for normal and private windows (both on by default).
-  Private tabs are only affected once the extension is allowed to run in private windows.
+  Private tabs are only affected once the extension is allowed to run in private windows. With both off,
+  the options page warns that nothing is muted and "Except on localhost" cannot be changed.
 - **Auto-mute exceptions**: list sites on the options page where auto-mute does not apply. `example.com`
-  matches that site with or without `www.`, `*.example.com` also matches every subdomain. A wildcard for a
-  whole top-level domain, such as `*.com`, is refused. A tab that
+  matches that site with or without `www.`, `*.example.com` also matches every subdomain. Local addresses
+  may name a port: `localhost` matches every port, `localhost:3000` only that one. A wildcard for a
+  whole top-level domain, such as `*.com`, is refused. "Except on localhost" (off by default) adds every
+  local address at once: `localhost`, `*.localhost`, `127.0.0.0/8` and `[::1]`, on any port. A tab that
   auto-mute muted is unmuted when it opens or navigates to a listed site, and is not muted again when it
   leaves. Adding a site also unmutes auto-muted tabs that are already open on it. Tabs you muted yourself
   stay muted, and while "mute all" is active exceptions wait until it is restored. Exceptions also apply in
-  private windows unless you turn that off; the switch can be changed while private tabs are auto-muted.
-- **Toggle the active tab**: `Alt+K` by default.
-- **Toggle all tabs**: `Alt+Shift+K` by default, or the toolbar button. The first press mutes every
+  private windows unless you turn that off, "Except on localhost" included; the switch can be changed while
+  private tabs are auto-muted.
+- **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.
+- **Toggle all tabs**: `Alt+Shift+K` once keyboard shortcuts are turned on, or the toolbar button. The first press mutes every
   unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
   yourself stay muted. Closed tabs and tabs you unmute by hand are dropped from the list, and the list is
   cleared when Firefox restarts. While active, the toolbar button shows how many tabs it will restore; it
   briefly shows 0 when there was nothing to mute.
+
+Keyboard shortcuts are off after install: check them on the options page and turn on "Use keyboard
+shortcuts"; they can be changed once they are on. Turning them off again keeps them, so they come back as they were, but Firefox
+stops reserving their keys meanwhile. The switch is per device, like the shortcuts themselves, and setting a
+shortcut in Firefox's own shortcut page turns it on.
 
 Shortcuts can be changed on the extension's options page, or under
 *about:addons → ⚙ → Manage Extension Shortcuts*. The options page records the key as your keyboard layout
@@ -29,7 +38,7 @@ Settings are kept in `storage.sync`, so they follow Firefox Sync when it is on. 
 
 Supports Firefox 153 ESR and newer. The extension needs only the `storage` permission. Adding the first
 auto-mute exception asks for the optional `tabs` permission ("Access browser tabs"), which lets it read tab
-addresses; without it the exceptions do nothing. The extension collects no data, and its content security
+addresses; without it the exceptions do nothing. Turning on "Except on localhost" asks for the same permission. The extension collects no data, and its content security
 policy blocks every network request from its own pages.
 
 ## Development

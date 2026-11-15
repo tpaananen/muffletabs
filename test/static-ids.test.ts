@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { Command } from "../src/lib/commands.ts";
 import { MessageId } from "../src/lib/messages.ts";
 import { BOOLEAN_SETTING_KEYS } from "../src/lib/settings.ts";
-import { ElementId, RowClass } from "../src/options/elements.ts";
+import { ACCESS_LINK_CLASS, ElementId, RowClass } from "../src/options/elements.ts";
 
 const readStatic = (path: string) => readFileSync(new URL(`../static/${path}`, import.meta.url), "utf8");
 
@@ -25,7 +25,7 @@ describe("static ids", () => {
     const used = [
       ...Object.values(MessageId),
       ...[...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g)].map((m) => m[1] ?? ""),
-      ...["data-i18n", "data-i18n-placeholder", "data-i18n-aria-label"].flatMap((a) => attributeValues(optionsHtml, a)),
+      ...["data-i18n", "data-i18n-placeholder", "data-i18n-aria-label", "data-i18n-title"].flatMap((a) => attributeValues(optionsHtml, a)),
     ];
     assert.deepEqual(
       used.filter((id) => !(id in messages)),
@@ -41,7 +41,7 @@ describe("static ids", () => {
       [],
     );
     assert.deepEqual(
-      Object.values(RowClass).filter((name) => !classes.has(name)),
+      [...Object.values(RowClass), ACCESS_LINK_CLASS].filter((name) => !classes.has(name)),
       [],
     );
   });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ExclusionKind, isCanonicalPattern, isExcluded, parseExclusion } from "../src/lib/exclusions.ts";
+import { ExclusionKind, isCanonicalPattern, isExcluded, isLocalUrl, parseExclusion } from "../src/lib/exclusions.ts";
 
 function pattern(input: string): string | undefined {
   const result = parseExclusion(input);
@@ -27,6 +27,23 @@ describe("parseExclusion", () => {
     assert.equal(pattern("example.com/some/path"), "example.com");
   });
 
+  it("keeps the port of a local address only", () => {
+    assert.equal(pattern("localhost:3000"), "localhost:3000");
+    assert.equal(pattern("LOCALHOST:3000"), "localhost:3000");
+    assert.equal(pattern("http://localhost:3000/path"), "localhost:3000");
+    assert.equal(pattern("app.localhost:5173"), "app.localhost:5173");
+    assert.equal(pattern("127.0.0.1:8080"), "127.0.0.1:8080");
+    assert.equal(pattern("[::1]:8080"), "[::1]:8080");
+    assert.equal(pattern("localhost"), "localhost");
+    assert.equal(pattern("example.com:8443"), "example.com");
+  });
+
+  it("drops a local port that is the scheme's default", () => {
+    assert.equal(pattern("localhost:80"), "localhost");
+    assert.equal(pattern("https://localhost:443/"), "localhost");
+    assert.equal(pattern("localhost:443"), "localhost:443");
+  });
+
   it("converts internationalised names to punycode", () => {
     assert.equal(pattern("bücher.example"), "xn--bcher-kva.example");
   });
@@ -48,6 +65,23 @@ describe("parseExclusion", () => {
     }
   });
 
+  it("rejects names beyond the DNS length limits", () => {
+    const label = "a".repeat(63);
+    assert.equal(pattern(`${label}.example`), `${label}.example`);
+    assert.equal(parseExclusion(`a${label}.example`).kind, ExclusionKind.Invalid);
+
+    const longest = [label, label, label, "a".repeat(61)].join("."); // 253 characters
+    assert.equal(pattern(longest), longest);
+    assert.equal(parseExclusion(`a${longest.slice(2)}a.b`).kind, ExclusionKind.Invalid);
+    assert.equal(parseExclusion(`*.${longest}`).kind, ExclusionKind.Pattern);
+    assert.equal(isCanonicalPattern(`x${longest}`), false);
+  });
+
+  it("checks the length of internationalised names in their punycode form", () => {
+    // 60 characters, but the punycode form is longer than 63.
+    assert.equal(parseExclusion(`${"ü".repeat(60)}.example`).kind, ExclusionKind.Invalid);
+  });
+
   it("rejects a wildcard for a whole top-level domain", () => {
     for (const input of ["*.com", "*.uk", "*.localhost", "*.COM."]) {
       assert.equal(parseExclusion(input).kind, ExclusionKind.Invalid, input);
@@ -59,10 +93,23 @@ describe("parseExclusion", () => {
 
 describe("isCanonicalPattern", () => {
   it("accepts only patterns as parseExclusion stores them", () => {
-    for (const value of ["example.com", "*.example.com", "xn--bcher-kva.example"]) {
+    for (const value of ["example.com", "*.example.com", "xn--bcher-kva.example", "localhost:3000", "[::1]:8080"]) {
       assert.equal(isCanonicalPattern(value), true, value);
     }
-    for (const value of ["Example.com", "www.example.com", "https://example.com/", "*.com", "*.", "", " example.com", 3, null]) {
+    for (const value of [
+      "Example.com",
+      "www.example.com",
+      "https://example.com/",
+      "*.com",
+      "*.",
+      "",
+      " example.com",
+      "example.com:8443",
+      "localhost:03000",
+      "localhost:80",
+      3,
+      null,
+    ]) {
       assert.equal(isCanonicalPattern(value), false, String(value));
     }
   });
@@ -99,5 +146,56 @@ describe("isExcluded", () => {
     assert.equal(isExcluded("file:///example.com", patterns), false);
     assert.equal(isExcluded(undefined, patterns), false);
     assert.equal(isExcluded("https://example.com/", []), false);
+  });
+
+  it("matches local patterns on every port, or only on the port they name", () => {
+    const local = ["localhost", "127.0.0.1:3000", "[::1]:8080"];
+    assert.equal(isExcluded("http://localhost/", local), true);
+    assert.equal(isExcluded("http://localhost:5173/", local), true);
+    assert.equal(isExcluded("http://127.0.0.1:3000/", local), true);
+    assert.equal(isExcluded("http://127.0.0.1:4000/", local), false);
+    assert.equal(isExcluded("http://127.0.0.1/", local), false);
+    assert.equal(isExcluded("http://[::1]:8080/", local), true);
+    assert.equal(isExcluded("http://[::1]/", local), false);
+  });
+
+  it("compares a pattern's port with the scheme's default port", () => {
+    assert.equal(isExcluded("https://localhost/", ["localhost:443"]), true);
+    assert.equal(isExcluded("http://localhost/", ["localhost:443"]), false);
+  });
+
+  it("does not let a port pattern for one local host match another", () => {
+    assert.equal(isExcluded("http://localhost:3000/", ["127.0.0.1:3000"]), false);
+  });
+});
+
+describe("isLocalUrl", () => {
+  it("accepts localhost, its subdomains and loopback addresses on any port", () => {
+    for (const url of [
+      "http://localhost/",
+      "https://LOCALHOST.:8443/x",
+      "http://app.localhost:5173/",
+      "http://127.0.0.1:3000/",
+      "http://127.1.2.3/",
+      "http://127.1/",
+      "http://[::1]:8080/",
+    ]) {
+      assert.equal(isLocalUrl(url), true, url);
+    }
+  });
+
+  it("rejects other hosts and non-web addresses", () => {
+    for (const url of [
+      "https://example.com/",
+      "http://128.0.0.1/",
+      "http://notlocalhost/",
+      "http://localhost.example.com/",
+      "about:blank",
+      "file:///tmp/x",
+      "",
+    ]) {
+      assert.equal(isLocalUrl(url), false, url);
+    }
+    assert.equal(isLocalUrl(undefined), false);
   });
 });

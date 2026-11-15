@@ -1,4 +1,4 @@
-import { isExcluded } from "./exclusions.ts";
+import { isExcluded, isLocalUrl } from "./exclusions.ts";
 import { isGlobalMuteActive } from "./global-mute.ts";
 import { DEFAULT_SETTINGS, getSettings, type Settings, type StorageArea } from "./settings.ts";
 import { enqueue, readTabIds, TrackedList, writeTabIds } from "./tracked-tabs.ts";
@@ -32,12 +32,17 @@ export function shouldAutoMute(tab: TabMuteState, settings: Pick<Settings, "auto
   return tab.incognito ? settings.autoMutePrivate : settings.autoMuteNormal;
 }
 
-/** The exclusions that apply to a tab: none in a private window when they are switched off there. */
-export function exclusionsFor(
+/**
+ * True when auto-mute does not apply at an address: it matches an exclusion, or it is local while localhost
+ * is excepted. None of this applies in a private window while exclusions are off there.
+ */
+export function isAutoMuteLifted(
+  url: string | undefined,
   incognito: boolean,
-  settings: Pick<Settings, "autoMuteExclusions" | "autoMuteExclusionsPrivate">,
-): readonly string[] {
-  return incognito && !settings.autoMuteExclusionsPrivate ? [] : settings.autoMuteExclusions;
+  settings: Pick<Settings, "autoMuteExclusions" | "autoMuteExclusionsPrivate" | "autoMuteExclusionsLocalhost">,
+): boolean {
+  if (incognito && !settings.autoMuteExclusionsPrivate) return false;
+  return (settings.autoMuteExclusionsLocalhost && isLocalUrl(url)) || isExcluded(url, settings.autoMuteExclusions);
 }
 
 /**
@@ -54,7 +59,7 @@ export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
       return DEFAULT_SETTINGS;
     });
     if (!shouldAutoMute(tab, settings)) return;
-    if (isExcluded(tab.url, exclusionsFor(tab.incognito, settings)) && !(await isGlobalMuteActive(deps.session))) return;
+    if (isAutoMuteLifted(tab.url, tab.incognito, settings) && !(await isGlobalMuteActive(deps.session))) return;
     await deps.tabs.update(tab.id, { muted: true });
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
     await writeTabIds(deps.session, TrackedList.AutoMuted, [...tracked, tab.id]);
@@ -67,7 +72,7 @@ export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string,
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
     if (!tracked.includes(tabId)) return;
     const settings = await getSettings(deps.settings);
-    if (!isExcluded(url, exclusionsFor(incognito, settings))) return;
+    if (!isAutoMuteLifted(url, incognito, settings)) return;
     if (await isGlobalMuteActive(deps.session)) return;
     await writeTabIds(
       deps.session,
@@ -79,9 +84,9 @@ export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string,
 }
 
 /**
- * Unmutes every auto-muted tab that is already on an excluded site. Run when
- * the exclusions, their private-window switch or the "tabs" permission change, and after "mute all" is
- * restored. Tabs that have closed are dropped from the list.
+ * Unmutes every auto-muted tab that is already on an excluded site. Run when the exclusions, their
+ * private-window or localhost switch, or the "tabs" permission change, and after "mute all" is restored.
+ * Tabs that have closed are dropped from the list.
  */
 export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
   return enqueue(async () => {
@@ -97,7 +102,7 @@ export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
       const result = tabs[i];
       if (result?.status !== "fulfilled") return;
       const { url, incognito } = result.value;
-      (isExcluded(url, exclusionsFor(incognito, settings)) ? unmute : keep).push(id);
+      (isAutoMuteLifted(url, incognito, settings) ? unmute : keep).push(id);
     });
 
     if (keep.length !== tracked.length) {

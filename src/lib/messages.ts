@@ -9,11 +9,13 @@ export const MessageId = {
 
   SaveFailed: "saveFailed",
   PermissionDenied: "permissionDenied",
+  LocalhostPermissionDenied: "localhostPermissionDenied",
 
   ExclusionEmpty: "exclusionEmpty",
   ExclusionMisplacedWildcard: "exclusionMisplacedWildcard",
   ExclusionInvalidDomain: "exclusionInvalidDomain",
   ExclusionWildcardTooBroad: "exclusionWildcardTooBroad",
+  ExclusionTooLong: "exclusionTooLong",
   ExclusionRemoveLabel: "exclusionRemoveLabel",
 
   ShortcutKeyNotAllowed: "shortcutKeyNotAllowed",

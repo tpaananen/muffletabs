@@ -5,6 +5,7 @@ import { type BadgeDeps, refreshBadge } from "./lib/badge.ts";
 import { Command } from "./lib/commands.ts";
 import { type GlobalMuteDeps, ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
 import { migrateSettings, SETTINGS_AREA, SettingKey } from "./lib/settings.ts";
+import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "./lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "./lib/tab-events.ts";
 import { forgetTab } from "./lib/tracked-tabs.ts";
 
@@ -23,6 +24,11 @@ const badgeDeps: BadgeDeps = {
   action: browser.action,
   session: browser.storage.session,
   getMessage: (name, substitutions) => browser.i18n.getMessage(name, substitutions),
+};
+
+const shortcutDeps: ShortcutToggleDeps = {
+  commands: browser.commands,
+  local: browser.storage.local,
 };
 
 /** How long the badge shows "0" when "mute all" found nothing to mute. */
@@ -51,6 +57,12 @@ browser.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "update") {
     migrateSettings(browser.storage.local, browser.storage.sync).catch(logError("migrate settings"));
   }
+  // Shortcuts start off; the user turns them on after checking them on the options page.
+  applyShortcutDefault(shortcutDeps).catch(logError("shortcut default"));
+});
+
+browser.commands.onChanged.addListener(({ newShortcut }) => {
+  handleShortcutChanged(shortcutDeps, newShortcut).catch(logError("shortcut changed"));
 });
 
 browser.tabs.onCreated.addListener((tab) => {
@@ -85,9 +97,11 @@ browser.tabs.onUpdated.addListener(
   { properties: ["mutedInfo", "url"] },
 );
 
-// Apply new exclusions, or newly readable addresses, to tabs that are already open.
+const RECHECK_KEYS = [SettingKey.AutoMuteExclusions, SettingKey.AutoMuteExclusionsPrivate, SettingKey.AutoMuteExclusionsLocalhost];
+
+// Apply new exclusions, their switches, or newly readable addresses, to tabs that are already open.
 browser.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === SETTINGS_AREA && (SettingKey.AutoMuteExclusions in changes || SettingKey.AutoMuteExclusionsPrivate in changes)) {
+  if (areaName === SETTINGS_AREA && RECHECK_KEYS.some((key) => key in changes)) {
     recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
   }
 });

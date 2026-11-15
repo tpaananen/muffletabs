@@ -1,17 +1,20 @@
 :root {
   color-scheme: light dark;
   --error: #c50042;
+  --warning: #9a5200;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --error: #ff848b;
+    --warning: #ffbd4f;
   }
 }
 
 body {
   font: message-box;
-  margin: 0 0 1em;
+  margin: 0;
+  padding: 0 1em 1em;
 }
 
 h2 {
@@ -33,8 +36,26 @@ h3 {
   margin: 1em 0 0.3em;
 }
 
+h4 {
+  font-size: 0.95em;
+  margin: 1.2em 0 0.3em;
+}
+
+#exclusionForm {
+  margin-top: 1em;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.3em;
+}
+
+/* The page's font and border-box sizing make 22em match the .pattern column below. */
 #exclusionInput {
-  width: 18em;
+  font: inherit;
+  box-sizing: border-box;
+  width: 22em;
+  max-width: 100%;
 }
 
 #exclusions {
@@ -46,17 +67,107 @@ h3 {
 #exclusions li {
   display: flex;
   align-items: center;
-  gap: 0.6em;
+  /* About the space between the input and the add button above, so the buttons line up. */
+  gap: 0.25em;
   margin: 0.2em 0;
 }
 
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25em 0.4em;
+  vertical-align: middle;
+}
+
+.icon-button svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+ * As wide as the input above, so the buttons line up. options.ts shortens long patterns to fit; the
+ * ellipsis here only catches ones that are still too wide, e.g. with many wide letters.
+ */
 .pattern {
-  min-width: 18em;
+  flex: 0 1 22em;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .hint {
   opacity: 0.8;
   margin: 0.5em 0;
+}
+
+/* A checkbox with its description lined up under the label text. */
+.setting.described {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  /* Matches the space between checkbox and text in the other settings. */
+  column-gap: 0.25em;
+  align-items: baseline;
+}
+
+/* Missing "tabs" permission: the section at the top and the notes that point to it. */
+.notice {
+  margin-top: 1em;
+  padding: 0.2em 1em 0.8em;
+  border: 1px solid var(--warning);
+  border-inline-start-width: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+
+.notice h2 {
+  color: var(--warning);
+  margin-top: 0.6em;
+}
+
+.notice p {
+  margin: 0.5em 0 0.8em;
+}
+
+/* The button with the revoke hint beside it, or below when there is no room. */
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em 0.8em;
+}
+
+.notice-actions .hint {
+  margin: 0;
+  font-size: 0.9em;
+}
+
+/* A setting that has no effect at the moment. */
+.warning-note {
+  color: var(--warning);
+  margin: 0.3em 0;
+}
+
+.setting.described .hint,
+.setting.described .warning-note {
+  grid-column: 2;
+  font-size: 0.9em;
+  margin: 0.1em 0 0;
 }
 
 table {
@@ -71,6 +182,10 @@ td {
 .shortcut {
   width: 12em;
   cursor: pointer;
+}
+
+.shortcut:disabled {
+  cursor: default;
 }
 
 .shortcut.recording {

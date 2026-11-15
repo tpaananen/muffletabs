@@ -6,15 +6,21 @@
 
 export const ElementId = {
   SettingsError: "settingsError",
+  AutoMuteOffNote: "autoMuteOffNote",
   PrivateHint: "privateHint",
   ExclusionsPrivateHint: "exclusionsPrivateHint",
   ExclusionForm: "exclusionForm",
   ExclusionInput: "exclusionInput",
   ExclusionError: "exclusionError",
   ExclusionList: "exclusions",
+  ExclusionsEmpty: "exclusionsEmpty",
   ExclusionRow: "exclusionRow",
-  PermissionHint: "permissionHint",
+  TabAccess: "tabAccess",
   GrantPermission: "grantPermission",
+  ExclusionsAccessNote: "exclusionsAccessNote",
+  LocalhostError: "localhostError",
+  ShortcutsEnabled: "shortcutsEnabled",
+  ShortcutsEnabledError: "shortcutsEnabledError",
   ShortcutList: "shortcuts",
   ShortcutRow: "shortcutRow",
 } as const;
@@ -30,5 +36,11 @@ export const RowClass = {
   Clear: "clear",
 } as const;
 
+/** Links from the access notes to the tab access section. */
+export const ACCESS_LINK_CLASS = "access-link";
+
 /** Added by script, styled in options.css. */
 export const RECORDING_CLASS = "recording";
+
+/** Text for screen readers only, styled in options.css. */
+export const VISUALLY_HIDDEN_CLASS = "visually-hidden";

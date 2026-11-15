@@ -7,53 +7,83 @@
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
+    <!-- Shown only while a setting needs the "tabs" permission and it is not granted, see renderTabAccess(). -->
+    <section class="notice" id="tabAccess" aria-labelledby="tabAccessHeading" hidden>
+      <h2 id="tabAccessHeading" data-i18n="tabAccessHeading"></h2>
+      <p data-i18n="tabAccessText"></p>
+      <div class="notice-actions">
+        <button type="button" id="grantPermission" data-i18n="permissionAllow" aria-describedby="revokeHint"></button>
+        <span class="hint" id="revokeHint" data-i18n="tabAccessRevokeHint"></span>
+      </div>
+    </section>
+
     <section>
       <h2 data-i18n="autoMuteHeading"></h2>
       <label class="setting">
         <input type="checkbox" id="autoMuteNormal" />
         <span data-i18n="autoMuteNormal"></span>
       </label>
-      <label class="setting">
-        <input type="checkbox" id="autoMutePrivate" />
-        <span data-i18n="autoMutePrivate"></span>
-      </label>
+      <div class="setting described">
+        <input type="checkbox" id="autoMutePrivate" aria-describedby="privateHint" />
+        <label for="autoMutePrivate" data-i18n="autoMutePrivate"></label>
+        <p class="warning-note" id="privateHint" data-i18n="privateHint" hidden></p>
+      </div>
+      <p class="warning-note" id="autoMuteOffNote" data-i18n="autoMuteOffNote" hidden></p>
       <div class="error" id="settingsError" role="alert" hidden></div>
-      <p class="hint" id="privateHint" data-i18n="privateHint" hidden></p>
 
       <h3 id="exclusionsHeading" data-i18n="exclusionsHeading"></h3>
-      <p class="hint" data-i18n="exclusionsHint" data-i18n-code="example.com|www.|*.example.com"></p>
+      <p class="hint" data-i18n="exclusionsHint" data-i18n-code="example.com|www.|*.example.com|localhost:3000"></p>
+      <p class="warning-note" id="exclusionsAccessNote" hidden>
+        <span data-i18n="tabAccessNote"></span>
+        <a href="#tabAccess" class="access-link" data-i18n="tabAccessNoteLink"></a>
+      </p>
+      <div class="setting described">
+        <input type="checkbox" id="autoMuteExclusionsLocalhost" aria-describedby="localhostHint autoMuteOffNote" />
+        <label for="autoMuteExclusionsLocalhost" data-i18n="autoMuteExclusionsLocalhost"></label>
+        <p
+          class="hint"
+          id="localhostHint"
+          data-i18n="localhostHint"
+          data-i18n-code="localhost|*.localhost|127.0.0.1|[::1]|localhost:3000"
+        ></p>
+      </div>
+      <div class="error" id="localhostError" role="alert" hidden></div>
       <label class="setting">
         <input type="checkbox" id="autoMuteExclusionsPrivate" aria-describedby="exclusionsPrivateHint" />
         <span data-i18n="autoMuteExclusionsPrivate"></span>
       </label>
       <p class="hint" id="exclusionsPrivateHint" data-i18n="exclusionsPrivateHint" hidden></p>
       <form id="exclusionForm">
-        <input
-          type="text"
-          id="exclusionInput"
-          data-i18n-placeholder="exclusionPlaceholder"
-          data-i18n-aria-label="exclusionInputLabel"
-          spellcheck="false"
-        />
-        <button type="submit" data-i18n="exclusionAdd"></button>
+        <label for="exclusionInput" class="field-label" data-i18n="exclusionInputLabel"></label>
+        <input type="text" id="exclusionInput" data-i18n-placeholder="exclusionPlaceholder" spellcheck="false" />
+        <button type="submit" class="icon-button" data-i18n-aria-label="exclusionAdd" data-i18n-title="exclusionAdd">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+        </button>
         <div class="error" id="exclusionError" role="alert" hidden></div>
       </form>
-      <p class="hint" id="permissionHint" hidden>
-        <span data-i18n="permissionHint"></span>
-        <button type="button" id="grantPermission" data-i18n="permissionAllow"></button>
-      </p>
-      <ul id="exclusions" aria-labelledby="exclusionsHeading"></ul>
+      <h4 id="exclusionListHeading" data-i18n="exclusionListHeading"></h4>
+      <p class="hint" id="exclusionsEmpty" data-i18n="exclusionsEmpty" hidden></p>
+      <ul id="exclusions" aria-labelledby="exclusionListHeading"></ul>
     </section>
 
     <template id="exclusionRow">
       <li>
         <span class="pattern"></span>
-        <button type="button" class="remove" data-i18n="exclusionRemove"></button>
+        <!-- Its label and tooltip name the site, see renderExclusions(). -->
+        <button type="button" class="remove icon-button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5" /></svg>
+        </button>
       </li>
     </template>
 
     <section>
       <h2 data-i18n="shortcutsHeading"></h2>
+      <div class="setting described">
+        <input type="checkbox" id="shortcutsEnabled" aria-describedby="shortcutsEnabledHint" />
+        <label for="shortcutsEnabled" data-i18n="shortcutsEnabled"></label>
+        <p class="hint" id="shortcutsEnabledHint" data-i18n="shortcutsEnabledHint"></p>
+      </div>
+      <div class="error" id="shortcutsEnabledError" role="alert" hidden></div>
       <p class="hint" data-i18n="shortcutsHint"></p>
       <table>
         <tbody id="shortcuts"></tbody>
@@ -68,8 +98,13 @@
           <div class="error" role="alert" hidden></div>
         </td>
         <td class="buttons">
-          <button type="button" class="reset" data-i18n="shortcutReset"></button>
-          <button type="button" class="clear" data-i18n="shortcutClear"></button>
+          <!-- Their labels and tooltips name the command, see bindShortcutRow(). -->
+          <button type="button" class="reset icon-button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 3.4v3.6h3.6M3.1 10a5.4 5.4 0 1 0 1.28-5.62L1.6 7" /></svg>
+          </button>
+          <button type="button" class="clear icon-button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
         </td>
       </tr>
     </template>

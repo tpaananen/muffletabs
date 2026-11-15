@@ -10,8 +10,17 @@ import {
   saveSettings,
 } from "../lib/settings.ts";
 import { type CommandShortcut, findShortcutConflict, keyEventToShortcut } from "../lib/shortcut.ts";
+import {
+  areShortcutsEnabled,
+  readSavedShortcuts,
+  SHORTCUTS_AREA,
+  ShortcutStorageKey,
+  type ShortcutToggleDeps,
+  setShortcutsEnabled,
+} from "../lib/shortcut-toggle.ts";
+import { shortenMiddle } from "../lib/shorten.ts";
 import { createQueue } from "../lib/tracked-tabs.ts";
-import { ElementId, RECORDING_CLASS, RowClass } from "./elements.ts";
+import { ACCESS_LINK_CLASS, ElementId, RECORDING_CLASS, RowClass, VISUALLY_HIDDEN_CLASS } from "./elements.ts";
 
 const settingsStorage = browser.storage.sync;
 
@@ -81,12 +90,18 @@ function localize(root: ParentNode): void {
   for (const element of root.querySelectorAll<HTMLElement>("[data-i18n-aria-label]")) {
     element.setAttribute("aria-label", getText(element.dataset.i18nAriaLabel ?? ""));
   }
+  for (const element of root.querySelectorAll<HTMLElement>("[data-i18n-title]")) {
+    element.title = getText(element.dataset.i18nTitle ?? "");
+  }
   for (const template of root.querySelectorAll("template")) {
     localize(template.content);
   }
 }
 
 // --- Auto-mute settings ---
+
+/** Exclusions need tab addresses, which only this optional permission reports. */
+const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
 
 function showBooleanSettings(settings: Pick<Settings, BooleanSettingKey>): void {
   for (const key of BOOLEAN_SETTING_KEYS) {
@@ -95,41 +110,61 @@ function showBooleanSettings(settings: Pick<Settings, BooleanSettingKey>): void 
   updateDependentSettings();
 }
 
-/** Exclusions in private windows can only be changed while private tabs are auto-muted. */
+/**
+ * Exclusions in private windows can only be changed while private tabs are auto-muted, and the localhost
+ * exception while any tabs are. With both window types off nothing is muted, which the page points out.
+ */
 function updateDependentSettings(): void {
+  const normalOn = byId<HTMLInputElement>(SettingKey.AutoMuteNormal).checked;
   const privateOn = byId<HTMLInputElement>(SettingKey.AutoMutePrivate).checked;
+  const anyOn = normalOn || privateOn;
+  byId(ElementId.PrivateHint).hidden = !privateOn || privateAllowed;
   byId<HTMLInputElement>(SettingKey.AutoMuteExclusionsPrivate).disabled = !privateOn;
   byId(ElementId.ExclusionsPrivateHint).hidden = privateOn;
+  byId<HTMLInputElement>(SettingKey.AutoMuteExclusionsLocalhost).disabled = !anyOn;
+  byId(ElementId.AutoMuteOffNote).hidden = anyOn;
 }
 
+/**
+ * Whether the extension may run in private windows. Changing that in Add-ons Manager restarts the
+ * extension, which reloads this page, so reading it once is enough.
+ */
+let privateAllowed = true;
+
 async function initSettings(): Promise<void> {
-  const error = byId<HTMLElement>(ElementId.SettingsError);
+  privateAllowed = await browser.extension.isAllowedIncognitoAccess();
   showBooleanSettings(await getSettings(settingsStorage));
   for (const key of BOOLEAN_SETTING_KEYS) {
     const checkbox = byId<HTMLInputElement>(key);
+    const isLocalhost = key === SettingKey.AutoMuteExclusionsLocalhost;
+    // Shown next to the checkbox, which for localhost is in the exceptions section.
+    const error = byId<HTMLElement>(isLocalhost ? ElementId.LocalhostError : ElementId.SettingsError);
     checkbox.addEventListener("change", () => {
       const value = checkbox.checked;
+      const revert = (message: string) => {
+        checkbox.checked = !value;
+        updateDependentSettings();
+        showError(error, message);
+      };
       updateDependentSettings();
-      saveSettings(settingsStorage, { [key]: value }).then(
-        () => {
+      // Like any exception, localhost needs tab addresses. The request must start before any await so it still
+      // counts as a user action.
+      const permission = isLocalhost && value ? browser.permissions.request(TABS_PERMISSION) : Promise.resolve(true);
+      permission
+        .then(async (granted) => {
+          if (!granted) {
+            revert(t(MessageId.LocalhostPermissionDenied));
+            return;
+          }
+          await saveSettings(settingsStorage, { [key]: value });
           error.hidden = true;
-        },
-        (e: unknown) => {
-          checkbox.checked = !value;
-          updateDependentSettings();
-          showError(error, t(MessageId.SaveFailed, errorMessage(e)));
-        },
-      );
+        })
+        .catch((e: unknown) => revert(t(MessageId.SaveFailed, errorMessage(e))));
     });
   }
-
-  const privateAllowed = await browser.extension.isAllowedIncognitoAccess();
-  byId(ElementId.PrivateHint).hidden = privateAllowed;
 }
 
 // --- Auto-mute exclusions ---
-
-const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
 
 // Edits run one at a time, so two quick clicks cannot both start from the same
 // list and the second write cannot bring back what the first removed.
@@ -150,8 +185,32 @@ function editExclusions(change: (current: string[]) => string[]): Promise<void> 
   });
 }
 
+/** Longest pattern shown in full; about what fits the list's column, see options.css. */
+const PATTERN_MAX_LENGTH = 36;
+
+/**
+ * Shows a pattern on one line. A long one loses its middle, so its start and
+ * end stay readable; the full pattern is in the tooltip and for screen readers.
+ */
+function showPattern(element: HTMLElement, pattern: string): void {
+  const short = shortenMiddle(pattern, PATTERN_MAX_LENGTH);
+  if (short === pattern) {
+    element.textContent = pattern;
+    return;
+  }
+  const visible = document.createElement("span");
+  visible.textContent = short;
+  visible.setAttribute("aria-hidden", "true");
+  const full = document.createElement("span");
+  full.textContent = pattern;
+  full.className = VISUALLY_HIDDEN_CLASS;
+  element.replaceChildren(visible, full);
+  element.title = pattern;
+}
+
 async function renderExclusions(): Promise<void> {
-  const patterns = await readExclusions();
+  const settings = await getSettings(settingsStorage);
+  const patterns = settings.autoMuteExclusions;
   const list = byId<HTMLUListElement>(ElementId.ExclusionList);
   const template = byId<HTMLTemplateElement>(ElementId.ExclusionRow);
   const error = byId<HTMLElement>(ElementId.ExclusionError);
@@ -159,9 +218,10 @@ async function renderExclusions(): Promise<void> {
   list.replaceChildren();
   for (const pattern of patterns) {
     const row = template.content.cloneNode(true) as DocumentFragment;
-    select<HTMLElement>(row, `.${RowClass.Pattern}`).textContent = pattern;
+    showPattern(select<HTMLElement>(row, `.${RowClass.Pattern}`), pattern);
     const remove = select<HTMLButtonElement>(row, `.${RowClass.Remove}`);
     remove.setAttribute("aria-label", t(MessageId.ExclusionRemoveLabel, pattern));
+    remove.title = remove.getAttribute("aria-label") ?? "";
     remove.addEventListener("click", () => {
       editExclusions((current) => current.filter((p) => p !== pattern)).catch((e: unknown) =>
         showError(error, t(MessageId.SaveFailed, errorMessage(e))),
@@ -169,9 +229,46 @@ async function renderExclusions(): Promise<void> {
     });
     list.append(row);
   }
+  byId(ElementId.ExclusionsEmpty).hidden = patterns.length > 0;
 
-  const granted = await browser.permissions.contains(TABS_PERMISSION);
-  byId(ElementId.PermissionHint).hidden = granted || patterns.length === 0;
+  await renderTabAccess(settings);
+}
+
+// --- Tab access ---
+
+/**
+ * Shows the tab access section, and the note in the exceptions section, while
+ * the "tabs" permission is missing and some exception depends on it.
+ */
+async function renderTabAccess(known?: Settings): Promise<void> {
+  const settings = known ?? (await getSettings(settingsStorage));
+  const hasExceptions = settings.autoMuteExclusions.length > 0 || settings.autoMuteExclusionsLocalhost;
+  const needed = hasExceptions && !(await browser.permissions.contains(TABS_PERMISSION));
+  byId(ElementId.ExclusionsAccessNote).hidden = !needed;
+  byId(ElementId.TabAccess).hidden = !needed;
+}
+
+function initTabAccess(): void {
+  const grant = byId<HTMLButtonElement>(ElementId.GrantPermission);
+  grant.addEventListener("click", () => {
+    browser.permissions
+      .request(TABS_PERMISSION)
+      .then(() => renderTabAccess())
+      .catch(console.error);
+  });
+
+  // The page may be embedded in Add-ons Manager without its own scrollbar, so scroll and focus by script.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>(`.${ACCESS_LINK_CLASS}`)) {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      byId(ElementId.TabAccess).scrollIntoView({ block: "nearest" });
+      grant.focus({ preventScroll: true });
+    });
+  }
+
+  // Follow the permission when it changes in Add-ons Manager.
+  browser.permissions.onAdded.addListener(() => void renderTabAccess().catch(console.error));
+  browser.permissions.onRemoved.addListener(() => void renderTabAccess().catch(console.error));
 }
 
 function initExclusions(): Promise<void> {
@@ -207,14 +304,6 @@ function initExclusions(): Promise<void> {
     })();
   });
 
-  byId(ElementId.GrantPermission).addEventListener("click", () => {
-    browser.permissions.request(TABS_PERMISSION).then(renderExclusions).catch(console.error);
-  });
-
-  // Keep the hint in sync when the permission changes in Add-ons Manager.
-  browser.permissions.onAdded.addListener(() => void renderExclusions().catch(console.error));
-  browser.permissions.onRemoved.addListener(() => void renderExclusions().catch(console.error));
-
   return renderExclusions();
 }
 
@@ -244,21 +333,59 @@ function defaultShortcut(name: string, platform: Platform): string {
   return (platformKey && suggested?.[platformKey]) || suggested?.default || "";
 }
 
+const shortcutDeps: ShortcutToggleDeps = { commands: browser.commands, local: browser.storage.local };
+
+/** Lists the shortcuts: Firefox's while they are on, the kept ones, read-only, while they are off. */
 async function renderShortcuts(platform: Platform): Promise<void> {
   const tbody = byId<HTMLTableSectionElement>(ElementId.ShortcutList);
   const template = byId<HTMLTemplateElement>(ElementId.ShortcutRow);
-  const commands = await browser.commands.getAll();
+  const [enabled, saved, commands] = await Promise.all([
+    areShortcutsEnabled(shortcutDeps.local),
+    readSavedShortcuts(shortcutDeps.local),
+    browser.commands.getAll(),
+  ]);
+  const shown = enabled ? commands : commands.map((command) => ({ ...command, shortcut: saved[command.name ?? ""] ?? "" }));
 
+  byId<HTMLInputElement>(ElementId.ShortcutsEnabled).checked = enabled;
   tbody.replaceChildren();
-  for (const command of commands) {
+  for (const command of shown) {
     if (!command.name) continue;
     tbody.append(template.content.cloneNode(true));
     const tr = tbody.lastElementChild as HTMLTableRowElement;
-    bindShortcutRow(tr, command, commands, platform);
+    bindShortcutRow(tr, command, shown, platform, enabled);
   }
 }
 
-function bindShortcutRow(row: HTMLTableRowElement, command: CommandShortcut, commands: CommandShortcut[], platform: Platform): void {
+function initShortcuts(platform: Platform): Promise<void> {
+  const checkbox = byId<HTMLInputElement>(ElementId.ShortcutsEnabled);
+  const error = byId<HTMLElement>(ElementId.ShortcutsEnabledError);
+  checkbox.addEventListener("change", () => {
+    setShortcutsEnabled(shortcutDeps, checkbox.checked)
+      .then(() => {
+        error.hidden = true;
+      })
+      .catch((e: unknown) => showError(error, t(MessageId.SaveFailed, errorMessage(e))))
+      .finally(() => void renderShortcuts(platform).catch(console.error));
+  });
+
+  // Follow changes made in another options page or in Add-ons Manager.
+  browser.commands.onChanged.addListener(() => void renderShortcuts(platform).catch(console.error));
+  browser.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === SHORTCUTS_AREA && Object.values(ShortcutStorageKey).some((key) => key in changes)) {
+      renderShortcuts(platform).catch(console.error);
+    }
+  });
+
+  return renderShortcuts(platform);
+}
+
+function bindShortcutRow(
+  row: HTMLTableRowElement,
+  command: CommandShortcut,
+  commands: CommandShortcut[],
+  platform: Platform,
+  editable: boolean,
+): void {
   const name = command.name ?? "";
   const description = command.description || name;
   const current = command.shortcut ?? "";
@@ -271,8 +398,12 @@ function bindShortcutRow(row: HTMLTableRowElement, command: CommandShortcut, com
   error.id = `shortcutError-${name}`;
   input.setAttribute("aria-describedby", error.id);
   input.setAttribute("aria-label", t(MessageId.ShortcutInputLabel, description));
-  reset.setAttribute("aria-label", t(MessageId.ShortcutResetLabel, description));
-  clear.setAttribute("aria-label", t(MessageId.ShortcutClearLabel, description));
+  reset.title = t(MessageId.ShortcutResetLabel, description);
+  reset.setAttribute("aria-label", reset.title);
+  clear.title = t(MessageId.ShortcutClearLabel, description);
+  clear.setAttribute("aria-label", clear.title);
+  // While shortcuts are off they are shown as kept, and changed only after turning them on.
+  for (const control of [input, reset, clear]) control.disabled = !editable;
 
   /** Message for a shortcut another command already uses, if any. */
   const conflictWith = (shortcut: string): string | undefined => {
@@ -360,8 +491,7 @@ async function init(): Promise<void> {
   const { os } = await browser.runtime.getPlatformInfo();
   const platform: Platform = { os, isMac: os === "mac" };
 
-  // Follow changes made in another options page or in Add-ons Manager.
-  browser.commands.onChanged.addListener(() => void renderShortcuts(platform).catch(console.error));
+  // Follow changes made in another options page.
   browser.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== SETTINGS_AREA) return;
     if (BOOLEAN_SETTING_KEYS.some((key) => key in changes)) {
@@ -369,10 +499,13 @@ async function init(): Promise<void> {
     }
     if (SettingKey.AutoMuteExclusions in changes) {
       renderExclusions().catch(console.error);
+    } else if (SettingKey.AutoMuteExclusionsLocalhost in changes) {
+      renderTabAccess().catch(console.error);
     }
   });
 
-  await Promise.all([initSettings(), initExclusions(), renderShortcuts(platform)]);
+  initTabAccess();
+  await Promise.all([initSettings(), initExclusions(), initShortcuts(platform)]);
 }
 
 init().catch(console.error);
