@@ -1,5 +1,5 @@
 import type { StorageArea } from "./settings.ts";
-import { enqueue, GLOBALLY_MUTED_KEY, readTabIds, writeTabIds } from "./tracked-tabs.ts";
+import { enqueue, readTabIds, TrackedList, writeTabIds } from "./tracked-tabs.ts";
 
 export interface GlobalMuteDeps {
   tabs: {
@@ -9,11 +9,18 @@ export interface GlobalMuteDeps {
   session: StorageArea;
 }
 
-export type ToggleResult = "muted" | "restored" | "nothing-to-mute";
+/** What toggleGlobalMute() did. */
+export const ToggleResult = {
+  Muted: "muted",
+  Restored: "restored",
+  NothingToMute: "nothing-to-mute",
+} as const;
+
+export type ToggleResult = (typeof ToggleResult)[keyof typeof ToggleResult];
 
 /** Ids of the tabs that "mute all" will unmute; empty when it is not active. */
 export function readGloballyMuted(session: StorageArea): Promise<number[]> {
-  return readTabIds(session, GLOBALLY_MUTED_KEY);
+  return readTabIds(session, TrackedList.GloballyMuted);
 }
 
 /** True while "mute all" is active, i.e. it has tabs to restore. */
@@ -35,15 +42,15 @@ export function toggleGlobalMute(deps: GlobalMuteDeps): Promise<ToggleResult> {
   return enqueue(async () => {
     const tracked = await readGloballyMuted(deps.session);
     if (tracked.length > 0) {
-      await writeTabIds(deps.session, GLOBALLY_MUTED_KEY, []);
+      await writeTabIds(deps.session, TrackedList.GloballyMuted, []);
       await setMuted(deps, tracked, false);
-      return "restored";
+      return ToggleResult.Restored;
     }
 
     const unmuted = await deps.tabs.query({ muted: false });
     const ids = unmuted.map((tab) => tab.id).filter((id): id is number => id !== undefined);
     const muted = await setMuted(deps, ids, true);
-    await writeTabIds(deps.session, GLOBALLY_MUTED_KEY, muted);
-    return muted.length > 0 ? "muted" : "nothing-to-mute";
+    await writeTabIds(deps.session, TrackedList.GloballyMuted, muted);
+    return muted.length > 0 ? ToggleResult.Muted : ToggleResult.NothingToMute;
   });
 }

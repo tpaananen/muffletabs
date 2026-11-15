@@ -9,11 +9,22 @@ export interface Settings {
   autoMuteExclusionsPrivate: boolean;
 }
 
-export type BooleanSettingKey = "autoMuteNormal" | "autoMutePrivate" | "autoMuteExclusionsPrivate";
+/** Storage keys of the settings, for code that handles keys by name (storage.onChanged, element ids). */
+export const SettingKey = {
+  AutoMuteNormal: "autoMuteNormal",
+  AutoMutePrivate: "autoMutePrivate",
+  AutoMuteExclusions: "autoMuteExclusions",
+  AutoMuteExclusionsPrivate: "autoMuteExclusionsPrivate",
+} as const satisfies Record<string, keyof Settings>;
 
-export const BOOLEAN_SETTING_KEYS: readonly BooleanSettingKey[] = ["autoMuteNormal", "autoMutePrivate", "autoMuteExclusionsPrivate"];
+/** The storage.onChanged area name of the storage that holds settings (storage.sync). */
+export const SETTINGS_AREA = "sync";
 
-export const SETTING_KEYS: readonly (keyof Settings)[] = [...BOOLEAN_SETTING_KEYS, "autoMuteExclusions"];
+export const BOOLEAN_SETTING_KEYS = [SettingKey.AutoMuteNormal, SettingKey.AutoMutePrivate, SettingKey.AutoMuteExclusionsPrivate] as const;
+
+export type BooleanSettingKey = (typeof BOOLEAN_SETTING_KEYS)[number];
+
+export const SETTING_KEYS: readonly (keyof Settings)[] = [...BOOLEAN_SETTING_KEYS, SettingKey.AutoMuteExclusions];
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   autoMuteNormal: true,
@@ -35,7 +46,7 @@ export async function getSettings(storage: StorageArea): Promise<Settings> {
       settings[key] = value;
     }
   }
-  const exclusions = stored.autoMuteExclusions;
+  const exclusions = stored[SettingKey.AutoMuteExclusions];
   if (Array.isArray(exclusions)) {
     settings.autoMuteExclusions = exclusions.filter((p): p is string => typeof p === "string");
   }

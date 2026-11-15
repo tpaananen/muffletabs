@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { autoMuteNewTab } from "../src/lib/automute.ts";
 import { refreshBadge } from "../src/lib/badge.ts";
 import { handleTabUpdated, toggleActiveTab } from "../src/lib/tab-events.ts";
-import { AUTO_MUTED_KEY, GLOBALLY_MUTED_KEY } from "../src/lib/tracked-tabs.ts";
+import { TrackedList } from "../src/lib/tracked-tabs.ts";
 import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
 
 describe("toggleActiveTab", () => {
@@ -39,18 +39,18 @@ describe("handleTabUpdated", () => {
 
   it("forgets a tab when it is unmuted", async () => {
     const { session, deps } = setup();
-    session.data[GLOBALLY_MUTED_KEY] = [1];
-    session.data[AUTO_MUTED_KEY] = [1];
+    session.data[TrackedList.GloballyMuted] = [1];
+    session.data[TrackedList.AutoMuted] = [1];
     await handleTabUpdated(deps, 1, { mutedInfo: { muted: false } }, { incognito: false });
-    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], []);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], []);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], []);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], []);
   });
 
   it("keeps tracking a tab that was muted", async () => {
     const { session, deps } = setup();
-    session.data[AUTO_MUTED_KEY] = [1];
+    session.data[TrackedList.AutoMuted] = [1];
     await handleTabUpdated(deps, 1, { mutedInfo: { muted: true } }, { incognito: false });
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
   });
 
   it("unmutes an auto-muted tab that navigates to an excluded site", async () => {
@@ -81,7 +81,7 @@ describe("refreshBadge", () => {
           calls.title = title;
         },
       },
-      session: fakeStorage({ [GLOBALLY_MUTED_KEY]: tracked }),
+      session: fakeStorage({ [TrackedList.GloballyMuted]: tracked }),
       getMessage: (name: string, substitutions?: string | string[]) => [name, substitutions].flat().filter(Boolean).join(":"),
     };
     return { calls, deps };

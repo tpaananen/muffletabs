@@ -1,0 +1,33 @@
+/**
+ * Ids of the texts in static/_locales/<lang>/messages.json that the code looks
+ * up. Texts used only by the manifest or by data-i18n* attributes in HTML are
+ * not listed; test/static-ids.test.ts checks that every id here and there exists.
+ */
+export const MessageId = {
+  ActionTitleMute: "actionTitleMute",
+  ActionTitleRestore: "actionTitleRestore",
+
+  SaveFailed: "saveFailed",
+  PermissionDenied: "permissionDenied",
+
+  ExclusionEmpty: "exclusionEmpty",
+  ExclusionMisplacedWildcard: "exclusionMisplacedWildcard",
+  ExclusionInvalidDomain: "exclusionInvalidDomain",
+  ExclusionRemoveLabel: "exclusionRemoveLabel",
+
+  ShortcutKeyNotAllowed: "shortcutKeyNotAllowed",
+  ShortcutSuperKey: "shortcutSuperKey",
+  ShortcutMediaModifiers: "shortcutMediaModifiers",
+  ShortcutNeedModifier: "shortcutNeedModifier",
+  ShortcutNeedModifierMac: "shortcutNeedModifierMac",
+  ShortcutTooManyModifiers: "shortcutTooManyModifiers",
+  ShortcutConflict: "shortcutConflict",
+  ShortcutRejected: "shortcutRejected",
+  ShortcutNotSet: "shortcutNotSet",
+  ShortcutRecording: "shortcutRecording",
+  ShortcutInputLabel: "shortcutInputLabel",
+  ShortcutResetLabel: "shortcutResetLabel",
+  ShortcutClearLabel: "shortcutClearLabel",
+} as const;
+
+export type MessageId = (typeof MessageId)[keyof typeof MessageId];

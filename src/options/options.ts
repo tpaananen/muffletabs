@@ -1,7 +1,17 @@
 import { parseExclusion } from "../lib/exclusions.ts";
-import { BOOLEAN_SETTING_KEYS, getSettings, type Settings, saveSettings } from "../lib/settings.ts";
+import { MessageId } from "../lib/messages.ts";
+import {
+  BOOLEAN_SETTING_KEYS,
+  type BooleanSettingKey,
+  getSettings,
+  SETTINGS_AREA,
+  SettingKey,
+  type Settings,
+  saveSettings,
+} from "../lib/settings.ts";
 import { type CommandShortcut, findShortcutConflict, keyEventToShortcut } from "../lib/shortcut.ts";
 import { createQueue } from "../lib/tracked-tabs.ts";
+import { ElementId, RECORDING_CLASS, RowClass } from "./elements.ts";
 
 const settingsStorage = browser.storage.sync;
 
@@ -29,8 +39,14 @@ function showError(element: HTMLElement, message: string): void {
 
 // --- Localisation ---
 
-function t(name: string, substitutions?: string | string[]): string {
+/** Looks up any text, e.g. one named in the page's data-i18n* attributes. */
+function getText(name: string, substitutions?: string | string[]): string {
   return browser.i18n.getMessage(name, substitutions) || name;
+}
+
+/** Translates a text the code names; the name `t` follows the common i18n convention. */
+function t(name: MessageId, substitutions?: string | string[]): string {
+  return getText(name, substitutions);
 }
 
 /** Private-use character that marks where a data-i18n-code value goes. */
@@ -42,11 +58,11 @@ function localize(root: ParentNode): void {
     const name = element.dataset.i18n ?? "";
     const codes = element.dataset.i18nCode?.split("|");
     if (!codes) {
-      element.textContent = t(name);
+      element.textContent = getText(name);
       continue;
     }
     // Substitutions are shown as <code>: odd parts of the split are their indexes.
-    const parts = t(
+    const parts = getText(
       name,
       codes.map((_, i) => `${CODE_MARK}${i}${CODE_MARK}`),
     ).split(CODE_MARK);
@@ -60,10 +76,10 @@ function localize(root: ParentNode): void {
     );
   }
   for (const element of root.querySelectorAll<HTMLElement>("[data-i18n-placeholder]")) {
-    element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder ?? ""));
+    element.setAttribute("placeholder", getText(element.dataset.i18nPlaceholder ?? ""));
   }
   for (const element of root.querySelectorAll<HTMLElement>("[data-i18n-aria-label]")) {
-    element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel ?? ""));
+    element.setAttribute("aria-label", getText(element.dataset.i18nAriaLabel ?? ""));
   }
   for (const template of root.querySelectorAll("template")) {
     localize(template.content);
@@ -72,7 +88,7 @@ function localize(root: ParentNode): void {
 
 // --- Auto-mute settings ---
 
-function showBooleanSettings(settings: Pick<Settings, (typeof BOOLEAN_SETTING_KEYS)[number]>): void {
+function showBooleanSettings(settings: Pick<Settings, BooleanSettingKey>): void {
   for (const key of BOOLEAN_SETTING_KEYS) {
     byId<HTMLInputElement>(key).checked = settings[key];
   }
@@ -81,13 +97,13 @@ function showBooleanSettings(settings: Pick<Settings, (typeof BOOLEAN_SETTING_KE
 
 /** Exclusions in private windows can only be changed while private tabs are auto-muted. */
 function updateDependentSettings(): void {
-  const privateOn = byId<HTMLInputElement>("autoMutePrivate").checked;
-  byId<HTMLInputElement>("autoMuteExclusionsPrivate").disabled = !privateOn;
-  byId("exclusionsPrivateHint").hidden = privateOn;
+  const privateOn = byId<HTMLInputElement>(SettingKey.AutoMutePrivate).checked;
+  byId<HTMLInputElement>(SettingKey.AutoMuteExclusionsPrivate).disabled = !privateOn;
+  byId(ElementId.ExclusionsPrivateHint).hidden = privateOn;
 }
 
 async function initSettings(): Promise<void> {
-  const error = byId<HTMLElement>("settingsError");
+  const error = byId<HTMLElement>(ElementId.SettingsError);
   showBooleanSettings(await getSettings(settingsStorage));
   for (const key of BOOLEAN_SETTING_KEYS) {
     const checkbox = byId<HTMLInputElement>(key);
@@ -101,14 +117,14 @@ async function initSettings(): Promise<void> {
         (e: unknown) => {
           checkbox.checked = !value;
           updateDependentSettings();
-          showError(error, t("saveFailed", errorMessage(e)));
+          showError(error, t(MessageId.SaveFailed, errorMessage(e)));
         },
       );
     });
   }
 
   const privateAllowed = await browser.extension.isAllowedIncognitoAccess();
-  byId("privateHint").hidden = privateAllowed;
+  byId(ElementId.PrivateHint).hidden = privateAllowed;
 }
 
 // --- Auto-mute exclusions ---
@@ -136,32 +152,32 @@ function editExclusions(change: (current: string[]) => string[]): Promise<void> 
 
 async function renderExclusions(): Promise<void> {
   const patterns = await readExclusions();
-  const list = byId<HTMLUListElement>("exclusions");
-  const template = byId<HTMLTemplateElement>("exclusionRow");
-  const error = byId<HTMLElement>("exclusionError");
+  const list = byId<HTMLUListElement>(ElementId.ExclusionList);
+  const template = byId<HTMLTemplateElement>(ElementId.ExclusionRow);
+  const error = byId<HTMLElement>(ElementId.ExclusionError);
 
   list.replaceChildren();
   for (const pattern of patterns) {
     const row = template.content.cloneNode(true) as DocumentFragment;
-    select<HTMLElement>(row, ".pattern").textContent = pattern;
-    const remove = select<HTMLButtonElement>(row, ".remove");
-    remove.setAttribute("aria-label", t("exclusionRemoveLabel", pattern));
+    select<HTMLElement>(row, `.${RowClass.Pattern}`).textContent = pattern;
+    const remove = select<HTMLButtonElement>(row, `.${RowClass.Remove}`);
+    remove.setAttribute("aria-label", t(MessageId.ExclusionRemoveLabel, pattern));
     remove.addEventListener("click", () => {
       editExclusions((current) => current.filter((p) => p !== pattern)).catch((e: unknown) =>
-        showError(error, t("saveFailed", errorMessage(e))),
+        showError(error, t(MessageId.SaveFailed, errorMessage(e))),
       );
     });
     list.append(row);
   }
 
   const granted = await browser.permissions.contains(TABS_PERMISSION);
-  byId("permissionHint").hidden = granted || patterns.length === 0;
+  byId(ElementId.PermissionHint).hidden = granted || patterns.length === 0;
 }
 
 function initExclusions(): Promise<void> {
-  const form = byId<HTMLFormElement>("exclusionForm");
-  const input = byId<HTMLInputElement>("exclusionInput");
-  const error = byId<HTMLElement>("exclusionError");
+  const form = byId<HTMLFormElement>(ElementId.ExclusionForm);
+  const input = byId<HTMLInputElement>(ElementId.ExclusionInput);
+  const error = byId<HTMLElement>(ElementId.ExclusionError);
 
   input.addEventListener("input", () => {
     error.hidden = true;
@@ -179,19 +195,19 @@ function initExclusions(): Promise<void> {
     void (async () => {
       try {
         if (!(await permission)) {
-          showError(error, t("permissionDenied"));
+          showError(error, t(MessageId.PermissionDenied));
           return;
         }
         await editExclusions((current) => (current.includes(result.pattern) ? current : [...current, result.pattern]));
         input.value = "";
         error.hidden = true;
       } catch (e) {
-        showError(error, t("saveFailed", errorMessage(e)));
+        showError(error, t(MessageId.SaveFailed, errorMessage(e)));
       }
     })();
   });
 
-  byId("grantPermission").addEventListener("click", () => {
+  byId(ElementId.GrantPermission).addEventListener("click", () => {
     browser.permissions.request(TABS_PERMISSION).then(renderExclusions).catch(console.error);
   });
 
@@ -229,8 +245,8 @@ function defaultShortcut(name: string, platform: Platform): string {
 }
 
 async function renderShortcuts(platform: Platform): Promise<void> {
-  const tbody = byId<HTMLTableSectionElement>("shortcuts");
-  const template = byId<HTMLTemplateElement>("shortcutRow");
+  const tbody = byId<HTMLTableSectionElement>(ElementId.ShortcutList);
+  const template = byId<HTMLTemplateElement>(ElementId.ShortcutRow);
   const commands = await browser.commands.getAll();
 
   tbody.replaceChildren();
@@ -246,30 +262,30 @@ function bindShortcutRow(row: HTMLTableRowElement, command: CommandShortcut, com
   const name = command.name ?? "";
   const description = command.description || name;
   const current = command.shortcut ?? "";
-  const input = select<HTMLInputElement>(row, ".shortcut");
-  const error = select<HTMLElement>(row, ".error");
-  const reset = select<HTMLButtonElement>(row, ".reset");
-  const clear = select<HTMLButtonElement>(row, ".clear");
+  const input = select<HTMLInputElement>(row, `.${RowClass.Shortcut}`);
+  const error = select<HTMLElement>(row, `.${RowClass.Error}`);
+  const reset = select<HTMLButtonElement>(row, `.${RowClass.Reset}`);
+  const clear = select<HTMLButtonElement>(row, `.${RowClass.Clear}`);
 
-  select<HTMLElement>(row, ".description").textContent = description;
+  select<HTMLElement>(row, `.${RowClass.Description}`).textContent = description;
   error.id = `shortcutError-${name}`;
   input.setAttribute("aria-describedby", error.id);
-  input.setAttribute("aria-label", t("shortcutInputLabel", description));
-  reset.setAttribute("aria-label", t("shortcutResetLabel", description));
-  clear.setAttribute("aria-label", t("shortcutClearLabel", description));
+  input.setAttribute("aria-label", t(MessageId.ShortcutInputLabel, description));
+  reset.setAttribute("aria-label", t(MessageId.ShortcutResetLabel, description));
+  clear.setAttribute("aria-label", t(MessageId.ShortcutClearLabel, description));
 
   /** Message for a shortcut another command already uses, if any. */
   const conflictWith = (shortcut: string): string | undefined => {
     const other = findShortcutConflict(shortcut, name, commands, platform.isMac);
-    return other && t("shortcutConflict", [shortcut, other.description || other.name || ""]);
+    return other && t(MessageId.ShortcutConflict, [shortcut, other.description || other.name || ""]);
   };
   // Both may already be equal if they were set in Firefox's own shortcut page.
   const existingConflict = conflictWith(current);
 
   const showCurrent = () => {
     input.value = current;
-    input.placeholder = t("shortcutNotSet");
-    input.classList.remove("recording");
+    input.placeholder = t(MessageId.ShortcutNotSet);
+    input.classList.remove(RECORDING_CLASS);
     if (existingConflict) {
       showError(error, existingConflict);
     }
@@ -283,7 +299,7 @@ function bindShortcutRow(row: HTMLTableRowElement, command: CommandShortcut, com
       clearError();
       await renderShortcuts(platform);
     } catch (e) {
-      showError(error, shortcut ? t("shortcutRejected", [shortcut, errorMessage(e)]) : errorMessage(e));
+      showError(error, shortcut ? t(MessageId.ShortcutRejected, [shortcut, errorMessage(e)]) : errorMessage(e));
     }
   };
 
@@ -291,8 +307,8 @@ function bindShortcutRow(row: HTMLTableRowElement, command: CommandShortcut, com
 
   input.addEventListener("focus", () => {
     input.value = "";
-    input.placeholder = t("shortcutRecording");
-    input.classList.add("recording");
+    input.placeholder = t(MessageId.ShortcutRecording);
+    input.classList.add(RECORDING_CLASS);
     clearError();
   });
   input.addEventListener("blur", showCurrent);
@@ -347,11 +363,11 @@ async function init(): Promise<void> {
   // Follow changes made in another options page or in Add-ons Manager.
   browser.commands.onChanged.addListener(() => void renderShortcuts(platform).catch(console.error));
   browser.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName !== "sync") return;
+    if (areaName !== SETTINGS_AREA) return;
     if (BOOLEAN_SETTING_KEYS.some((key) => key in changes)) {
       getSettings(settingsStorage).then(showBooleanSettings).catch(console.error);
     }
-    if ("autoMuteExclusions" in changes) {
+    if (SettingKey.AutoMuteExclusions in changes) {
       renderExclusions().catch(console.error);
     }
   });

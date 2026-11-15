@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isGlobalMuteActive, toggleGlobalMute } from "../src/lib/global-mute.ts";
-import { AUTO_MUTED_KEY, forgetTab, GLOBALLY_MUTED_KEY } from "../src/lib/tracked-tabs.ts";
+import { isGlobalMuteActive, ToggleResult, toggleGlobalMute } from "../src/lib/global-mute.ts";
+import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
 import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
 
 function setup() {
@@ -18,26 +18,26 @@ function setup() {
 describe("toggleGlobalMute", () => {
   it("mutes all unmuted tabs and tracks only those", async () => {
     const { tabs, session, deps } = setup();
-    assert.equal(await toggleGlobalMute(deps), "muted");
+    assert.equal(await toggleGlobalMute(deps), ToggleResult.Muted);
     assert.deepEqual(mutedIds(tabs.tabs), [1, 2, 3]);
-    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], [2, 3]);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], [2, 3]);
     assert.equal(await isGlobalMuteActive(session), true);
   });
 
   it("restores only the tabs it muted", async () => {
     const { tabs, session, deps } = setup();
     await toggleGlobalMute(deps);
-    assert.equal(await toggleGlobalMute(deps), "restored");
+    assert.equal(await toggleGlobalMute(deps), ToggleResult.Restored);
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
-    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], []);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], []);
     assert.equal(await isGlobalMuteActive(session), false);
   });
 
   it("reports when every tab is already muted", async () => {
     const tabs = fakeTabs([{ id: 1, muted: true }]);
     const session = fakeStorage();
-    assert.equal(await toggleGlobalMute({ tabs, session }), "nothing-to-mute");
-    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], []);
+    assert.equal(await toggleGlobalMute({ tabs, session }), ToggleResult.NothingToMute);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], []);
   });
 
   it("does not track tabs that closed while being muted", async () => {
@@ -50,22 +50,22 @@ describe("toggleGlobalMute", () => {
       return result;
     };
     await toggleGlobalMute(deps);
-    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], [2]);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], [2]);
   });
 
   it("still restores the rest when a tracked tab has gone", async () => {
     const { tabs, session, deps } = setup();
     await toggleGlobalMute(deps);
     tabs.closed.add(2);
-    assert.equal(await toggleGlobalMute(deps), "restored");
+    assert.equal(await toggleGlobalMute(deps), ToggleResult.Restored);
     assert.equal(tabs.tabs.find((t) => t.id === 3)?.muted, false);
-    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], []);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], []);
   });
 
   it("serialises overlapping toggles", async () => {
     const { tabs, deps } = setup();
     const results = await Promise.all([toggleGlobalMute(deps), toggleGlobalMute(deps)]);
-    assert.deepEqual(results, ["muted", "restored"]);
+    assert.deepEqual(results, [ToggleResult.Muted, ToggleResult.Restored]);
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
   });
 });
@@ -75,7 +75,7 @@ describe("forgetTab", () => {
     const { tabs, session, deps } = setup();
     await toggleGlobalMute(deps);
     await forgetTab(session, 2);
-    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], [3]);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], [3]);
 
     // User mutes tab 2 again by hand; restore must leave it muted.
     await toggleGlobalMute(deps);
@@ -83,16 +83,16 @@ describe("forgetTab", () => {
   });
 
   it("removes the tab from both lists", async () => {
-    const session = fakeStorage({ [GLOBALLY_MUTED_KEY]: [1, 2], [AUTO_MUTED_KEY]: [2, 3] });
+    const session = fakeStorage({ [TrackedList.GloballyMuted]: [1, 2], [TrackedList.AutoMuted]: [2, 3] });
     await forgetTab(session, 2);
-    assert.deepEqual(session.data[GLOBALLY_MUTED_KEY], [1]);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [3]);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], [1]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [3]);
   });
 
   it("ignores untracked tabs", async () => {
     const { session } = setup();
     await forgetTab(session, 42);
-    assert.equal(GLOBALLY_MUTED_KEY in session.data, false);
-    assert.equal(AUTO_MUTED_KEY in session.data, false);
+    assert.equal(TrackedList.GloballyMuted in session.data, false);
+    assert.equal(TrackedList.AutoMuted in session.data, false);
   });
 });

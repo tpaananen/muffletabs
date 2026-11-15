@@ -4,12 +4,14 @@
  * on both sides, so "example.com" also matches "www.example.com".
  */
 
-/** `messageId` names an entry in _locales/<lang>/messages.json; `args` are its substitutions. */
-export type ExclusionResult = { kind: "pattern"; pattern: string } | { kind: "invalid"; messageId: string; args?: string[] };
+import { MessageId } from "./messages.ts";
+
+/** `args` are the substitutions for the `messageId` text. */
+export type ExclusionResult = { kind: "pattern"; pattern: string } | { kind: "invalid"; messageId: MessageId; args?: string[] };
 
 const WILDCARD = "*.";
 
-function invalid(messageId: string, args?: string[]): ExclusionResult {
+function invalid(messageId: MessageId, args?: string[]): ExclusionResult {
   return args ? { kind: "invalid", messageId, args } : { kind: "invalid", messageId };
 }
 
@@ -32,15 +34,15 @@ function normaliseHost(hostname: string): string {
 export function parseExclusion(input: string): ExclusionResult {
   const trimmed = input.trim();
   let text = trimmed.toLowerCase();
-  if (!text) return invalid("exclusionEmpty");
+  if (!text) return invalid(MessageId.ExclusionEmpty);
 
   const wildcard = text.startsWith(WILDCARD);
   if (wildcard) text = text.slice(WILDCARD.length);
-  if (text.includes("*")) return invalid("exclusionMisplacedWildcard");
+  if (text.includes("*")) return invalid(MessageId.ExclusionMisplacedWildcard);
 
   const url = URL.parse(text.includes("://") ? text : `http://${text}`);
   const host = isWebUrl(url) ? normaliseHost(url.hostname) : "";
-  if (!host) return invalid("exclusionInvalidDomain", [trimmed]);
+  if (!host) return invalid(MessageId.ExclusionInvalidDomain, [trimmed]);
 
   return { kind: "pattern", pattern: wildcard ? `${WILDCARD}${host}` : host };
 }

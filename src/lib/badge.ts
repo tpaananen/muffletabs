@@ -1,4 +1,5 @@
 import { readGloballyMuted } from "./global-mute.ts";
+import { MessageId } from "./messages.ts";
 import type { StorageArea } from "./settings.ts";
 
 export interface BadgeDeps {
@@ -7,7 +8,7 @@ export interface BadgeDeps {
     setTitle(details: { title: string }): Promise<void>;
   };
   session: StorageArea;
-  getMessage(name: string, substitutions?: string | string[]): string;
+  getMessage(name: MessageId, substitutions?: string | string[]): string;
 }
 
 /** Shows how many tabs "mute all" will restore, or nothing when it is not active. */
@@ -16,7 +17,7 @@ export async function refreshBadge(deps: BadgeDeps): Promise<void> {
   await Promise.all([
     deps.action.setBadgeText({ text: count > 0 ? String(count) : "" }),
     deps.action.setTitle({
-      title: count > 0 ? deps.getMessage("actionTitleRestore", String(count)) : deps.getMessage("actionTitleMute"),
+      title: count > 0 ? deps.getMessage(MessageId.ActionTitleRestore, String(count)) : deps.getMessage(MessageId.ActionTitleMute),
     }),
   ]);
 }

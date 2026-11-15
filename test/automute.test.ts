@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { autoMuteNewTab, exclusionsFor, recheckExclusions, shouldAutoMute, unmuteIfExcluded } from "../src/lib/automute.ts";
 import { toggleGlobalMute } from "../src/lib/global-mute.ts";
 import { DEFAULT_SETTINGS, getSettings, migrateSettings } from "../src/lib/settings.ts";
-import { AUTO_MUTED_KEY, forgetTab } from "../src/lib/tracked-tabs.ts";
+import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
 import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
 
 describe("shouldAutoMute", () => {
@@ -85,14 +85,14 @@ describe("autoMuteNewTab", () => {
     const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false, url: "about:blank" });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
   });
 
   it("skips a tab whose address is already excluded", async () => {
     const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false, url: "https://www.video.test/" });
     assert.deepEqual(mutedIds(tabs.tabs), []);
-    assert.equal(AUTO_MUTED_KEY in session.data, false);
+    assert.equal(TrackedList.AutoMuted in session.data, false);
   });
 
   it("skips tabs when auto-mute is off", async () => {
@@ -126,7 +126,7 @@ describe("autoMuteNewTab", () => {
     await autoMuteNewTab(deps, { id: 1, incognito: true, url: "https://video.test/" });
     await autoMuteNewTab(deps, { id: 2, incognito: false, url: "https://video.test/" });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
   });
 });
 
@@ -152,7 +152,7 @@ describe("unmuteIfExcluded", () => {
 
     await unmuteIfExcluded(deps, 1, "https://music.video.test/", false);
     assert.deepEqual(mutedIds(tabs.tabs), []);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], []);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], []);
   });
 
   it("handles a navigation event that arrives before creation finishes", async () => {
@@ -191,7 +191,7 @@ describe("unmuteIfExcluded", () => {
     await toggleGlobalMute(deps); // mutes tab 2
     await unmuteIfExcluded(deps, 1, "https://video.test/", false);
     assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
   });
 
   it("follows the private-window switch for private tabs", async () => {
@@ -200,7 +200,7 @@ describe("unmuteIfExcluded", () => {
     await autoMuteNewTab(deps, { id: 1, incognito: true });
     await unmuteIfExcluded(deps, 1, "https://video.test/", true);
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [1]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
 
     deps.settings.data.autoMuteExclusionsPrivate = true;
     await unmuteIfExcluded(deps, 1, "https://video.test/", true);
@@ -223,15 +223,15 @@ describe("recheckExclusions", () => {
     deps.settings.data.autoMuteExclusions = ["video.test"];
     await recheckExclusions(deps);
     assert.deepEqual(mutedIds(tabs.tabs), [2, 3]);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [2]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [2]);
   });
 
   it("drops closed tabs and keeps tabs whose address is unknown", async () => {
     const { tabs, session, deps } = setup(["video.test"], [...openTabs(), { id: 4, muted: false }]);
-    session.data[AUTO_MUTED_KEY] = [2, 3, 4];
+    session.data[TrackedList.AutoMuted] = [2, 3, 4];
     tabs.closed.add(3);
     await recheckExclusions(deps);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [2, 4]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [2, 4]);
   });
 
   it("waits while mute all is active", async () => {
@@ -246,13 +246,13 @@ describe("recheckExclusions", () => {
     const tabList = openTabs();
     tabList[2]!.incognito = true;
     const { tabs, session, deps } = setup(["video.test"], tabList);
-    session.data[AUTO_MUTED_KEY] = [1, 3];
+    session.data[TrackedList.AutoMuted] = [1, 3];
     for (const tab of tabs.tabs) tab.muted = tab.id !== 2;
     deps.settings.data.autoMuteExclusionsPrivate = false;
 
     await recheckExclusions(deps);
     assert.deepEqual(mutedIds(tabs.tabs), [3]);
-    assert.deepEqual(session.data[AUTO_MUTED_KEY], [3]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [3]);
 
     deps.settings.data.autoMuteExclusionsPrivate = true;
     await recheckExclusions(deps);

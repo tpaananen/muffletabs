@@ -2,8 +2,9 @@
 // synchronously at top level and no state is kept in variables between events.
 import { type AutoMuteDeps, autoMuteNewTab, recheckExclusions } from "./lib/automute.ts";
 import { type BadgeDeps, refreshBadge } from "./lib/badge.ts";
-import { type GlobalMuteDeps, type ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
-import { migrateSettings } from "./lib/settings.ts";
+import { Command } from "./lib/commands.ts";
+import { type GlobalMuteDeps, ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
+import { migrateSettings, SETTINGS_AREA, SettingKey } from "./lib/settings.ts";
 import { handleTabUpdated, toggleActiveTab } from "./lib/tab-events.ts";
 import { forgetTab } from "./lib/tracked-tabs.ts";
 
@@ -32,11 +33,11 @@ function logError(context: string) {
 }
 
 async function showToggleResult(result: ToggleResult): Promise<void> {
-  if (result === "restored") {
+  if (result === ToggleResult.Restored) {
     await recheckExclusions(autoMuteDeps);
   }
   await refreshBadge(badgeDeps);
-  if (result === "nothing-to-mute") {
+  if (result === ToggleResult.NothingToMute) {
     await browser.action.setBadgeText({ text: "0" });
     setTimeout(() => refreshBadge(badgeDeps).catch(logError("badge")), NOTHING_TO_MUTE_MS);
   }
@@ -58,10 +59,10 @@ browser.tabs.onCreated.addListener((tab) => {
 
 browser.commands.onCommand.addListener((command: string, tab?: browser.tabs.Tab) => {
   switch (command) {
-    case "toggle-mute-active-tab":
+    case Command.ToggleActiveTab:
       toggleActiveTab({ tabs: browser.tabs }, tab).catch(logError("toggle active tab"));
       break;
-    case "toggle-mute-all-tabs":
+    case Command.ToggleAllTabs:
       toggleAllTabs();
       break;
   }
@@ -86,7 +87,7 @@ browser.tabs.onUpdated.addListener(
 
 // Apply new exclusions, or newly readable addresses, to tabs that are already open.
 browser.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === "sync" && ("autoMuteExclusions" in changes || "autoMuteExclusionsPrivate" in changes)) {
+  if (areaName === SETTINGS_AREA && (SettingKey.AutoMuteExclusions in changes || SettingKey.AutoMuteExclusionsPrivate in changes)) {
     recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
   }
 });

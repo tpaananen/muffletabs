@@ -3,10 +3,11 @@
  * `commands` key and `commands.update()`, e.g. "Ctrl+Shift+M".
  */
 
+import { MessageId } from "./messages.ts";
+
 export type KeyEventLike = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
 
-/** `messageId` names an entry in _locales/<lang>/messages.json. */
-export type ShortcutResult = { kind: "incomplete" } | { kind: "invalid"; messageId: string } | { kind: "shortcut"; shortcut: string };
+export type ShortcutResult = { kind: "incomplete" } | { kind: "invalid"; messageId: MessageId } | { kind: "shortcut"; shortcut: string };
 
 const MODIFIER_CODES = new Set([
   "ControlLeft",
@@ -74,7 +75,7 @@ export function keyEventToShortcut(event: KeyEventLike, isMac: boolean): Shortcu
 
   const key = keyName(event);
   if (key === undefined) {
-    return { kind: "invalid", messageId: "shortcutKeyNotAllowed" };
+    return { kind: "invalid", messageId: MessageId.ShortcutKeyNotAllowed };
   }
 
   const modifiers: string[] = [];
@@ -83,7 +84,7 @@ export function keyEventToShortcut(event: KeyEventLike, isMac: boolean): Shortcu
     if (event.ctrlKey) modifiers.push("MacCtrl");
   } else {
     if (event.metaKey) {
-      return { kind: "invalid", messageId: "shortcutSuperKey" };
+      return { kind: "invalid", messageId: MessageId.ShortcutSuperKey };
     }
     if (event.ctrlKey) modifiers.push("Ctrl");
   }
@@ -94,18 +95,18 @@ export function keyEventToShortcut(event: KeyEventLike, isMac: boolean): Shortcu
 
   if (isMedia) {
     if (modifiers.length > 0 || event.shiftKey) {
-      return { kind: "invalid", messageId: "shortcutMediaModifiers" };
+      return { kind: "invalid", messageId: MessageId.ShortcutMediaModifiers };
     }
     return { kind: "shortcut", shortcut: key };
   }
 
   if (modifiers.length === 0 && !isFunction) {
-    return { kind: "invalid", messageId: isMac ? "shortcutNeedModifierMac" : "shortcutNeedModifier" };
+    return { kind: "invalid", messageId: isMac ? MessageId.ShortcutNeedModifierMac : MessageId.ShortcutNeedModifier };
   }
 
   if (event.shiftKey) modifiers.push("Shift");
   if (modifiers.length > 2) {
-    return { kind: "invalid", messageId: "shortcutTooManyModifiers" };
+    return { kind: "invalid", messageId: MessageId.ShortcutTooManyModifiers };
   }
 
   return { kind: "shortcut", shortcut: [...modifiers, key].join("+") };
