@@ -1,5 +1,5 @@
 /**
- * Ids and classes in options.html that options.ts looks up. The auto-mute
+ * Ids and classes in options.html that the options page scripts look up. The auto-mute
  * checkboxes have their setting's key as id, see BOOLEAN_SETTING_KEYS.
  * test/static-ids.test.ts checks that each of these exists in the page.
  */

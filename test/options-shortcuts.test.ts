@@ -1,0 +1,359 @@
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+import { Command } from "../src/lib/commands.ts";
+import { MessageId } from "../src/lib/messages.ts";
+import type { CommandShortcut } from "../src/lib/shortcut.ts";
+import { ShortcutStorageKey } from "../src/lib/shortcut-toggle.ts";
+import type { ShortcutsDeps } from "../src/options/deps.ts";
+import { ElementId, RECORDING_CLASS, RowClass } from "../src/options/elements.ts";
+import type { Platform } from "../src/options/shortcut-row.ts";
+import { initShortcuts } from "../src/options/shortcuts.ts";
+import { fakeStorage } from "./fakes.ts";
+import { byId, fakeEvent, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "./options-page.ts";
+
+const ACTIVE = Command.ToggleActiveTab;
+const ALL = Command.ToggleAllTabs;
+const ACTIVE_DESCRIPTION = "Mute or unmute the active tab";
+const ALL_DESCRIPTION = "Mute or unmute all tabs";
+
+/** The manifest's suggested shortcuts, which commands.reset() restores. */
+const SUGGESTED: Record<string, Record<string, string>> = {
+  [ACTIVE]: { default: "Alt+K" },
+  [ALL]: { default: "Alt+Shift+K", mac: "Command+Shift+K" },
+};
+
+const LINUX: Platform = { os: "linux", isMac: false };
+const MAC: Platform = { os: "mac", isMac: true };
+
+let window: PageWindow;
+
+beforeEach(() => {
+  window = loadOptionsPage();
+});
+
+/** Firefox's commands: update() rejects shortcuts listed in `rejects`, reset() restores the suggested one. */
+function fakeCommands(shortcuts: Record<string, string>, platform: Platform, rejects = new Set<string>()) {
+  const commands: CommandShortcut[] = [
+    { name: ACTIVE, description: ACTIVE_DESCRIPTION, shortcut: shortcuts[ACTIVE] ?? "" },
+    { name: ALL, description: ALL_DESCRIPTION, shortcut: shortcuts[ALL] ?? "" },
+  ];
+  const find = (name: string) => {
+    const command = commands.find((c) => c.name === name);
+    if (!command) throw new Error(`No command ${name}`);
+    return command;
+  };
+  const onChanged = fakeEvent<() => void>();
+  return {
+    list: commands,
+    updates: [] as { name: string; shortcut: string }[],
+    onChanged,
+    async getAll() {
+      return commands.map((command) => ({ ...command }));
+    },
+    async update(detail: { name: string; shortcut: string }) {
+      if (rejects.has(detail.shortcut)) throw new Error("Invalid shortcut");
+      this.updates.push(detail);
+      find(detail.name).shortcut = detail.shortcut;
+    },
+    async reset(name: string) {
+      const suggested = SUGGESTED[name];
+      find(name).shortcut = (platform.isMac && suggested?.mac) || suggested?.default || "";
+    },
+  };
+}
+
+interface StartOptions {
+  enabled?: boolean;
+  saved?: Record<string, string>;
+  platform?: Platform;
+  rejects?: Set<string>;
+}
+
+async function start(shortcuts: Record<string, string>, options: StartOptions = {}) {
+  const platform = options.platform ?? LINUX;
+  const commands = fakeCommands(shortcuts, platform, options.rejects);
+  const local = fakeStorage({
+    [ShortcutStorageKey.Enabled]: options.enabled ?? true,
+    ...(options.saved && { [ShortcutStorageKey.Saved]: options.saved }),
+  });
+  const onStorageChanged = fakeStorageEvents();
+  const deps: ShortcutsDeps = {
+    commands,
+    local,
+    runtime: {
+      getManifest: () => ({
+        commands: Object.fromEntries(Object.entries(SUGGESTED).map(([name, suggested_key]) => [name, { suggested_key }])),
+      }),
+    },
+    onStorageChanged,
+    t: fakeT,
+  };
+  await initShortcuts(deps, platform);
+  return { commands, local, onStorageChanged };
+}
+
+/** The row of a command, found by its position in the fake's list. */
+function row(name: string): HTMLTableRowElement {
+  const index = [ACTIVE, ALL].indexOf(name as typeof ACTIVE);
+  const tr = byId(ElementId.ShortcutList).querySelectorAll("tr")[index];
+  if (!tr) throw new Error(`No row for ${name}`);
+  return tr as HTMLTableRowElement;
+}
+
+function part<T extends HTMLElement>(name: string, className: string): T {
+  const element = row(name).querySelector<T>(`.${className}`);
+  if (!element) throw new Error(`No .${className} in the row of ${name}`);
+  return element;
+}
+
+const input = (name: string) => part<HTMLInputElement>(name, RowClass.Shortcut);
+const error = (name: string) => part(name, RowClass.Error);
+const button = (name: string, className: string) => part<HTMLButtonElement>(name, className);
+
+/** Presses a key in a command's shortcut field, the way recording sees it. */
+async function press(
+  name: string,
+  code: string,
+  modifiers: Partial<Pick<KeyboardEvent, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
+) {
+  const key = /^Key([A-Z])$/.exec(code)?.[1]?.toLowerCase() ?? code;
+  input(name).dispatchEvent(new window.KeyboardEvent("keydown", { key, code, cancelable: true, ...modifiers }) as unknown as Event);
+  await settle();
+}
+
+async function startRecording(name: string): Promise<void> {
+  button(name, RowClass.Edit).click();
+  await settle();
+}
+
+describe("options page: shortcuts", () => {
+  describe("list", () => {
+    it("shows each command by its short name, with the description in an info tooltip", async () => {
+      await start({ [ACTIVE]: "Alt+K", [ALL]: "Alt+Shift+K" });
+      assert.equal(byId(ElementId.ShortcutList).querySelectorAll("tr").length, 2);
+      assert.equal(part(ACTIVE, RowClass.Title).textContent, MessageId.ShortcutTitleActiveTab);
+      assert.equal(part(ALL, RowClass.Title).textContent, MessageId.ShortcutTitleAllTabs);
+      assert.equal(part(ACTIVE, RowClass.Info).title, ACTIVE_DESCRIPTION);
+      assert.equal(part(ACTIVE, RowClass.Info).hidden, false);
+    });
+
+    it("names the command in each control's label", async () => {
+      await start({ [ACTIVE]: "Alt+K" });
+      assert.equal(input(ACTIVE).getAttribute("aria-label"), `${MessageId.ShortcutInputLabel}(${ACTIVE_DESCRIPTION})`);
+      assert.equal(button(ACTIVE, RowClass.Edit).getAttribute("aria-label"), `${MessageId.ShortcutEditLabel}(${ACTIVE_DESCRIPTION})`);
+      assert.equal(button(ACTIVE, RowClass.Clear).getAttribute("aria-label"), `${MessageId.ShortcutClearLabel}(${ACTIVE_DESCRIPTION})`);
+      assert.equal(input(ACTIVE).getAttribute("aria-describedby"), error(ACTIVE).id);
+    });
+
+    it("shows shortcuts like Firefox does on each platform", async () => {
+      await start({ [ALL]: "Alt+Shift+K" });
+      assert.equal(input(ALL).value, "Alt+Shift+K");
+      loadOptionsPage();
+      await start({ [ALL]: "Alt+Shift+K" }, { platform: MAC });
+      assert.equal(input(ALL).value, "⌥⇧K");
+    });
+
+    it("shows a placeholder for a command without a shortcut", async () => {
+      await start({});
+      assert.equal(input(ACTIVE).value, "");
+      assert.equal(input(ACTIVE).placeholder, MessageId.ShortcutNotSet);
+    });
+
+    it("offers clear for a default shortcut and reset for a changed one", async () => {
+      await start({ [ACTIVE]: "Alt+K", [ALL]: "Ctrl+Shift+M" });
+      assert.equal(button(ACTIVE, RowClass.Clear).hidden, false);
+      assert.equal(button(ACTIVE, RowClass.Reset).hidden, true);
+      assert.equal(button(ALL, RowClass.Clear).hidden, true);
+      assert.equal(button(ALL, RowClass.Reset).hidden, false);
+    });
+
+    it("compares with the platform's own suggested shortcut", async () => {
+      await start({ [ALL]: "Command+Shift+K" }, { platform: MAC });
+      assert.equal(button(ALL, RowClass.Reset).hidden, true, "the mac default");
+    });
+
+    it("points out two commands that already share a shortcut", async () => {
+      await start({ [ACTIVE]: "Alt+K", [ALL]: "Alt+K" });
+      assert.equal(error(ACTIVE).hidden, false);
+      assert.equal(error(ACTIVE).textContent, `${MessageId.ShortcutConflict}(Alt+K|${ALL_DESCRIPTION})`);
+    });
+  });
+
+  describe("recording", () => {
+    it("starts with the edit button: the field empties and asks for a key", async () => {
+      await start({ [ACTIVE]: "Alt+K" });
+      await startRecording(ACTIVE);
+      assert.equal(input(ACTIVE).value, "");
+      assert.equal(row(ACTIVE).classList.contains(RECORDING_CLASS), true);
+      assert.equal(part(ACTIVE, RowClass.PressNewKey).hidden, false);
+      assert.equal(button(ACTIVE, RowClass.Edit).hidden, true);
+    });
+
+    it("shows held modifiers until a key completes the shortcut", async () => {
+      await start({ [ACTIVE]: "Alt+K" });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "ControlLeft", { ctrlKey: true });
+      assert.equal(input(ACTIVE).value, "Ctrl+");
+    });
+
+    it("saves a new shortcut and shows it", async () => {
+      const { commands } = await start({ [ACTIVE]: "Alt+K" });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "KeyM", { ctrlKey: true, shiftKey: true });
+      assert.deepEqual(commands.updates, [{ name: ACTIVE, shortcut: "Ctrl+Shift+M" }]);
+      assert.equal(input(ACTIVE).value, "Ctrl+Shift+M");
+      assert.equal(row(ACTIVE).classList.contains(RECORDING_CLASS), false);
+      assert.equal(button(ACTIVE, RowClass.Reset).hidden, false, "now differs from the default");
+    });
+
+    it("explains a key that cannot be a shortcut and keeps recording", async () => {
+      const { commands } = await start({ [ACTIVE]: "Alt+K" });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "KeyM");
+      assert.equal(error(ACTIVE).textContent, MessageId.ShortcutNeedModifier);
+      assert.equal(row(ACTIVE).classList.contains(RECORDING_CLASS), true);
+      assert.deepEqual(commands.updates, []);
+    });
+
+    it("asks for the Mac modifiers on a Mac", async () => {
+      await start({ [ACTIVE]: "Alt+K" }, { platform: MAC });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "KeyM");
+      assert.equal(error(ACTIVE).textContent, MessageId.ShortcutNeedModifierMac);
+    });
+
+    it("refuses a shortcut another command uses, and keeps recording", async () => {
+      const { commands } = await start({ [ACTIVE]: "Alt+K", [ALL]: "Alt+Shift+K" });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "KeyK", { altKey: true, shiftKey: true });
+      assert.equal(error(ACTIVE).textContent, `${MessageId.ShortcutConflict}(Alt+Shift+K|${ALL_DESCRIPTION})`);
+      assert.equal(row(ACTIVE).classList.contains(RECORDING_CLASS), true);
+      assert.deepEqual(commands.updates, []);
+    });
+
+    it("explains a shortcut Firefox rejects", async () => {
+      await start({ [ACTIVE]: "Alt+K" }, { rejects: new Set(["Ctrl+M"]) });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "KeyM", { ctrlKey: true });
+      assert.equal(error(ACTIVE).textContent, `${MessageId.ShortcutRejected}(Ctrl+M|Invalid shortcut)`);
+    });
+
+    it("stops with Escape and keeps the shortcut", async () => {
+      const { commands } = await start({ [ACTIVE]: "Alt+K" });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "Escape");
+      assert.equal(row(ACTIVE).classList.contains(RECORDING_CLASS), false);
+      assert.equal(input(ACTIVE).value, "Alt+K");
+      assert.deepEqual(commands.updates, []);
+    });
+
+    it("leaves Tab to move focus", async () => {
+      await start({ [ACTIVE]: "Alt+K" });
+      await startRecording(ACTIVE);
+      const event = new window.KeyboardEvent("keydown", { key: "Tab", code: "Tab", cancelable: true });
+      input(ACTIVE).dispatchEvent(event as unknown as Event);
+      assert.equal(event.defaultPrevented, false);
+    });
+  });
+
+  describe("clear and reset", () => {
+    it("clears a shortcut", async () => {
+      const { commands } = await start({ [ACTIVE]: "Alt+K" });
+      button(ACTIVE, RowClass.Clear).click();
+      await settle();
+      assert.deepEqual(commands.updates, [{ name: ACTIVE, shortcut: "" }]);
+      assert.equal(input(ACTIVE).value, "");
+    });
+
+    it("resets a changed shortcut to the suggested one", async () => {
+      await start({ [ACTIVE]: "Ctrl+Shift+M" });
+      button(ACTIVE, RowClass.Reset).click();
+      await settle();
+      assert.equal(input(ACTIVE).value, "Alt+K");
+      assert.equal(button(ACTIVE, RowClass.Clear).hidden, false);
+    });
+
+    it("does not reset to a shortcut another command now uses", async () => {
+      const { commands } = await start({ [ACTIVE]: "Ctrl+Shift+M", [ALL]: "Alt+K" });
+      button(ACTIVE, RowClass.Reset).click();
+      await settle();
+      assert.equal(error(ACTIVE).textContent, `${MessageId.ShortcutConflict}(Alt+K|${ALL_DESCRIPTION})`);
+      assert.equal(commands.list[0]?.shortcut, "Ctrl+Shift+M");
+    });
+  });
+
+  describe("turning shortcuts on and off", () => {
+    it("while off, shows the kept shortcuts read-only", async () => {
+      await start({}, { enabled: false, saved: { [ACTIVE]: "Alt+K", [ALL]: "Ctrl+Shift+M" } });
+      assert.equal(byId<HTMLInputElement>(ElementId.ShortcutsEnabled).checked, false);
+      assert.equal(input(ACTIVE).value, "Alt+K");
+      assert.equal(input(ALL).value, "Ctrl+Shift+M");
+      for (const className of [RowClass.Shortcut, RowClass.Edit, RowClass.Reset, RowClass.Clear]) {
+        assert.equal(part<HTMLButtonElement>(ACTIVE, className).disabled, true, className);
+      }
+    });
+
+    it("turning off keeps the shortcuts and clears them in Firefox; turning on restores them", async () => {
+      const { commands, local } = await start({ [ACTIVE]: "Alt+K", [ALL]: "Ctrl+Shift+M" });
+      const checkbox = byId<HTMLInputElement>(ElementId.ShortcutsEnabled);
+
+      checkbox.checked = false;
+      checkbox.dispatchEvent(new window.Event("change") as unknown as Event);
+      await settle();
+      assert.deepEqual(
+        commands.list.map((c) => c.shortcut),
+        ["", ""],
+      );
+      assert.deepEqual(local.data[ShortcutStorageKey.Saved], { [ACTIVE]: "Alt+K", [ALL]: "Ctrl+Shift+M" });
+      assert.equal(input(ALL).value, "Ctrl+Shift+M", "shown as kept");
+      assert.equal(input(ALL).disabled, true);
+
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new window.Event("change") as unknown as Event);
+      await settle();
+      assert.deepEqual(
+        commands.list.map((c) => c.shortcut),
+        ["Alt+K", "Ctrl+Shift+M"],
+      );
+      assert.equal(input(ALL).disabled, false);
+    });
+
+    it("explains a failed switch and shows the actual state", async () => {
+      const { local } = await start({ [ACTIVE]: "Alt+K" });
+      local.set = async () => {
+        throw new Error("quota");
+      };
+      const checkbox = byId<HTMLInputElement>(ElementId.ShortcutsEnabled);
+      checkbox.checked = false;
+      checkbox.dispatchEvent(new window.Event("change") as unknown as Event);
+      await settle();
+      assert.equal(byId(ElementId.ShortcutsEnabledError).textContent, `${MessageId.SaveFailed}(quota)`);
+      assert.equal(checkbox.checked, true);
+    });
+  });
+
+  describe("following changes elsewhere", () => {
+    it("follows a shortcut changed in Firefox's own shortcut page", async () => {
+      const { commands } = await start({ [ACTIVE]: "Alt+K" });
+      const first = commands.list[0];
+      assert.ok(first);
+      first.shortcut = "Ctrl+Shift+Y";
+      commands.onChanged.emit();
+      await settle();
+      assert.equal(input(ACTIVE).value, "Ctrl+Shift+Y");
+    });
+
+    it("follows shortcuts turned off in another options page, and ignores other keys", async () => {
+      const { local, onStorageChanged } = await start({ [ACTIVE]: "Alt+K" });
+      await local.set({ [ShortcutStorageKey.Enabled]: false, [ShortcutStorageKey.Saved]: { [ACTIVE]: "Alt+K" } });
+
+      onStorageChanged.emit({ unrelated: { newValue: 1 } }, "local");
+      await settle();
+      assert.equal(byId<HTMLInputElement>(ElementId.ShortcutsEnabled).checked, true);
+
+      onStorageChanged.emit({ [ShortcutStorageKey.Enabled]: { newValue: false } }, "local");
+      await settle();
+      assert.equal(byId<HTMLInputElement>(ElementId.ShortcutsEnabled).checked, false);
+    });
+  });
+});

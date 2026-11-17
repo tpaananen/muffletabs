@@ -1,0 +1,207 @@
+import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
+import { MessageId } from "../lib/messages.ts";
+import { toUnicodeHost } from "../lib/punycode.ts";
+import { getSettings, SETTINGS_AREA, SettingKey, saveSettings } from "../lib/settings.ts";
+import { shortenMiddle } from "../lib/shorten.ts";
+import { createQueue } from "../lib/tracked-tabs.ts";
+import type { ExclusionsDeps, Translate } from "./deps.ts";
+import { byId, errorMessage, select, showError } from "./dom.ts";
+import { ElementId, RowClass, VISUALLY_HIDDEN_CLASS } from "./elements.ts";
+import { renderTabAccess, TABS_PERMISSION } from "./tab-access.ts";
+
+/** Longest pattern shown in full; about what fits the table's Website column, see options.css. */
+const PATTERN_MAX_LENGTH = 56;
+
+/**
+ * Shows a pattern on one line, as `display`. A long one loses its middle, so
+ * its start and end stay readable; the full pattern is in the tooltip and for
+ * screen readers.
+ */
+function showPattern(element: HTMLElement, display: string): void {
+  const short = shortenMiddle(display, PATTERN_MAX_LENGTH);
+  if (short === display) {
+    element.textContent = display;
+    return;
+  }
+  const visible = document.createElement("span");
+  visible.textContent = short;
+  visible.setAttribute("aria-hidden", "true");
+  const full = document.createElement("span");
+  full.textContent = display;
+  full.className = VISUALLY_HIDDEN_CLASS;
+  element.replaceChildren(visible, full);
+  element.title = display;
+}
+
+/**
+ * Shows a check for a plain ASCII domain, or an info icon for an
+ * internationalised one, whose tooltip gives the stored ASCII form: that tells
+ * apart look-alike letters from different scripts.
+ */
+function showDomainNote(row: ParentNode, pattern: string, display: string, t: Translate): void {
+  if (display === pattern) {
+    select<HTMLElement>(row, `.${RowClass.AsciiNote}`).hidden = false;
+    return;
+  }
+  const idnNote = select<HTMLElement>(row, `.${RowClass.IdnNote}`);
+  const note = t(MessageId.ExclusionIdnNote, pattern);
+  idnNote.setAttribute("aria-label", note);
+  idnNote.title = note;
+  idnNote.hidden = false;
+}
+
+/** The exceptions table and its controls, with their own sort order and edit queue. */
+export function initExclusions(deps: ExclusionsDeps): Promise<void> {
+  const { settings: storage, t } = deps;
+  /** Order of the exceptions table, toggled by its Website header; A to Z when the page opens. */
+  let exclusionSort: SortDirection = SortDirection.Ascending;
+  // Edits run one at a time, so two quick clicks cannot both start from the same
+  // list and the second write cannot bring back what the first removed.
+  const enqueueEdit = createQueue();
+
+  const editExclusions = (change: (current: string[]) => string[]): Promise<void> =>
+    enqueueEdit(async () => {
+      const current = (await getSettings(storage)).autoMuteExclusions;
+      const next = change(current);
+      if (next !== current) {
+        await saveSettings(storage, { autoMuteExclusions: next });
+      }
+      await renderExclusions();
+    });
+
+  const renderExclusions = async (): Promise<void> => {
+    const settings = await getSettings(storage);
+    const patterns = settings.autoMuteExclusions;
+    const list = byId<HTMLTableSectionElement>(ElementId.ExclusionList);
+    const template = byId<HTMLTemplateElement>(ElementId.ExclusionRow);
+    const error = byId<HTMLElement>(ElementId.ExclusionError);
+
+    byId(ElementId.ExclusionSortHeader).setAttribute("aria-sort", exclusionSort);
+    list.replaceChildren();
+    for (const pattern of sortExclusions(patterns, exclusionSort)) {
+      const row = template.content.cloneNode(true) as DocumentFragment;
+      const display = toUnicodeHost(pattern);
+      showDomainNote(row, pattern, display, t);
+      showPattern(select<HTMLElement>(row, `.${RowClass.Pattern}`), display);
+      const remove = select<HTMLButtonElement>(row, `.${RowClass.Remove}`);
+      remove.setAttribute("aria-label", t(MessageId.ExclusionRemoveLabel, display));
+      remove.title = remove.getAttribute("aria-label") ?? "";
+      remove.addEventListener("click", () => {
+        editExclusions((current) => current.filter((p) => p !== pattern)).catch((e: unknown) =>
+          showError(error, t(MessageId.SaveFailed, errorMessage(e))),
+        );
+      });
+      list.append(row);
+    }
+    byId(ElementId.ExclusionsEmpty).hidden = patterns.length > 0;
+    byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll).disabled = patterns.length === 0;
+    // The list may have been emptied in another options page while this one was asking.
+    if (patterns.length === 0) closeRemoveAll(false);
+
+    await renderTabAccess(deps, settings);
+  };
+
+  const form = byId<HTMLFormElement>(ElementId.ExclusionForm);
+  const input = byId<HTMLInputElement>(ElementId.ExclusionInput);
+  const error = byId<HTMLElement>(ElementId.ExclusionError);
+  const add = byId<HTMLButtonElement>(ElementId.ExclusionAdd);
+  // Nothing to add from an empty field; a disabled submit button also stops Enter from submitting.
+  const updateAdd = () => {
+    add.disabled = input.value.trim() === "";
+  };
+  updateAdd();
+
+  // Follow changes made in another options page.
+  deps.onStorageChanged.addListener((changes, areaName) => {
+    if (areaName !== SETTINGS_AREA) return;
+    if (SettingKey.AutoMuteExclusions in changes) {
+      renderExclusions().catch(console.error);
+    } else if (SettingKey.AutoMuteExclusionsLocalhost in changes) {
+      renderTabAccess(deps).catch(console.error);
+    }
+  });
+
+  input.addEventListener("input", () => {
+    error.hidden = true;
+    updateAdd();
+  });
+
+  byId(ElementId.ExclusionClear).addEventListener("click", () => {
+    input.value = "";
+    error.hidden = true;
+    updateAdd();
+    input.focus();
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const result = parseExclusion(input.value);
+    if (result.kind === ExclusionKind.Invalid) {
+      showError(error, t(result.messageId, result.args));
+      return;
+    }
+    // The request must start before any await so it still counts as a user action.
+    const permission = deps.permissions.request(TABS_PERMISSION);
+    void (async () => {
+      try {
+        if (!(await permission)) {
+          showError(error, t(MessageId.PermissionDenied));
+          return;
+        }
+        await editExclusions((current) => (current.includes(result.pattern) ? current : [...current, result.pattern]));
+        input.value = "";
+        error.hidden = true;
+        updateAdd();
+      } catch (e) {
+        showError(error, t(MessageId.SaveFailed, errorMessage(e)));
+      }
+    })();
+  });
+
+  byId(ElementId.ExclusionSort).addEventListener("click", () => {
+    exclusionSort = exclusionSort === SortDirection.Ascending ? SortDirection.Descending : SortDirection.Ascending;
+    renderExclusions().catch(console.error);
+  });
+
+  initRemoveAll(() => editExclusions(() => []), input, error, t);
+  return renderExclusions();
+}
+
+/** Hides the "Remove all websites?" question and shows its button again, focused if `focus`. */
+function closeRemoveAll(focus: boolean): void {
+  const confirm = byId(ElementId.ExclusionsRemoveAllConfirm);
+  if (confirm.hidden) return;
+  const removeAll = byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll);
+  confirm.hidden = true;
+  removeAll.hidden = false;
+  if (focus) removeAll.focus();
+}
+
+/** "Remove all websites" asks first, in place: the list is saved at once and cannot be restored. */
+function initRemoveAll(clearAll: () => Promise<void>, input: HTMLInputElement, error: HTMLElement, t: Translate): void {
+  const removeAll = byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll);
+  const confirm = byId(ElementId.ExclusionsRemoveAllConfirm);
+
+  removeAll.addEventListener("click", () => {
+    removeAll.hidden = true;
+    confirm.hidden = false;
+    // The harmless answer, so pressing Enter again does not clear the list.
+    byId(ElementId.ExclusionsRemoveAllNo).focus();
+  });
+  byId(ElementId.ExclusionsRemoveAllNo).addEventListener("click", () => closeRemoveAll(true));
+  confirm.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeRemoveAll(true);
+    }
+  });
+  byId(ElementId.ExclusionsRemoveAllYes).addEventListener("click", () => {
+    clearAll()
+      .then(() => {
+        error.hidden = true;
+        closeRemoveAll(false);
+        input.focus();
+      })
+      .catch((e: unknown) => showError(error, t(MessageId.SaveFailed, errorMessage(e))));
+  });
+}
