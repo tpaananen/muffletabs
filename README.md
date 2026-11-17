@@ -48,16 +48,29 @@ policy blocks every network request from its own pages.
 
 ## Options page
 
-Open it from *about:addons → Mute Tabs → Preferences*. It follows Firefox's light or dark theme.
+Open it from *about:addons → Mute Tabs → Preferences*. It follows Firefox's light or dark theme, and comes in
+two looks under *Appearance*:
 
-![Mute Tabs options page: auto-mute switches for normal and private windows, the website exceptions with the localhost option and a table of websites with an icon telling whether each address is plain ASCII or has letters from other alphabets, and the keyboard shortcuts with their on/off switch](docs/screenshots/options-light.png#gh-light-mode-only)
-![Mute Tabs options page in dark mode](docs/screenshots/options-dark.png#gh-dark-mode-only)
+- **Automatic** (the default): Nova from Firefox 157, when Nova became the default, and Classic before it.
+  Firefox does not tell extensions whether Nova is on (`browser.nova.enabled`), so Automatic goes by version.
+  If you have switched Nova on or off yourself, turn Automatic off and pick the matching look.
+- **Nova**: like Firefox's Nova redesign.
+- **Classic**: like Firefox's settings page before the Nova redesign.
+
+The choice syncs with the other settings. Automatic is worked out on each device from its own Firefox version.
+
+Classic:
+
+![Mute Tabs options page in the Classic look: auto-mute switches for normal and private windows, the website exceptions with the localhost option and a table of websites with an icon telling whether each address is plain ASCII or has letters from other alphabets, the keyboard shortcuts with their on/off switch, and the Appearance choices](docs/screenshots/options-light.png)
+
+Nova:
+
+![Mute Tabs options page in the Nova look: the same settings on white cards with violet checkboxes and rounded, outlined buttons](docs/screenshots/options-nova-light.png)
 
 Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"
-section with a button to allow it, and a note in the exceptions:
+section with a button to allow it, and a note in the exceptions.
 
-![Mute Tabs options page without tab access: a "Tab access needed" section at the top with an "Allow tab access" button, and a "Not in effect: needs tab access" note in the exceptions](docs/screenshots/options-no-tab-access-light.png#gh-light-mode-only)
-![Mute Tabs options page without tab access, in dark mode](docs/screenshots/options-no-tab-access-dark.png#gh-dark-mode-only)
+More screenshots, including dark mode and the page without tab access: [docs/screenshots](docs/screenshots/).
 
 ## Development
 

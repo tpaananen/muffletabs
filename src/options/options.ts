@@ -1,3 +1,14 @@
+import {
+  isLook,
+  LOOK_AREA,
+  LOOK_KEY,
+  Look,
+  lookForAutomatic,
+  type ResolvedLook,
+  readLook,
+  resolveLook,
+  saveLook,
+} from "../lib/appearance.ts";
 import { Command } from "../lib/commands.ts";
 import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
 import { MessageId } from "../lib/messages.ts";
@@ -32,6 +43,34 @@ import { createQueue } from "../lib/tracked-tabs.ts";
 import { ElementId, RECORDING_CLASS, RowClass, VISUALLY_HIDDEN_CLASS } from "./elements.ts";
 
 const settingsStorage = browser.storage.sync;
+
+// --- Look ---
+
+/** Remembers the last look shown, so the page opens in it before the storage and version reads finish. */
+const LOOK_CACHE_KEY = "resolvedLook";
+
+function showLook(look: ResolvedLook): void {
+  document.documentElement.dataset.look = look;
+  try {
+    localStorage.setItem(LOOK_CACHE_KEY, look);
+  } catch {
+    // Without site data the page still works; it may only open in the wrong look for a moment.
+  }
+}
+
+/** Runs before anything else on the page, so it never paints in the wrong look. */
+function showCachedLook(): void {
+  try {
+    const cached = localStorage.getItem(LOOK_CACHE_KEY);
+    if (cached === Look.Classic || cached === Look.Nova) {
+      document.documentElement.dataset.look = cached;
+    }
+  } catch {
+    // See showLook().
+  }
+}
+
+showCachedLook();
 
 function byId<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -605,6 +644,62 @@ function bindShortcutRow(
   });
 }
 
+// --- Appearance ---
+
+const lookStorage = browser.storage.sync;
+
+const LOOK_RADIOS = {
+  [Look.Classic]: ElementId.LookClassic,
+  [Look.Nova]: ElementId.LookNova,
+} as const satisfies Record<ResolvedLook, string>;
+
+/** Shows a look in the controls and the page; with Automatic on, the radios are disabled and show its pick. */
+function showLookControls(look: Look, firefoxVersion: string): void {
+  const resolved = resolveLook(look, firefoxVersion);
+  byId<HTMLInputElement>(ElementId.LookAuto).checked = look === Look.Auto;
+  for (const [radioLook, id] of Object.entries(LOOK_RADIOS)) {
+    const radio = byId<HTMLInputElement>(id);
+    radio.checked = radioLook === resolved;
+    radio.disabled = look === Look.Auto;
+  }
+  showLook(resolved);
+}
+
+async function renderLook(firefoxVersion: string): Promise<void> {
+  showLookControls(await readLook(lookStorage), firefoxVersion);
+}
+
+async function initAppearance(): Promise<void> {
+  const { version } = await browser.runtime.getBrowserInfo();
+  await renderLook(version);
+  const error = byId(ElementId.LookError);
+  const auto = byId<HTMLInputElement>(ElementId.LookAuto);
+  const save = (look: Look) => {
+    // Shown at once; storage.onChanged then updates any other open options page.
+    showLookControls(look, version);
+    saveLook(lookStorage, look)
+      .then(() => {
+        error.hidden = true;
+      })
+      .catch((e: unknown) => {
+        showError(error, t(MessageId.SaveFailed, errorMessage(e)));
+        renderLook(version).catch(console.error);
+      });
+  };
+  auto.addEventListener("change", () => save(lookForAutomatic(auto.checked, version)));
+  for (const id of Object.values(LOOK_RADIOS)) {
+    const radio = byId<HTMLInputElement>(id);
+    radio.addEventListener("change", () => {
+      if (radio.checked && isLook(radio.value)) save(radio.value);
+    });
+  }
+  browser.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === LOOK_AREA && LOOK_KEY in changes) {
+      renderLook(version).catch(console.error);
+    }
+  });
+}
+
 // --- Start ---
 
 async function init(): Promise<void> {
@@ -626,7 +721,7 @@ async function init(): Promise<void> {
   });
 
   initTabAccess();
-  await Promise.all([initSettings(), initExclusions(), initShortcuts(platform)]);
+  await Promise.all([initAppearance(), initSettings(), initExclusions(), initShortcuts(platform)]);
 }
 
 init().catch(console.error);

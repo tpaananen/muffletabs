@@ -194,6 +194,31 @@
       </tr>
     </template>
 
+    <section class="card" aria-labelledby="lookHeading">
+      <h2 id="lookHeading" data-i18n="lookHeading"></h2>
+      <p class="hint" data-i18n="lookDescription"></p>
+      <!-- Firefox does not tell extensions whether Nova is on, so Automatic goes by version, see appearance.ts. -->
+      <div class="look-choices">
+        <div class="setting described">
+          <input type="checkbox" id="lookAuto" aria-describedby="lookAutoHint" />
+          <label for="lookAuto" data-i18n="lookAuto"></label>
+          <p class="hint" id="lookAutoHint" data-i18n="lookAutoHint"></p>
+        </div>
+        <!-- Disabled while Automatic is on; they then show the look it picked, see renderLook(). -->
+        <div role="radiogroup" aria-labelledby="lookHeading">
+          <label class="setting">
+            <input type="radio" name="look" id="lookNova" value="nova" />
+            <span data-i18n="lookNova"></span>
+          </label>
+          <label class="setting">
+            <input type="radio" name="look" id="lookClassic" value="classic" />
+            <span data-i18n="lookClassic"></span>
+          </label>
+        </div>
+      </div>
+      <div class="error" id="lookError" role="alert" hidden></div>
+    </section>
+
     <script src="options.js"></script>
   </body>
 </html>

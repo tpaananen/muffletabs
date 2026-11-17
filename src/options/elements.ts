@@ -31,6 +31,10 @@ export const ElementId = {
   ShortcutsEnabledError: "shortcutsEnabledError",
   ShortcutList: "shortcuts",
   ShortcutRow: "shortcutRow",
+  LookAuto: "lookAuto",
+  LookClassic: "lookClassic",
+  LookNova: "lookNova",
+  LookError: "lookError",
 } as const;
 
 /** Classes of the elements inside the exclusionRow and shortcutRow templates. */

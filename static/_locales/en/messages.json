@@ -230,5 +230,23 @@
   "shortcutRejected": {
     "message": "Firefox did not accept “$1”: $2",
     "description": "$1 is a shortcut, $2 the error from Firefox"
+  },
+  "lookHeading": {
+    "message": "Appearance"
+  },
+  "lookDescription": {
+    "message": "Sets the style of this options page."
+  },
+  "lookAuto": {
+    "message": "Automatic"
+  },
+  "lookAutoHint": {
+    "message": "Selected by your Firefox version."
+  },
+  "lookClassic": {
+    "message": "Classic"
+  },
+  "lookNova": {
+    "message": "Nova"
   }
 }

@@ -18,10 +18,19 @@
   --row-hover: color-mix(in srgb, var(--accent) 15%, transparent);
   /* The website table's Remove column: room for the bin icon in its header and rows. */
   --remove-column-width: 3.5em;
-  --header-background: color-mix(in srgb, currentColor 7%, Field);
+  --field-background: Field;
+  --field-text: FieldText;
+  --field-border: var(--box-border);
+  --header-background: color-mix(in srgb, currentColor 7%, var(--field-background));
   /* Firefox's settings cards: a faint border on a slightly raised background. */
   --card-border: color-mix(in srgb, currentColor 15%, transparent);
   --card-background: color-mix(in srgb, currentColor 4%, transparent);
+  --card-shadow: none;
+  /* Corner radii: cards, the boxes inside them (tables, notice), text fields, and buttons. */
+  --card-radius: 8px;
+  --box-radius: 4px;
+  --field-radius: 4px;
+  --button-radius: 4px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,10 +47,75 @@
   }
 }
 
+/*
+ * Firefox's Nova redesign (on by default from Firefox 157), see appearance.ts for how the look is picked.
+ * Values come from Nova's design tokens in Firefox (toolkit/themes/shared/design-system/src/tokens/*.nova.tokens.json):
+ * violet accent, white cards with a soft shadow on a grey page, rounder corners and outlined pill buttons.
+ */
+:root[data-look="nova"] {
+  --error: #c52d4f;
+  --accent: #764edd;
+  --accent-hover: #5939a8;
+  --accent-active: #3e2976;
+  --checkbox-border: #817f84;
+  --checkbox-hover: #d2c8ec;
+  --checkbox-active: #b6aad9;
+  --page-background: #f7f6fb;
+  --text: #180e30;
+  --button-text: #161423;
+  --button-background: transparent;
+  --button-hover: #d2c8ec;
+  --button-active: #b6aad9;
+  --danger-background: #c52d4f;
+  --danger-text: #fff;
+  --row-hover: color-mix(in srgb, var(--accent) 20%, transparent);
+  --field-background: #fff;
+  --field-text: var(--text);
+  --field-border: #817f84;
+  --box-border: #b7b6ba;
+  --card-border: color-mix(in srgb, currentColor 10%, transparent);
+  --card-background: #fff;
+  --card-shadow: 0 0.25px 0.75px rgba(0, 0, 0, 0.02), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --card-radius: 16px;
+  --box-radius: 8px;
+  --field-radius: 12px;
+  --button-radius: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-look="nova"] {
+    --error: #ffb6bf;
+    --accent: #b89cff;
+    --accent-hover: #d4c1ff;
+    --accent-active: #eaddff;
+    --checkbox-border: #949297;
+    --checkbox-hover: #75669f;
+    --checkbox-active: #9687c0;
+    --page-background: #131215;
+    --text: #f2f0f8;
+    --button-text: #fcfbff;
+    --button-hover: #75669f;
+    --button-active: #9687c0;
+    --danger-background: #ff8998;
+    --danger-text: #252428;
+    --field-background: #252428;
+    --field-border: #949297;
+    --box-border: #949297;
+    --card-border: color-mix(in srgb, currentColor 6%, transparent);
+    --card-background: #252428;
+    --card-shadow: 0 0.25px 0.75px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.12);
+  }
+}
+
 body {
   font: message-box;
   margin: 0;
   padding: 0 1em 1em;
+}
+
+:root[data-look="nova"] body {
+  background: var(--page-background);
+  color: var(--text);
 }
 
 h2 {
@@ -54,8 +128,9 @@ h2 {
   margin: 1em 0;
   padding: 1em 1.5em 1.25em;
   border: 1px solid var(--card-border);
-  border-radius: 8px;
+  border-radius: var(--card-radius);
   background: var(--card-background);
+  box-shadow: var(--card-shadow);
 }
 
 .card > h2:first-child {
@@ -74,12 +149,14 @@ h2 {
   margin: 0.5em 0;
 }
 
-/* More room between the Auto-mute options, like the choices in Firefox's settings. */
-.auto-mute-card .setting {
+/* More room between the Auto-mute and Appearance options, like the choices in Firefox's settings. */
+.auto-mute-card .setting,
+.look-choices .setting {
   margin: 0.9em 0;
 }
 
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   appearance: none;
   flex: none;
   box-sizing: border-box;
@@ -88,15 +165,21 @@ input[type="checkbox"] {
   margin: 0;
   border: 1px solid var(--checkbox-border);
   border-radius: 4px;
-  background: Field center / 100% no-repeat;
+  background: var(--field-background) center / 100% no-repeat;
   cursor: pointer;
 }
 
-input[type="checkbox"]:hover {
+input[type="radio"] {
+  border-radius: 50%;
+}
+
+input[type="checkbox"]:hover,
+input[type="radio"]:hover {
   background-color: var(--checkbox-hover);
 }
 
-input[type="checkbox"]:active {
+input[type="checkbox"]:active,
+input[type="radio"]:active {
   background-color: var(--checkbox-active);
 }
 
@@ -104,6 +187,29 @@ input[type="checkbox"]:checked {
   border-color: var(--accent);
   background-color: var(--accent);
   background-image: var(--checkmark);
+}
+
+/* A ring around a dot, like Firefox's radio buttons. */
+input[type="radio"]:checked {
+  border: 1px solid var(--accent);
+  background-color: var(--field-background);
+  box-shadow:
+    inset 0 0 0 3px var(--field-background),
+    inset 0 0 0 8px var(--accent);
+}
+
+input[type="radio"]:checked:hover {
+  border-color: var(--accent-hover);
+  box-shadow:
+    inset 0 0 0 3px var(--field-background),
+    inset 0 0 0 8px var(--accent-hover);
+}
+
+input[type="radio"]:checked:active {
+  border-color: var(--accent-active);
+  box-shadow:
+    inset 0 0 0 3px var(--field-background),
+    inset 0 0 0 8px var(--accent-active);
 }
 
 input[type="checkbox"]:checked:hover {
@@ -116,12 +222,14 @@ input[type="checkbox"]:checked:active {
   background-color: var(--accent-active);
 }
 
-input[type="checkbox"]:focus-visible {
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-input[type="checkbox"]:disabled {
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
   cursor: default;
   pointer-events: none;
 }
@@ -163,10 +271,10 @@ td {
   width: 100%;
   margin: 0;
   padding: 0.45em 0.6em;
-  border: 1px solid var(--box-border);
-  border-radius: 4px;
-  background: Field;
-  color: FieldText;
+  border: 1px solid var(--field-border);
+  border-radius: var(--field-radius);
+  background: var(--field-background);
+  color: var(--field-text);
 }
 
 .text-field:focus-visible {
@@ -188,10 +296,18 @@ td {
   margin: 0;
   padding: 0.45em 1em;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--button-radius);
   background: var(--button-background);
   color: inherit;
   cursor: pointer;
+}
+
+/* Nova's buttons are outlined in the accent colour; the padding keeps their size. */
+:root[data-look="nova"] .ff-button {
+  padding-block: calc(0.45em - 1px);
+  padding-inline: calc(1em - 1px);
+  border: 1px solid var(--accent);
+  color: var(--button-text);
 }
 
 .ff-button:hover {
@@ -219,15 +335,30 @@ td {
   color: var(--error);
 }
 
+/* Nova fills a destructive button in red. */
+:root[data-look="nova"] .ff-button.danger {
+  border-color: transparent;
+  background: var(--danger-background);
+  color: var(--danger-text);
+}
+
+:root[data-look="nova"] .ff-button.danger:hover {
+  background: color-mix(in srgb, black 15%, var(--danger-background));
+}
+
+:root[data-look="nova"] .ff-button.danger:active {
+  background: color-mix(in srgb, black 30%, var(--danger-background));
+}
+
 /* A fixed-height box that scrolls under its header, like Firefox's website lists. */
 .table-box {
   height: 14em;
   overflow-y: auto;
   margin: 0.5em 0;
   border: 1px solid var(--box-border);
-  border-radius: 4px;
-  background: Field;
-  color: FieldText;
+  border-radius: var(--box-radius);
+  background: var(--field-background);
+  color: var(--field-text);
 }
 
 .website-table {
@@ -360,7 +491,7 @@ td {
 .ghost-button {
   margin: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--button-radius);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -469,7 +600,7 @@ td {
   padding: 0.2em 1em 0.8em;
   border: 1px solid var(--warning);
   border-inline-start-width: 4px;
-  border-radius: 4px;
+  border-radius: var(--box-radius);
   background: color-mix(in srgb, var(--warning) 12%, transparent);
 }
 
@@ -512,9 +643,9 @@ td {
 .shortcut-box {
   margin: 0.5em 0;
   border: 1px solid var(--box-border);
-  border-radius: 4px;
-  background: Field;
-  color: FieldText;
+  border-radius: var(--box-radius);
+  background: var(--field-background);
+  color: var(--field-text);
 }
 
 /* Roomy rows like Firefox's: about as much space above and below the field as the field is tall. */
@@ -576,10 +707,10 @@ td {
   height: calc(2.4em + 2px);
   margin: 0;
   padding: 0.45em 0.6em;
-  border: 1px solid var(--box-border);
-  border-radius: 4px;
-  background: Field;
-  color: FieldText;
+  border: 1px solid var(--field-border);
+  border-radius: var(--field-radius);
+  background: var(--field-background);
+  color: var(--field-text);
   cursor: pointer;
 }
 
