@@ -302,14 +302,22 @@ function initExclusions(): Promise<void> {
   const form = byId<HTMLFormElement>(ElementId.ExclusionForm);
   const input = byId<HTMLInputElement>(ElementId.ExclusionInput);
   const error = byId<HTMLElement>(ElementId.ExclusionError);
+  const add = byId<HTMLButtonElement>(ElementId.ExclusionAdd);
+  // Nothing to add from an empty field; a disabled submit button also stops Enter from submitting.
+  const updateAdd = () => {
+    add.disabled = input.value.trim() === "";
+  };
+  updateAdd();
 
   input.addEventListener("input", () => {
     error.hidden = true;
+    updateAdd();
   });
 
   byId(ElementId.ExclusionClear).addEventListener("click", () => {
     input.value = "";
     error.hidden = true;
+    updateAdd();
     input.focus();
   });
 
@@ -331,6 +339,7 @@ function initExclusions(): Promise<void> {
         await editExclusions((current) => (current.includes(result.pattern) ? current : [...current, result.pattern]));
         input.value = "";
         error.hidden = true;
+        updateAdd();
       } catch (e) {
         showError(error, t(MessageId.SaveFailed, errorMessage(e)));
       }

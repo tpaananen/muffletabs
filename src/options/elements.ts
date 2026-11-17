@@ -12,6 +12,7 @@ export const ElementId = {
   ExclusionForm: "exclusionForm",
   ExclusionInput: "exclusionInput",
   ExclusionClear: "exclusionClear",
+  ExclusionAdd: "exclusionAdd",
   ExclusionError: "exclusionError",
   ExclusionList: "exclusions",
   ExclusionsEmpty: "exclusionsEmpty",

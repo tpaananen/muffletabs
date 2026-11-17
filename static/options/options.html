@@ -78,7 +78,8 @@
         </div>
         <div class="error" id="exclusionError" role="alert" hidden></div>
         <div class="form-actions">
-          <button type="submit" class="ff-button" data-i18n="exclusionAdd"></button>
+          <!-- Disabled while the field is empty, see initExclusions(). -->
+          <button type="submit" id="exclusionAdd" class="ff-button" data-i18n="exclusionAdd" disabled></button>
         </div>
       </form>
       <!-- Laid out like the website lists in Firefox's settings, see options.css. -->
