@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findShortcutConflict, type KeyEventLike, keyEventToShortcut, normaliseShortcut } from "../src/lib/shortcut.ts";
+import {
+  findShortcutConflict,
+  formatHeldModifiers,
+  formatShortcut,
+  type KeyEventLike,
+  keyEventToShortcut,
+  normaliseShortcut,
+} from "../src/lib/shortcut.ts";
 
 /** A keydown on a US layout; pass `key` to simulate another layout. */
 function key(code: string, mods: Partial<Omit<KeyEventLike, "code">> = {}): KeyEventLike {
@@ -97,5 +104,45 @@ describe("findShortcutConflict", () => {
     const mac = [{ name: "a", shortcut: "Command+M" }];
     assert.equal(findShortcutConflict("Ctrl+M", "b", mac, true)?.name, "a");
     assert.equal(findShortcutConflict("Ctrl+M", "b", mac, false), undefined);
+  });
+});
+
+describe("formatShortcut", () => {
+  it("uses modifier symbols in macOS order", () => {
+    assert.equal(formatShortcut("Command+T", true), "⌘T");
+    assert.equal(formatShortcut("Command+Shift+P", true), "⇧⌘P");
+    assert.equal(formatShortcut("Shift+MacCtrl+Alt+K", true), "⌃⌥⇧K");
+  });
+
+  it("reads Ctrl as Command on macOS", () => {
+    assert.equal(formatShortcut("Ctrl+Shift+M", true), "⇧⌘M");
+  });
+
+  it("keeps the plus form elsewhere", () => {
+    assert.equal(formatShortcut("Ctrl+Shift+M", false), "Ctrl+Shift+M");
+    assert.equal(formatShortcut("F5", false), "F5");
+  });
+
+  it("shows punctuation and arrows as characters", () => {
+    assert.equal(formatShortcut("Alt+Comma", false), "Alt+,");
+    assert.equal(formatShortcut("Command+Up", true), "⌘↑");
+    assert.equal(formatShortcut("Alt+Space", true), "⌥Space");
+  });
+
+  it("returns an empty string for no shortcut", () => {
+    assert.equal(formatShortcut("", true), "");
+  });
+});
+
+describe("formatHeldModifiers", () => {
+  const mods = { ctrlKey: false, altKey: false, shiftKey: false, metaKey: false };
+
+  it("shows held modifiers as symbols on macOS", () => {
+    assert.equal(formatHeldModifiers({ ...mods, metaKey: true, shiftKey: true }, true), "⇧⌘");
+    assert.equal(formatHeldModifiers(mods, true), "");
+  });
+
+  it("shows held modifiers with plus signs elsewhere", () => {
+    assert.equal(formatHeldModifiers({ ...mods, ctrlKey: true, shiftKey: true }, false), "Ctrl+Shift+");
   });
 });

@@ -11,6 +11,7 @@ export const ElementId = {
   ExclusionsPrivateHint: "exclusionsPrivateHint",
   ExclusionForm: "exclusionForm",
   ExclusionInput: "exclusionInput",
+  ExclusionClear: "exclusionClear",
   ExclusionError: "exclusionError",
   ExclusionList: "exclusions",
   ExclusionsEmpty: "exclusionsEmpty",
@@ -37,15 +38,15 @@ export const RowClass = {
   AsciiNote: "ascii-note",
   IdnNote: "idn-note",
   Remove: "remove",
-  Description: "description",
+  Title: "command-title",
+  Info: "command-info",
+  PressNewKey: "press-new-key",
   Shortcut: "shortcut",
   Error: "error",
+  Edit: "edit",
   Reset: "reset",
   Clear: "clear",
 } as const;
-
-/** Links from the access notes to the tab access section. */
-export const ACCESS_LINK_CLASS = "access-link";
 
 /** Added by script, styled in options.css. */
 export const RECORDING_CLASS = "recording";

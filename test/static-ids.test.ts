@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { Command } from "../src/lib/commands.ts";
 import { MessageId } from "../src/lib/messages.ts";
 import { BOOLEAN_SETTING_KEYS } from "../src/lib/settings.ts";
-import { ACCESS_LINK_CLASS, ElementId, RowClass } from "../src/options/elements.ts";
+import { ElementId, RowClass } from "../src/options/elements.ts";
 
 const readStatic = (path: string) => readFileSync(new URL(`../static/${path}`, import.meta.url), "utf8");
 
@@ -41,7 +41,7 @@ describe("static ids", () => {
       [],
     );
     assert.deepEqual(
-      [...Object.values(RowClass), ACCESS_LINK_CLASS].filter((name) => !classes.has(name)),
+      Object.values(RowClass).filter((name) => !classes.has(name)),
       [],
     );
   });

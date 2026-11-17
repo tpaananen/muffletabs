@@ -37,11 +37,11 @@
     "message": "In private windows"
   },
   "autoMuteExclusionsLocalhost": {
-    "message": "Except on localhost"
+    "message": "Allow sound on new localhost tabs"
   },
   "localhostHint": {
-    "message": "Allows sound on $1, $2, $3 and $4 on any port. To allow only some ports, leave this off and add them below, as in $5.",
-    "description": "$1 to $5 are shown as code: localhost, *.localhost, 127.0.0.1, [::1] and localhost:3000"
+    "message": "Allows sound on localhost, *.localhost, 127.0.0.1 and [::1] on any port. To allow only some ports, leave this off and add them below, as in localhost:3000.",
+    "description": "Tooltip of the localhost checkbox"
   },
   "localhostPermissionDenied": {
     "message": "Firefox needs access to tab addresses to recognise localhost. The setting was not changed."
@@ -53,31 +53,35 @@
     "message": "Not in effect: the extension is not allowed to run in private windows. Set “Run in Private Windows” to Allow on the Details tab at the top of this page."
   },
   "exclusionsHeading": {
-    "message": "Except on these websites"
+    "message": "Website exceptions"
   },
   "exclusionsHint": {
-    "message": "A muted new tab is unmuted when it opens or navigates to one of these websites. $1 matches that website with or without $2, and $3 also matches all its subdomains. Local addresses may name a port, as in $4.",
-    "description": "$1 to $4 are shown as code: example.com, www., *.example.com and localhost:3000"
+    "message": "New tabs on these websites are not muted. Add $1 for one website, or $2 to include its subdomains.",
+    "description": "$1 and $2 are shown as code: example.com and *.example.com"
   },
   "autoMuteExclusionsPrivate": {
-    "message": "Apply exclusions also in private windows"
+    "message": "Apply exceptions also in private windows"
   },
   "exclusionsPrivateHint": {
     "message": "Turn on “In private windows” above to change this."
   },
   "exclusionInputLabel": {
-    "message": "Add a website",
+    "message": "Add a website exception",
     "description": "Label of the input for a new exception"
   },
   "exclusionsEmpty": {
     "message": "No websites added yet."
   },
   "exclusionPlaceholder": {
-    "message": "example.com or *.example.com"
+    "message": "example.com, *.example.com or localhost:3000"
+  },
+  "exclusionClear": {
+    "message": "Clear",
+    "description": "Accessible label and tooltip of the button that empties the website field"
   },
   "exclusionAdd": {
-    "message": "Add website",
-    "description": "Accessible label and tooltip of the add button"
+    "message": "Allow sound",
+    "description": "Button that adds the typed website to the exceptions"
   },
   "exclusionRemoveLabel": {
     "message": "Remove $1",
@@ -146,12 +150,8 @@
     "message": "You can take it back at any time on this extension's “Permissions and data” tab in Add-ons Manager."
   },
   "tabAccessNote": {
-    "message": "Not in effect: needs tab access.",
-    "description": "Shown under a setting that needs the tabs permission; followed by tabAccessNoteLink"
-  },
-  "tabAccessNoteLink": {
-    "message": "Allow it above",
-    "description": "Link to the tab access section at the top of the page"
+    "message": "Not in effect: needs tab access. See instructions above.",
+    "description": "Shown under a setting that needs the tabs permission; the instructions are in the tab access section at the top of the page"
   },
   "permissionDenied": {
     "message": "Firefox needs access to tab addresses to recognise these websites. Nothing was added."
@@ -167,18 +167,31 @@
     "message": "Use keyboard shortcuts"
   },
   "shortcutsEnabledHint": {
-    "message": "Off by default. Check the shortcuts below, then turn this on to use and change them. While off, the shortcuts are kept but Firefox leaves their keys to web pages and other extensions."
+    "message": "Review the shortcuts below before enabling them. Shortcuts can be changed only while enabled. While disabled, their keys remain available to web pages and other extensions."
   },
-  "shortcutsHint": {
-    "message": "Click a shortcut field and press the new key combination. Press Escape to cancel."
+  "shortcutEditHint": {
+    "message": "Then press the new key combination, or Escape to cancel.",
+    "description": "Second line of the edit button's tooltip, under shortcutEditLabel"
+  },
+  "shortcutTitleActiveTab": {
+    "message": "Mute active tab",
+    "description": "Short name of a keyboard command, above its description"
+  },
+  "shortcutTitleAllTabs": {
+    "message": "Mute all tabs",
+    "description": "Short name of a keyboard command, above its description"
   },
   "shortcutNotSet": {
     "message": "Not set",
     "description": "Placeholder of an empty shortcut field"
   },
-  "shortcutRecording": {
-    "message": "Press a key combination…",
-    "description": "Placeholder while recording"
+  "shortcutPressNewKey": {
+    "message": "Press new key:",
+    "description": "Shown before a shortcut field while it records"
+  },
+  "shortcutEditLabel": {
+    "message": "Change the shortcut for “$1”",
+    "description": "Accessible label; $1 is the command"
   },
   "shortcutInputLabel": {
     "message": "Shortcut for “$1”",

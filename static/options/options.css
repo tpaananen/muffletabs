@@ -1,7 +1,5 @@
 :root {
   color-scheme: light dark;
-  /* An input with buttons attached: one line of text, 0.45em padding above and below, 1px borders. */
-  --field-height: calc(2.1em + 2px);
   --error: #c50042;
   --warning: #9a5200;
   /* Checkbox colors follow Firefox's own settings pages. The checkmark is a file: the CSP blocks data: images. */
@@ -18,9 +16,12 @@
   --button-hover: color-mix(in srgb, currentColor 14%, transparent);
   --button-active: color-mix(in srgb, currentColor 21%, transparent);
   --row-hover: color-mix(in srgb, var(--accent) 15%, transparent);
-  /* The table's Remove column, which the add button above matches. */
-  --remove-column-width: 6em;
+  /* The website table's Remove column: room for the bin icon in its header and rows. */
+  --remove-column-width: 3.5em;
   --header-background: color-mix(in srgb, currentColor 7%, Field);
+  /* Firefox's settings cards: a faint border on a slightly raised background. */
+  --card-border: color-mix(in srgb, currentColor 15%, transparent);
+  --card-background: color-mix(in srgb, currentColor 4%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -48,12 +49,34 @@ h2 {
   margin: 1em 0 0.5em;
 }
 
+/* Each group of settings in its own rounded box, like the sections of Firefox's settings page. */
+.card {
+  margin: 1em 0;
+  padding: 1em 1.5em 1.25em;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: var(--card-background);
+}
+
+.card > h2:first-child {
+  margin-top: 0;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
 .setting {
   display: flex;
   align-items: center;
   /* Firefox's settings pages use 8px between a checkbox and its label. */
   gap: 0.5em;
   margin: 0.5em 0;
+}
+
+/* More room between the Auto-mute options, like the choices in Firefox's settings. */
+.auto-mute-card .setting {
+  margin: 0.9em 0;
 }
 
 input[type="checkbox"] {
@@ -112,12 +135,7 @@ label.setting,
   opacity: 0.6;
 }
 
-h3 {
-  font-size: 1em;
-  margin: 1em 0 0.3em;
-}
-
-/* Full width, so the shortcut inputs and their buttons sit at the right edge like the website table. */
+/* Full width, so the website and shortcut tables fill their boxes. */
 table {
   border-collapse: collapse;
   width: 100%;
@@ -129,7 +147,7 @@ td {
 }
 
 #exclusionForm {
-  margin-top: 1em;
+  margin-top: 1.75em;
 }
 
 .field-label {
@@ -137,41 +155,30 @@ td {
   margin-bottom: 0.3em;
 }
 
-/*
- * An input like Firefox's search fields, continued by its buttons: one box split by lines, like the
- * website table's header. Used for adding a website and for each keyboard shortcut.
- */
-.field-row {
-  display: flex;
-  align-items: stretch;
-}
-
-.field-row input {
+/* A full-width field like the website field in Firefox's permission settings; its button sits below. */
+.text-field {
   font: inherit;
+  display: block;
   box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
-  height: var(--field-height);
+  width: 100%;
   margin: 0;
   padding: 0.45em 0.6em;
   border: 1px solid var(--box-border);
-  border-inline-end: none;
-  border-start-start-radius: 4px;
-  border-end-start-radius: 4px;
+  border-radius: 4px;
   background: Field;
   color: FieldText;
 }
 
-.field-row input:focus-visible,
-.field-row input.recording {
+.text-field:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
   border-color: transparent;
 }
 
-/* Shortcuts can be changed only while they are on; the input and its buttons fade together. */
-.field-row:has(:disabled) {
-  opacity: 0.6;
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5em;
 }
 
 /* Buttons look like the ones in Firefox's settings. */
@@ -212,42 +219,6 @@ td {
   color: var(--error);
 }
 
-.field-row .ff-button {
-  box-sizing: border-box;
-  padding: 0 0.6em;
-  border: 1px solid var(--box-border);
-  border-radius: 0;
-  background: var(--header-background);
-}
-
-.field-row .ff-button + .ff-button {
-  border-inline-start: none;
-}
-
-.field-row .ff-button:last-child {
-  border-start-end-radius: 4px;
-  border-end-end-radius: 4px;
-}
-
-.field-row .ff-button:hover {
-  background: color-mix(in srgb, currentColor 14%, Field);
-}
-
-.field-row .ff-button:active {
-  background: color-mix(in srgb, currentColor 21%, Field);
-}
-
-/* The group fades as a whole, see .field-row:has(:disabled). */
-.field-row .ff-button:disabled {
-  opacity: 1;
-  background: var(--header-background);
-}
-
-/* As wide as the Remove column below, its right border included, so the dividing lines meet. */
-#exclusionForm .ff-button {
-  width: calc(var(--remove-column-width) + 1px);
-}
-
 /* A fixed-height box that scrolls under its header, like Firefox's website lists. */
 .table-box {
   height: 14em;
@@ -281,6 +252,18 @@ td {
 .website-table th.remove-column {
   padding: 0.45em 0.6em;
   text-align: center;
+}
+
+/* Drawn like the remove buttons' bin, and lined up with the header text beside it. */
+.column-icon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .remove-column {
@@ -323,7 +306,8 @@ td {
   stroke-linejoin: round;
 }
 
-.idn-note .dot {
+.idn-note .dot,
+.command-info .dot {
   fill: currentColor;
   stroke: none;
 }
@@ -428,6 +412,27 @@ td {
   stroke-linejoin: round;
 }
 
+/* The website field with its clear button at the end, inside the border. */
+.field-wrap {
+  position: relative;
+}
+
+.field-wrap .text-field {
+  padding-inline-end: 2.4em;
+}
+
+.field-clear {
+  position: absolute;
+  inset-inline-end: 0.3em;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* An empty field shows its placeholder, so the clear button hides. */
+.text-field:placeholder-shown + .field-clear {
+  display: none;
+}
+
 /* options.ts shortens long patterns; the ellipsis here only catches ones that are still too wide. */
 .pattern {
   overflow: hidden;
@@ -503,24 +508,112 @@ td {
   margin: 0.1em 0 0;
 }
 
-/* Lined up with the shortcut field beside it. */
-td.description {
+/* Keyboard shortcuts in a box split into rows, like Firefox's own shortcut settings. */
+.shortcut-box {
+  margin: 0.5em 0;
+  border: 1px solid var(--box-border);
+  border-radius: 4px;
+  background: Field;
+  color: FieldText;
+}
+
+/* Roomy rows like Firefox's: about as much space above and below the field as the field is tall. */
+.shortcut-table td {
+  padding: 1.4em 1.5em;
+  vertical-align: middle;
+}
+
+.shortcut-table tr + tr td {
+  border-top: 1px solid var(--box-border);
+}
+
+.shortcut-table td.description {
   width: 100%;
-  line-height: var(--field-height);
 }
 
-td.shortcut-cell {
-  padding-inline-end: 0;
+.command-info {
+  margin-inline-start: 0.4em;
+  opacity: 0.7;
 }
 
-.field-row input.shortcut {
-  flex: none;
-  width: 12em;
+.command-info svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+
+.shortcut-table td.shortcut-cell {
+  padding-inline-start: 0;
+}
+
+/* Field, edit and clear or reset at the right edge; "Press new key:" joins them while recording. */
+.shortcut-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6em;
+}
+
+/* .icon-button sets display, which would otherwise override hidden. */
+.shortcut-controls [hidden] {
+  display: none;
+}
+
+/* Keeps its space while hidden, so starting to record does not squeeze the text beside it into more lines. */
+.shortcut-controls .press-new-key[hidden] {
+  display: inline;
+  visibility: hidden;
+}
+
+.press-new-key {
+  white-space: nowrap;
+  margin-inline-end: 0.2em;
+}
+
+.shortcut-controls input.shortcut {
+  font: inherit;
+  box-sizing: border-box;
+  width: 13em;
+  height: calc(2.4em + 2px);
+  margin: 0;
+  padding: 0.45em 0.6em;
+  border: 1px solid var(--box-border);
+  border-radius: 4px;
+  background: Field;
+  color: FieldText;
   cursor: pointer;
 }
 
-.field-row input.shortcut:disabled {
+.shortcut-controls input.shortcut:focus-visible,
+.recording input.shortcut {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+/* The narrow column must not squeeze the buttons or their icons. */
+.shortcut-controls > * {
+  flex: none;
+}
+
+.shortcut-controls .icon-button {
+  height: calc(2.4em + 2px);
+  padding: 0 0.4em;
+}
+
+.shortcut-controls .icon-button svg {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+}
+
+/* Shortcuts can be changed only while they are on; the field and its buttons fade together. */
+.shortcut-controls:has(:disabled) {
+  opacity: 0.6;
+}
+
+.shortcut-controls :disabled {
   cursor: default;
+  pointer-events: none;
 }
 
 .error {

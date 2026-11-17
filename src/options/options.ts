@@ -1,3 +1,4 @@
+import { Command } from "../lib/commands.ts";
 import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
 import { MessageId } from "../lib/messages.ts";
 import { toUnicodeHost } from "../lib/punycode.ts";
@@ -10,7 +11,14 @@ import {
   type Settings,
   saveSettings,
 } from "../lib/settings.ts";
-import { type CommandShortcut, findShortcutConflict, keyEventToShortcut } from "../lib/shortcut.ts";
+import {
+  type CommandShortcut,
+  findShortcutConflict,
+  formatHeldModifiers,
+  formatShortcut,
+  keyEventToShortcut,
+  normaliseShortcut,
+} from "../lib/shortcut.ts";
 import {
   areShortcutsEnabled,
   readSavedShortcuts,
@@ -21,7 +29,7 @@ import {
 } from "../lib/shortcut-toggle.ts";
 import { shortenMiddle } from "../lib/shorten.ts";
 import { createQueue } from "../lib/tracked-tabs.ts";
-import { ACCESS_LINK_CLASS, ElementId, RECORDING_CLASS, RowClass, VISUALLY_HIDDEN_CLASS } from "./elements.ts";
+import { ElementId, RECORDING_CLASS, RowClass, VISUALLY_HIDDEN_CLASS } from "./elements.ts";
 
 const settingsStorage = browser.storage.sync;
 
@@ -285,15 +293,6 @@ function initTabAccess(): void {
       .catch(console.error);
   });
 
-  // The page may be embedded in Add-ons Manager without its own scrollbar, so scroll and focus by script.
-  for (const link of document.querySelectorAll<HTMLAnchorElement>(`.${ACCESS_LINK_CLASS}`)) {
-    link.addEventListener("click", (event) => {
-      event.preventDefault();
-      byId(ElementId.TabAccess).scrollIntoView({ block: "nearest" });
-      grant.focus({ preventScroll: true });
-    });
-  }
-
   // Follow the permission when it changes in Add-ons Manager.
   browser.permissions.onAdded.addListener(() => void renderTabAccess().catch(console.error));
   browser.permissions.onRemoved.addListener(() => void renderTabAccess().catch(console.error));
@@ -306,6 +305,12 @@ function initExclusions(): Promise<void> {
 
   input.addEventListener("input", () => {
     error.hidden = true;
+  });
+
+  byId(ElementId.ExclusionClear).addEventListener("click", () => {
+    input.value = "";
+    error.hidden = true;
+    input.focus();
   });
 
   form.addEventListener("submit", (event) => {
@@ -452,6 +457,12 @@ function initShortcuts(platform: Platform): Promise<void> {
   return renderShortcuts(platform);
 }
 
+/** Short names for the commands; the full description, which Firefox's own shortcut page shows, is in a tooltip. */
+const COMMAND_TITLES: Partial<Record<string, MessageId>> = {
+  [Command.ToggleActiveTab]: MessageId.ShortcutTitleActiveTab,
+  [Command.ToggleAllTabs]: MessageId.ShortcutTitleAllTabs,
+};
+
 function bindShortcutRow(
   row: HTMLTableRowElement,
   command: CommandShortcut,
@@ -464,32 +475,54 @@ function bindShortcutRow(
   const current = command.shortcut ?? "";
   const input = select<HTMLInputElement>(row, `.${RowClass.Shortcut}`);
   const error = select<HTMLElement>(row, `.${RowClass.Error}`);
+  const pressNewKey = select<HTMLElement>(row, `.${RowClass.PressNewKey}`);
+  const edit = select<HTMLButtonElement>(row, `.${RowClass.Edit}`);
   const reset = select<HTMLButtonElement>(row, `.${RowClass.Reset}`);
   const clear = select<HTMLButtonElement>(row, `.${RowClass.Clear}`);
+  const format = (shortcut: string) => formatShortcut(shortcut, platform.isMac);
+  const label = (button: HTMLButtonElement, messageId: MessageId) => {
+    button.title = t(messageId, description);
+    button.setAttribute("aria-label", button.title);
+  };
 
-  select<HTMLElement>(row, `.${RowClass.Description}`).textContent = description;
+  const titleId = COMMAND_TITLES[name];
+  select<HTMLElement>(row, `.${RowClass.Title}`).textContent = titleId ? t(titleId) : description;
+  const info = select<HTMLElement>(row, `.${RowClass.Info}`);
+  info.setAttribute("aria-label", description);
+  info.title = description;
+  info.hidden = !titleId;
   error.id = `shortcutError-${name}`;
   input.setAttribute("aria-describedby", error.id);
   input.setAttribute("aria-label", t(MessageId.ShortcutInputLabel, description));
-  reset.title = t(MessageId.ShortcutResetLabel, description);
-  reset.setAttribute("aria-label", reset.title);
-  clear.title = t(MessageId.ShortcutClearLabel, description);
-  clear.setAttribute("aria-label", clear.title);
+  label(edit, MessageId.ShortcutEditLabel);
+  // How recording works, shown in the edit button's tooltip only: the label stays short for screen readers.
+  edit.title = `${edit.title}\n${t(MessageId.ShortcutEditHint)}`;
+  label(reset, MessageId.ShortcutResetLabel);
+  label(clear, MessageId.ShortcutClearLabel);
+  // Like Firefox, a changed shortcut offers reset in place of clear.
+  const changed = normaliseShortcut(current, platform.isMac) !== normaliseShortcut(defaultShortcut(name, platform), platform.isMac);
+  reset.hidden = !changed;
+  clear.hidden = changed;
   // While shortcuts are off they are shown as kept, and changed only after turning them on.
-  for (const control of [input, reset, clear]) control.disabled = !editable;
+  for (const control of [input, edit, reset, clear]) control.disabled = !editable;
 
   /** Message for a shortcut another command already uses, if any. */
   const conflictWith = (shortcut: string): string | undefined => {
     const other = findShortcutConflict(shortcut, name, commands, platform.isMac);
-    return other && t(MessageId.ShortcutConflict, [shortcut, other.description || other.name || ""]);
+    return other && t(MessageId.ShortcutConflict, [format(shortcut), other.description || other.name || ""]);
   };
   // Both may already be equal if they were set in Firefox's own shortcut page.
   const existingConflict = conflictWith(current);
 
+  const setRecording = (recording: boolean) => {
+    row.classList.toggle(RECORDING_CLASS, recording);
+    pressNewKey.hidden = !recording;
+    edit.hidden = recording;
+  };
   const showCurrent = () => {
-    input.value = current;
+    input.value = format(current);
     input.placeholder = t(MessageId.ShortcutNotSet);
-    input.classList.remove(RECORDING_CLASS);
+    setRecording(false);
     if (existingConflict) {
       showError(error, existingConflict);
     }
@@ -503,19 +536,24 @@ function bindShortcutRow(
       clearError();
       await renderShortcuts(platform);
     } catch (e) {
-      showError(error, shortcut ? t(MessageId.ShortcutRejected, [shortcut, errorMessage(e)]) : errorMessage(e));
+      showError(error, shortcut ? t(MessageId.ShortcutRejected, [format(shortcut), errorMessage(e)]) : errorMessage(e));
     }
+  };
+  const showHeldModifiers = (event: KeyboardEvent) => {
+    input.value = formatHeldModifiers(event, platform.isMac);
   };
 
   showCurrent();
 
+  edit.addEventListener("click", () => input.focus());
   input.addEventListener("focus", () => {
     input.value = "";
-    input.placeholder = t(MessageId.ShortcutRecording);
-    input.classList.add(RECORDING_CLASS);
+    input.placeholder = "";
+    setRecording(true);
     clearError();
   });
   input.addEventListener("blur", showCurrent);
+  input.addEventListener("keyup", showHeldModifiers);
 
   input.addEventListener("keydown", (event) => {
     if (event.key === "Tab") return;
@@ -527,6 +565,7 @@ function bindShortcutRow(
     const result = keyEventToShortcut(event, platform.isMac);
     switch (result.kind) {
       case "incomplete":
+        showHeldModifiers(event);
         return;
       case "invalid":
         showError(error, t(result.messageId));

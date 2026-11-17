@@ -145,3 +145,52 @@ export function findShortcutConflict<T extends CommandShortcut>(
     (command) => command.name !== ownName && !!command.shortcut && normaliseShortcut(command.shortcut, isMac) === wanted,
   );
 }
+
+/** macOS modifier symbols, in the order macOS menus show them. */
+const MAC_MODIFIER_SYMBOLS: readonly [string, string][] = [
+  ["macctrl", "⌃"],
+  ["alt", "⌥"],
+  ["shift", "⇧"],
+  ["command", "⌘"],
+];
+
+/** Keys shown as the character or arrow they stand for. */
+const KEY_DISPLAY: Record<string, string> = {
+  Comma: ",",
+  Period: ".",
+  Up: "↑",
+  Down: "↓",
+  Left: "←",
+  Right: "→",
+};
+
+/**
+ * Shows a shortcut the way Firefox's own settings do: modifier symbols on
+ * macOS ("⇧⌘M"), "Ctrl+Shift+M" elsewhere.
+ */
+export function formatShortcut(shortcut: string, isMac: boolean): string {
+  const parts = shortcut
+    .split("+")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const key = parts.pop();
+  if (key === undefined) return "";
+  const keyText = KEY_DISPLAY[key] ?? key;
+  if (!isMac) return [...parts, keyText].join("+");
+  // On macOS Firefox reads "Ctrl" as Command.
+  const modifiers = new Set(parts.map((part) => part.toLowerCase()).map((part) => (part === "ctrl" ? "command" : part)));
+  return MAC_MODIFIER_SYMBOLS.filter(([name]) => modifiers.has(name))
+    .map(([, symbol]) => symbol)
+    .concat(keyText)
+    .join("");
+}
+
+/** The modifiers held in `event`, shown like formatShortcut() while a shortcut is being recorded. */
+export function formatHeldModifiers(event: Omit<KeyEventLike, "key" | "code">, isMac: boolean): string {
+  if (isMac) {
+    const held = [event.ctrlKey && "⌃", event.altKey && "⌥", event.shiftKey && "⇧", event.metaKey && "⌘"];
+    return held.filter(Boolean).join("");
+  }
+  const held = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift"].filter(Boolean);
+  return held.map((name) => `${name}+`).join("");
+}

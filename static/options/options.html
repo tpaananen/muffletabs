@@ -17,7 +17,7 @@
       </div>
     </section>
 
-    <section>
+    <section class="card auto-mute-card">
       <h2 data-i18n="autoMuteHeading"></h2>
       <label class="setting">
         <input type="checkbox" id="autoMuteNormal" />
@@ -30,22 +30,23 @@
       </div>
       <p class="warning-note" id="autoMuteOffNote" data-i18n="autoMuteOffNote" hidden></p>
       <div class="error" id="settingsError" role="alert" hidden></div>
+    </section>
 
-      <h3 id="exclusionsHeading" data-i18n="exclusionsHeading"></h3>
-      <p class="hint" data-i18n="exclusionsHint" data-i18n-code="example.com|www.|*.example.com|localhost:3000"></p>
+    <section class="card" aria-labelledby="exclusionsHeading">
+      <h2 id="exclusionsHeading" data-i18n="exclusionsHeading"></h2>
+      <p class="hint" data-i18n="exclusionsHint" data-i18n-code="example.com|*.example.com"></p>
       <p class="warning-note" id="exclusionsAccessNote" hidden>
         <span data-i18n="tabAccessNote"></span>
-        <a href="#tabAccess" class="access-link" data-i18n="tabAccessNoteLink"></a>
       </p>
-      <div class="setting described">
-        <input type="checkbox" id="autoMuteExclusionsLocalhost" aria-describedby="localhostHint autoMuteOffNote" />
-        <label for="autoMuteExclusionsLocalhost" data-i18n="autoMuteExclusionsLocalhost"></label>
-        <p
-          class="hint"
-          id="localhostHint"
-          data-i18n="localhostHint"
-          data-i18n-code="localhost|*.localhost|127.0.0.1|[::1]|localhost:3000"
-        ></p>
+      <!-- The details are a tooltip on both the checkbox and its label. -->
+      <div class="setting">
+        <input
+          type="checkbox"
+          id="autoMuteExclusionsLocalhost"
+          aria-describedby="autoMuteOffNote"
+          data-i18n-title="localhostHint"
+        />
+        <label for="autoMuteExclusionsLocalhost" data-i18n="autoMuteExclusionsLocalhost" data-i18n-title="localhostHint"></label>
       </div>
       <div class="error" id="localhostError" role="alert" hidden></div>
       <label class="setting">
@@ -55,18 +56,30 @@
       <p class="hint" id="exclusionsPrivateHint" data-i18n="exclusionsPrivateHint" hidden></p>
       <form id="exclusionForm">
         <label for="exclusionInput" class="field-label" data-i18n="exclusionInputLabel"></label>
-        <div class="field-row">
-          <input type="text" id="exclusionInput" data-i18n-placeholder="exclusionPlaceholder" spellcheck="false" />
+        <!-- Laid out like the website field in Firefox's permission settings, see options.css. -->
+        <div class="field-wrap">
+          <input
+            type="text"
+            id="exclusionInput"
+            class="text-field"
+            data-i18n-placeholder="exclusionPlaceholder"
+            spellcheck="false"
+          />
+          <!-- Shown only while the field has text, see options.css: Firefox has no built-in clear button. -->
           <button
-            type="submit"
-            class="icon-button ff-button"
-            data-i18n-aria-label="exclusionAdd"
-            data-i18n-title="exclusionAdd"
+            type="button"
+            id="exclusionClear"
+            class="field-clear icon-button ghost-button"
+            data-i18n-aria-label="exclusionClear"
+            data-i18n-title="exclusionClear"
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>
         </div>
         <div class="error" id="exclusionError" role="alert" hidden></div>
+        <div class="form-actions">
+          <button type="submit" class="ff-button" data-i18n="exclusionAdd"></button>
+        </div>
       </form>
       <!-- Laid out like the website lists in Firefox's settings, see options.css. -->
       <div class="table-box">
@@ -80,7 +93,11 @@
                   <svg class="sort-indicator" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
                 </button>
               </th>
-              <th class="remove-column" data-i18n="exclusionColumnRemove"></th>
+              <th class="remove-column">
+                <!-- The same bin as the remove buttons below; the hidden text names the column for screen readers. -->
+                <svg class="column-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5" /></svg>
+                <span class="visually-hidden" data-i18n="exclusionColumnRemove"></span>
+              </th>
             </tr>
           </thead>
           <tbody id="exclusions"></tbody>
@@ -130,32 +147,44 @@
       </tr>
     </template>
 
-    <section>
-      <h2 data-i18n="shortcutsHeading"></h2>
+    <section class="card" aria-labelledby="shortcutsHeading">
+      <h2 id="shortcutsHeading" data-i18n="shortcutsHeading"></h2>
       <div class="setting described">
         <input type="checkbox" id="shortcutsEnabled" aria-describedby="shortcutsEnabledHint" />
         <label for="shortcutsEnabled" data-i18n="shortcutsEnabled"></label>
         <p class="hint" id="shortcutsEnabledHint" data-i18n="shortcutsEnabledHint"></p>
       </div>
       <div class="error" id="shortcutsEnabledError" role="alert" hidden></div>
-      <p class="hint" data-i18n="shortcutsHint"></p>
-      <table>
-        <tbody id="shortcuts"></tbody>
-      </table>
+      <!-- Laid out like Firefox's keyboard shortcut settings, see options.css. -->
+      <div class="shortcut-box">
+        <table class="shortcut-table" aria-labelledby="shortcutsHeading">
+          <tbody id="shortcuts"></tbody>
+        </table>
+      </div>
     </section>
 
     <template id="shortcutRow">
       <tr>
-        <td class="description"></td>
+        <!-- A short name; the info icon's tooltip gives the command's description, see bindShortcutRow(). -->
+        <td class="description">
+          <span class="command-title"></span>
+          <span class="note-icon command-info" role="img" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.25v4" /><circle class="dot" cx="8" cy="4.9" r="0.9" /></svg>
+          </span>
+        </td>
         <td class="shortcut-cell">
-          <!-- The buttons continue the input, like the add website field. -->
-          <div class="field-row">
+          <div class="shortcut-controls">
+            <span class="press-new-key" data-i18n="shortcutPressNewKey" hidden></span>
             <input type="text" class="shortcut" readonly />
             <!-- Their labels and tooltips name the command, see bindShortcutRow(). -->
-            <button type="button" class="reset icon-button ff-button">
+            <button type="button" class="edit icon-button ghost-button">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3" /></svg>
+            </button>
+            <!-- One of the two is shown: reset once the shortcut differs from its default, clear otherwise. -->
+            <button type="button" class="reset icon-button ghost-button" hidden>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 3.4v3.6h3.6M3.1 10a5.4 5.4 0 1 0 1.28-5.62L1.6 7" /></svg>
             </button>
-            <button type="button" class="clear icon-button ff-button">
+            <button type="button" class="clear icon-button ghost-button">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
             </button>
           </div>
