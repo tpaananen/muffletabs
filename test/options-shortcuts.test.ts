@@ -247,6 +247,33 @@ describe("options page: shortcuts", () => {
       assert.deepEqual(commands.updates, []);
     });
 
+    it("drops the error about the tried keys when recording stops with Escape", async () => {
+      await start({ [ACTIVE]: "Alt+K", [ALL]: "Alt+Shift+K" });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "KeyK", { altKey: true, shiftKey: true });
+      assert.equal(error(ACTIVE).hidden, false);
+      await press(ACTIVE, "Escape");
+      assert.equal(error(ACTIVE).hidden, true);
+      assert.equal(input(ACTIVE).value, "Alt+K");
+    });
+
+    it("drops the error about the tried keys when the field loses focus", async () => {
+      await start({ [ACTIVE]: "Alt+K" });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "KeyM");
+      assert.equal(error(ACTIVE).hidden, false);
+      input(ACTIVE).blur();
+      assert.equal(error(ACTIVE).hidden, true);
+    });
+
+    it("still points out a shared shortcut after recording stops", async () => {
+      await start({ [ACTIVE]: "Alt+K", [ALL]: "Alt+K" });
+      await startRecording(ACTIVE);
+      await press(ACTIVE, "Escape");
+      assert.equal(error(ACTIVE).hidden, false);
+      assert.equal(error(ACTIVE).textContent, `${MessageId.ShortcutConflict}(Alt+K|${ALL_DESCRIPTION})`);
+    });
+
     it("leaves Tab to move focus", async () => {
       await start({ [ACTIVE]: "Alt+K" });
       await startRecording(ACTIVE);
