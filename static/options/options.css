@@ -149,8 +149,9 @@ h2 {
   margin: 0.5em 0;
 }
 
-/* More room between the Auto-mute and Appearance options, like the choices in Firefox's settings. */
+/* More room between the Auto-mute, website exception and Appearance options, like the choices in Firefox's settings. */
 .auto-mute-card .setting,
+.exclusions-card .setting,
 .look-choices .setting {
   margin: 0.9em 0;
 }

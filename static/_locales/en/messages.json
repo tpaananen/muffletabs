@@ -23,6 +23,10 @@
     "message": "Unmute the $1 tabs muted by this button",
     "description": "Toolbar button tooltip; $1 is the number of tabs"
   },
+  "tabMenuAllowSound": {
+    "message": "Allow sound on this website in new tabs",
+    "description": "Tab context menu item that adds the right-clicked tab's website to the exceptions"
+  },
   "optionsTitle": {
     "message": "Mute Tabs options",
     "description": "Options page title"
@@ -61,6 +65,10 @@
   },
   "autoMuteExclusionsPrivate": {
     "message": "Apply exceptions also in private windows"
+  },
+  "tabMenu": {
+    "message": "Show “Allow sound on this website in new tabs” in the tab context menu",
+    "description": "Checkbox; the quoted text is the tab context menu item (tabMenuAllowSound)"
   },
   "exclusionsPrivateHint": {
     "message": "Turn on “In private windows” above to change this."

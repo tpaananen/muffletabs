@@ -44,6 +44,7 @@ describe("getSettings", () => {
       autoMuteExclusions: ["a.com"],
       autoMuteExclusionsPrivate: true,
       autoMuteExclusionsLocalhost: false,
+      tabMenu: true,
     });
   });
 

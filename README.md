@@ -22,6 +22,11 @@ unmute the active tab.
   stay muted, and while "mute all" is active exceptions wait until it is restored. Exceptions also apply in
   private windows unless you turn that off, "Except on localhost" included; the switch can be changed while
   private tabs are auto-muted.
+- **Tab menu**: right-click a tab and choose "Allow sound on this website in new tabs" to add its website
+  to the exceptions. The item shows once tab access is allowed. It does nothing on a muted tab, on a page
+  that is not a website, on a website that already has an exception, while auto-mute is off for the tab's
+  kind of window, and on private tabs while the exceptions are off in private windows. A switch in the
+  website exceptions on the options page hides the item.
 - **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.
 - **Toggle all tabs**: `Alt+Shift+K` once keyboard shortcuts are turned on, or the toolbar button. The first press mutes every
   unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
@@ -41,7 +46,7 @@ types it, and refuses a shortcut the other command already uses.
 Settings are kept in `storage.sync`, so they follow Firefox Sync when it is on. Texts are in
 `static/_locales/`; English is the only translation so far.
 
-Supports Firefox 153 ESR and newer. The extension needs only the `storage` permission. Adding the first
+Supports Firefox 153 ESR and newer. The extension needs only the `storage` and `menus` permissions, neither of which shows a prompt. Adding the first
 auto-mute exception asks for the optional `tabs` permission ("Access browser tabs"), which lets it read tab
 addresses; without it the exceptions do nothing. Turning on "Except on localhost" asks for the same permission. The extension collects no data, and its content security
 policy blocks every network request from its own pages.
@@ -61,7 +66,7 @@ The choice syncs with the other settings. Automatic is worked out on each device
 
 Classic:
 
-![Mute Tabs options page in the Classic look: auto-mute switches for normal and private windows, the website exceptions with the localhost option and a table of websites with an icon telling whether each address is plain ASCII or has letters from other alphabets, the keyboard shortcuts with their on/off switch, and the Appearance choices](docs/screenshots/options-light.png)
+![Mute Tabs options page in the Classic look: auto-mute switches for normal and private windows, the website exceptions with the localhost and tab menu options and a table of websites with an icon telling whether each address is plain ASCII or has letters from other alphabets, the keyboard shortcuts with their on/off switch, and the Appearance choices](docs/screenshots/options-light.png)
 
 Nova:
 

@@ -6,6 +6,7 @@
 export const MessageId = {
   ActionTitleMute: "actionTitleMute",
   ActionTitleRestore: "actionTitleRestore",
+  TabMenuAllowSound: "tabMenuAllowSound",
 
   SaveFailed: "saveFailed",
   PermissionDenied: "permissionDenied",

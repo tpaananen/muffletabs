@@ -4,9 +4,11 @@ import { type AutoMuteDeps, autoMuteNewTab, recheckExclusions } from "./lib/auto
 import { type BadgeDeps, refreshBadge } from "./lib/badge.ts";
 import { Command } from "./lib/commands.ts";
 import { type GlobalMuteDeps, ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
-import { migrateSettings, SETTINGS_AREA, SettingKey } from "./lib/settings.ts";
+import { MessageId } from "./lib/messages.ts";
+import { getSettings, migrateSettings, SETTINGS_AREA, SettingKey } from "./lib/settings.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "./lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "./lib/tab-events.ts";
+import { addTabSiteException, TAB_MENU_ID } from "./lib/tab-menu.ts";
 import { forgetTab } from "./lib/tracked-tabs.ts";
 
 const globalMuteDeps: GlobalMuteDeps = {
@@ -53,7 +55,43 @@ function toggleAllTabs(): void {
   toggleGlobalMute(globalMuteDeps).then(showToggleResult).catch(logError("toggle all tabs"));
 }
 
+/**
+ * Creates the tab menu item. It never changes while a menu is open: redrawing an open menu with
+ * menus.refresh() leaves a second copy of the item in macOS's native menus. So it shows on every tab
+ * and does nothing where it does not apply, see addTabSiteException().
+ */
+function createTabMenu(): void {
+  Promise.all([browser.menus.removeAll(), isTabMenuWanted()])
+    .then(([, visible]) => {
+      browser.menus.create({
+        id: TAB_MENU_ID,
+        contexts: ["tab"],
+        title: browser.i18n.getMessage(MessageId.TabMenuAllowSound),
+        visible,
+      });
+    })
+    .catch(logError("create tab menu"));
+}
+
+/** The item is shown while its setting is on and tab access is allowed: without it a tab's address is unknown. */
+async function isTabMenuWanted(): Promise<boolean> {
+  const [settings, hasTabs] = await Promise.all([
+    getSettings(browser.storage.sync),
+    browser.permissions.contains({ permissions: ["tabs"] }),
+  ]);
+  return settings.tabMenu && hasTabs;
+}
+
+function updateTabMenu(): void {
+  isTabMenuWanted()
+    .then((visible) => browser.menus.update(TAB_MENU_ID, { visible }))
+    .catch(logError("update tab menu"));
+}
+
+browser.runtime.onStartup.addListener(createTabMenu);
+
 browser.runtime.onInstalled.addListener(({ reason }) => {
+  createTabMenu();
   if (reason === "update") {
     migrateSettings(browser.storage.local, browser.storage.sync).catch(logError("migrate settings"));
   }
@@ -82,6 +120,11 @@ browser.commands.onCommand.addListener((command: string, tab?: browser.tabs.Tab)
 
 browser.action.onClicked.addListener(toggleAllTabs);
 
+browser.menus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== TAB_MENU_ID || !tab) return;
+  addTabSiteException(browser.storage.sync, tab).catch(logError("add tab website"));
+});
+
 browser.tabs.onRemoved.addListener((tabId) => {
   forgetTab(browser.storage.session, tabId)
     .then(() => refreshBadge(badgeDeps))
@@ -104,8 +147,14 @@ browser.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === SETTINGS_AREA && RECHECK_KEYS.some((key) => key in changes)) {
     recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
   }
+  if (areaName === SETTINGS_AREA && SettingKey.TabMenu in changes) {
+    updateTabMenu();
+  }
 });
 
 browser.permissions.onAdded.addListener(() => {
   recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
+  updateTabMenu();
 });
+
+browser.permissions.onRemoved.addListener(updateTabMenu);

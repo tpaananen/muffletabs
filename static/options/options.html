@@ -32,7 +32,7 @@
       <div class="error" id="settingsError" role="alert" hidden></div>
     </section>
 
-    <section class="card" aria-labelledby="exclusionsHeading">
+    <section class="card exclusions-card" aria-labelledby="exclusionsHeading">
       <h2 id="exclusionsHeading" data-i18n="exclusionsHeading"></h2>
       <p class="hint" data-i18n="exclusionsHint" data-i18n-code="example.com|*.example.com"></p>
       <p class="warning-note" id="exclusionsAccessNote" hidden>
@@ -54,6 +54,11 @@
         <span data-i18n="autoMuteExclusionsPrivate"></span>
       </label>
       <p class="hint" id="exclusionsPrivateHint" data-i18n="exclusionsPrivateHint" hidden></p>
+      <!-- The item needs tab access too; without it the background script keeps it hidden. -->
+      <label class="setting">
+        <input type="checkbox" id="tabMenu" />
+        <span data-i18n="tabMenu"></span>
+      </label>
       <form id="exclusionForm">
         <label for="exclusionInput" class="field-label" data-i18n="exclusionInputLabel"></label>
         <!-- Laid out like the website field in Firefox's permission settings, see options.css. -->

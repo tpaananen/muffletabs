@@ -13,7 +13,7 @@
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "menus"],
   "optional_permissions": ["tabs"],
   "action": {
     "default_icon": "icons/icon.svg",
