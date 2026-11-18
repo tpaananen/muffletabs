@@ -4,7 +4,7 @@
     "description": "Name of the extension"
   },
   "extensionDescription": {
-    "message": "Automatically mute new tabs and toggle mute with keyboard shortcuts.",
+    "message": "New tabs start muted, except on websites you allow. One click mutes every tab, and the next unmutes only those it muted.",
     "description": "Add-ons Manager description"
   },
   "commandToggleActiveTab": {
