@@ -35,7 +35,8 @@ function updateDependentSettings(privateAllowed: boolean): void {
   byId(ElementId.AutoMuteOffNote).hidden = anyOn;
 }
 
-export async function initSettings(deps: AutoMuteDeps): Promise<void> {
+/** `defaults` are the platform's, see platformDefaults(). */
+export async function initSettings(deps: AutoMuteDeps, defaults: Readonly<Settings>): Promise<void> {
   const { settings: storage, t } = deps;
   /**
    * Whether the extension may run in private windows. Changing that in Add-ons Manager restarts the
@@ -47,14 +48,14 @@ export async function initSettings(deps: AutoMuteDeps): Promise<void> {
   // Follow changes made in another options page.
   deps.onStorageChanged.addListener((changes, areaName) => {
     if (areaName === SETTINGS_AREA && BOOLEAN_SETTING_KEYS.some((key) => key in changes)) {
-      getSettings(storage)
+      getSettings(storage, defaults)
         .then((settings) => showBooleanSettings(settings, privateAllowed))
         .catch(console.error);
     }
   });
 
   privateAllowed = await deps.extension.isAllowedIncognitoAccess();
-  showBooleanSettings(await getSettings(storage), privateAllowed);
+  showBooleanSettings(await getSettings(storage, defaults), privateAllowed);
   for (const key of BOOLEAN_SETTING_KEYS) {
     const checkbox = byId<HTMLInputElement>(key);
     const isLocalhost = key === SettingKey.AutoMuteExclusionsLocalhost;

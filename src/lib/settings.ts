@@ -49,13 +49,21 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   tabMenu: true,
 };
 
+/**
+ * The defaults on a platform, by runtime.getPlatformInfo() os. On macOS the tab menu item starts off: Firefox's
+ * native context menus there leave dead copies of it in the tab menu.
+ */
+export function platformDefaults(os: string): Readonly<Settings> {
+  return os === "mac" ? { ...DEFAULT_SETTINGS, tabMenu: false } : DEFAULT_SETTINGS;
+}
+
 export type StorageArea = Pick<browser.storage.StorageArea, "get" | "set">;
 export type RemovableStorageArea = Pick<browser.storage.StorageArea, "get" | "set" | "remove">;
 
 /** Reads settings from storage, filling in defaults for anything unset or malformed. */
-export async function getSettings(storage: StorageArea): Promise<Settings> {
+export async function getSettings(storage: StorageArea, defaults: Readonly<Settings> = DEFAULT_SETTINGS): Promise<Settings> {
   const stored = await storage.get([...SETTING_KEYS]);
-  const settings: Settings = { ...DEFAULT_SETTINGS, autoMuteExclusions: [] };
+  const settings: Settings = { ...defaults, autoMuteExclusions: [] };
   for (const key of BOOLEAN_SETTING_KEYS) {
     const value = stored[key];
     if (typeof value === "boolean") {

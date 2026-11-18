@@ -26,7 +26,8 @@ unmute the active tab.
   to the exceptions. The item shows once tab access is allowed. It does nothing on a muted tab, on a page
   that is not a website, on a website that already has an exception, while auto-mute is off for the tab's
   kind of window, and on private tabs while the exceptions are off in private windows. A switch in the
-  website exceptions on the options page hides the item.
+  website exceptions on the options page hides the item. On macOS that switch starts off, as Firefox's
+  native context menus there can leave dead copies of the item in the tab menu.
 - **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.
 - **Toggle all tabs**: `Alt+Shift+K` once keyboard shortcuts are turned on, or the toolbar button. The first press mutes every
   unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted

@@ -2,6 +2,7 @@
  * Entry point of the options page, and the only place it reaches for browser.* and localStorage:
  * each section is given what it needs, see deps.ts.
  */
+import { platformDefaults } from "../lib/settings.ts";
 import { initSettings } from "./auto-mute.ts";
 import type { AutoMuteDeps, ExclusionsDeps, LookCache, LookDeps, ShortcutsDeps, TabAccessDeps } from "./deps.ts";
 import { initExclusions } from "./exclusions.ts";
@@ -38,7 +39,7 @@ async function init(): Promise<void> {
   initTabAccess(tabAccessDeps);
   await Promise.all([
     initAppearance(lookDeps),
-    initSettings(autoMuteDeps),
+    initSettings(autoMuteDeps, platformDefaults(os)),
     initExclusions(exclusionsDeps),
     initShortcuts(shortcutsDeps, { os, isMac: os === "mac" }),
   ]);

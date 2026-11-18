@@ -5,7 +5,7 @@ import { type BadgeDeps, refreshBadge } from "./lib/badge.ts";
 import { Command } from "./lib/commands.ts";
 import { type GlobalMuteDeps, ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
 import { MessageId } from "./lib/messages.ts";
-import { getSettings, migrateSettings, SETTINGS_AREA, SettingKey } from "./lib/settings.ts";
+import { getSettings, migrateSettings, platformDefaults, SETTINGS_AREA, SettingKey } from "./lib/settings.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "./lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "./lib/tab-events.ts";
 import { addTabSiteException, TAB_MENU_ID } from "./lib/tab-menu.ts";
@@ -56,27 +56,34 @@ function toggleAllTabs(): void {
 }
 
 /**
- * Creates the tab menu item. It never changes while a menu is open: redrawing an open menu with
- * menus.refresh() leaves a second copy of the item in macOS's native menus. So it shows on every tab
- * and does nothing where it does not apply, see addTabSiteException().
+ * Creates the tab menu item, or updates it when Firefox kept it from before. It never changes while a menu
+ * is open: redrawing an open menu with menus.refresh() leaves a second copy of the item in macOS's native
+ * menus. So it shows on every tab and does nothing where it does not apply, see addTabSiteException().
+ *
+ * The item is not removed and created again, to change the native menu as little as possible. Dead copies of
+ * the item can still pile up in the tab menu: that is a Firefox bug in macOS's native context menus, which
+ * does not happen with widget.macos.native-context-menus set to false.
  */
 function createTabMenu(): void {
-  Promise.all([browser.menus.removeAll(), isTabMenuWanted()])
-    .then(([, visible]) => {
-      browser.menus.create({
-        id: TAB_MENU_ID,
-        contexts: ["tab"],
-        title: browser.i18n.getMessage(MessageId.TabMenuAllowSound),
-        visible,
+  isTabMenuWanted()
+    .then((visible) => {
+      const title = browser.i18n.getMessage(MessageId.TabMenuAllowSound);
+      browser.menus.create({ id: TAB_MENU_ID, contexts: ["tab"], title, visible }, () => {
+        if (!browser.runtime.lastError) return;
+        browser.menus.update(TAB_MENU_ID, { contexts: ["tab"], title, visible }).catch(logError("update tab menu"));
       });
     })
     .catch(logError("create tab menu"));
 }
 
-/** The item is shown while its setting is on and tab access is allowed: without it a tab's address is unknown. */
+/**
+ * The item is shown while its setting is on (off by default on macOS) and tab access is allowed: without it a
+ * tab's address is unknown.
+ */
 async function isTabMenuWanted(): Promise<boolean> {
+  const { os } = await browser.runtime.getPlatformInfo();
   const [settings, hasTabs] = await Promise.all([
-    getSettings(browser.storage.sync),
+    getSettings(browser.storage.sync, platformDefaults(os)),
     browser.permissions.contains({ permissions: ["tabs"] }),
   ]);
   return settings.tabMenu && hasTabs;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { MessageId } from "../src/lib/messages.ts";
-import { DEFAULT_SETTINGS, SettingKey } from "../src/lib/settings.ts";
+import { DEFAULT_SETTINGS, platformDefaults, SettingKey } from "../src/lib/settings.ts";
 import { initSettings } from "../src/options/auto-mute.ts";
 import { ElementId } from "../src/options/elements.ts";
 import { fakeStorage } from "./fakes.ts";
@@ -13,17 +13,20 @@ beforeEach(() => {
   window = loadOptionsPage();
 });
 
-async function start(stored: Record<string, unknown> = {}, options: { privateAllowed?: boolean; granted?: boolean } = {}) {
+async function start(stored: Record<string, unknown> = {}, options: { privateAllowed?: boolean; granted?: boolean; os?: string } = {}) {
   const settings = fakeStorage(stored);
   const permissions = fakePermissions({ has: false, granted: options.granted ?? true });
   const onStorageChanged = fakeStorageEvents();
-  await initSettings({
-    settings,
-    onStorageChanged,
-    permissions,
-    extension: { isAllowedIncognitoAccess: async () => options.privateAllowed ?? true },
-    t: fakeT,
-  });
+  await initSettings(
+    {
+      settings,
+      onStorageChanged,
+      permissions,
+      extension: { isAllowedIncognitoAccess: async () => options.privateAllowed ?? true },
+      t: fakeT,
+    },
+    platformDefaults(options.os ?? "linux"),
+  );
   return { settings, permissions, onStorageChanged };
 }
 
@@ -41,6 +44,19 @@ describe("options page: auto-mute settings", () => {
     await start({ autoMuteNormal: false });
     assert.equal(checkbox(SettingKey.AutoMuteNormal).checked, false);
     assert.equal(checkbox(SettingKey.AutoMutePrivate).checked, DEFAULT_SETTINGS.autoMutePrivate);
+  });
+
+  it("leaves the tab menu off by default on macOS only", async () => {
+    await start({}, { os: "mac" });
+    assert.equal(checkbox(SettingKey.TabMenu).checked, false);
+    window = loadOptionsPage();
+    await start({}, { os: "win" });
+    assert.equal(checkbox(SettingKey.TabMenu).checked, true);
+  });
+
+  it("shows a stored tab menu setting on macOS", async () => {
+    await start({ tabMenu: true }, { os: "mac" });
+    assert.equal(checkbox(SettingKey.TabMenu).checked, true);
   });
 
   it("saves a changed checkbox", async () => {
