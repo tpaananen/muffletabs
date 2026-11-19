@@ -2,6 +2,7 @@
  * Entry point of the options page, and the only place it reaches for browser.* and localStorage:
  * each section is given what it needs, see deps.ts.
  */
+import { logError } from "../lib/log.ts";
 import { platformDefaults } from "../lib/settings.ts";
 import { settingsStorage } from "../lib/settings-storage.ts";
 import { initSettings } from "./auto-mute.ts";
@@ -51,4 +52,4 @@ async function init(): Promise<void> {
   ]);
 }
 
-init().catch(console.error);
+init().catch(logError("init options"));

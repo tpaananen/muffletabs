@@ -19,12 +19,12 @@ import { type AutoMuteDeps, autoMuteNewTab, exclusionsChanged, recheckExclusions
 import { type BadgeDeps, refreshBadge } from "../lib/badge.ts";
 import { Command } from "../lib/commands.ts";
 import type { GlobalMuteDeps } from "../lib/global-mute.ts";
+import { logError } from "../lib/log.ts";
 import { migrateSyncedSettings, settingsStorage } from "../lib/settings-storage.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "../lib/tab-events.ts";
 import { tabMenuChanged } from "../lib/tab-menu.ts";
 import { forgetTab } from "../lib/tracked-tabs.ts";
-import { logError } from "./log.ts";
 import { type MuteAllDeps, toggleAllTabs } from "./mute-all.ts";
 import { clickTabMenu, createTabMenu, followActiveTab, showTabMenu, type TabMenuDeps, updateTabMenu } from "./tab-menu.ts";
 

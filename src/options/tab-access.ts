@@ -1,3 +1,4 @@
+import { logError } from "../lib/log.ts";
 import { getSettings, type Settings } from "../lib/settings.ts";
 import type { TabAccessDeps } from "./deps.ts";
 import { byId } from "./dom.ts";
@@ -19,9 +20,9 @@ export async function renderTabAccess(deps: TabAccessDeps, known?: Settings): Pr
 }
 
 export function initTabAccess(deps: TabAccessDeps): void {
-  const render = () => void renderTabAccess(deps).catch(console.error);
+  const render = () => void renderTabAccess(deps).catch(logError("render tab access"));
   byId<HTMLButtonElement>(ElementId.GrantPermission).addEventListener("click", () => {
-    deps.permissions.request(TABS_PERMISSION).then(render).catch(console.error);
+    deps.permissions.request(TABS_PERMISSION).then(render).catch(logError("request tab access"));
   });
 
   // Follow the permission when it changes in Add-ons Manager.

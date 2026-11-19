@@ -1,6 +1,7 @@
 import { containerExclusionsChanged, getContainerExclusions } from "./container-exclusions.ts";
 import { isExcluded, isLocalUrl } from "./exclusions.ts";
 import { isGlobalMuteActive } from "./global-mute.ts";
+import { logError } from "./log.ts";
 import { DEFAULT_SETTINGS, getSettings, SettingKey, type Settings, type StorageArea } from "./settings.ts";
 import { settingsChanged } from "./settings-storage.ts";
 import { enqueue, readTabIds, TrackedList, writeTabIds } from "./tracked-tabs.ts";
@@ -77,7 +78,7 @@ async function readContainers(deps: AutoMuteDeps): Promise<string[]> {
   try {
     return await getContainerExclusions(deps.local);
   } catch (error) {
-    console.error("[mutetabs] read container exceptions:", error);
+    logError("read container exceptions")(error);
     return [];
   }
 }
@@ -92,7 +93,7 @@ export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
     if (tab.id === undefined) return;
     // Settings that cannot be read must not leave the tab unmuted: the defaults mute it.
     const settings = await getSettings(deps.settings).catch((error: unknown) => {
-      console.error("[mutetabs] read settings, using defaults:", error);
+      logError("read settings, using defaults")(error);
       return DEFAULT_SETTINGS;
     });
     if (!shouldAutoMute(tab, settings)) return;

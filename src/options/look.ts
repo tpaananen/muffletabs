@@ -12,6 +12,7 @@ import {
   THEME_KEY,
   Theme,
 } from "../lib/appearance.ts";
+import { logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { settingsChanged } from "../lib/settings-storage.ts";
 import type { LookCache, LookDeps } from "./deps.ts";
@@ -109,7 +110,7 @@ export async function initAppearance(deps: LookDeps): Promise<void> {
       })
       .catch((e: unknown) => {
         showError(error, t(MessageId.SaveFailed, errorMessage(e)));
-        render().catch(console.error);
+        render().catch(logError("render look"));
       });
   };
   const saveLookChoice = (look: Look) =>
@@ -138,10 +139,10 @@ export async function initAppearance(deps: LookDeps): Promise<void> {
   }
   deps.onStorageChanged.addListener((changes, areaName) => {
     if (settingsChanged(changes, areaName, [LOOK_KEY])) {
-      renderLook(deps, version).catch(console.error);
+      renderLook(deps, version).catch(logError("render look"));
     }
     if (settingsChanged(changes, areaName, [THEME_KEY])) {
-      renderTheme(deps).catch(console.error);
+      renderTheme(deps).catch(logError("render theme"));
     }
   });
 }

@@ -1,3 +1,4 @@
+import { logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { BOOLEAN_SETTING_KEYS, type BooleanSettingKey, getSettings, SettingKey, type Settings, saveSettings } from "../lib/settings.ts";
 import { settingsChanged } from "../lib/settings-storage.ts";
@@ -43,7 +44,7 @@ export async function initSettings(deps: AutoMuteDeps, defaults: Readonly<Settin
     if (settingsChanged(changes, areaName, BOOLEAN_SETTING_KEYS)) {
       getSettings(storage, defaults)
         .then((settings) => showBooleanSettings(settings, privateAllowed))
-        .catch(console.error);
+        .catch(logError("show auto-mute settings"));
     }
   });
 

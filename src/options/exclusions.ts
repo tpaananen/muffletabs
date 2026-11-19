@@ -7,6 +7,7 @@ import {
   sortContainers,
 } from "../lib/container-exclusions.ts";
 import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
+import { logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { toUnicodeHost } from "../lib/punycode.ts";
 import { getSettings, SettingKey, saveSettings } from "../lib/settings.ts";
@@ -192,9 +193,9 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
   // Follow changes made in another options page.
   deps.onStorageChanged.addListener((changes, areaName) => {
     if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusions]) || containerExclusionsChanged(changes, areaName)) {
-      renderExclusions().catch(console.error);
+      renderExclusions().catch(logError("render exclusions"));
     } else if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusionsLocalhost])) {
-      renderTabAccess(deps).catch(console.error);
+      renderTabAccess(deps).catch(logError("render tab access"));
     }
   });
 
@@ -237,7 +238,7 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
 
   byId(ElementId.ExclusionSort).addEventListener("click", () => {
     exclusionSort = exclusionSort === SortDirection.Ascending ? SortDirection.Descending : SortDirection.Ascending;
-    renderExclusions().catch(console.error);
+    renderExclusions().catch(logError("render exclusions"));
   });
 
   initRemoveAll(
