@@ -40,11 +40,11 @@ Mute Tabs keeps new tabs quiet until you want to hear them. Every new tab starts
 <li>To mute private tabs, allow the add-on in private windows (about:addons → Mute Tabs → Run in Private Windows).</li>
 <li>On macOS, the tab menu item starts off, because Firefox's native menus there can leave duplicate copies of it. You can turn it on under Website and container exceptions.</li>
 <li>The toolbar button's list of tabs to restore is cleared when Firefox restarts.</li>
-<li>Preferences come in Firefox's Classic or Nova look and follow its light or dark theme.</li>
+<li>Preferences come in Firefox's Classic or Nova look, in a light or dark theme or following Firefox's website appearance.</li>
 </ul>
 
 <b>Privacy</b>
-Mute Tabs collects no data and makes no network requests. Settings stay in Firefox and sync through Firefox Sync if you use it, except container exceptions, which stay on each device.
+Mute Tabs collects no data and makes no network requests. Settings stay in Firefox and sync through Firefox Sync if you use it, unless you turn syncing off in the preferences. Container exceptions always stay on each device.
 
 Open source (GPL-3.0): <a href="https://github.com/tpaananen/mutetabs">github.com/tpaananen/mutetabs</a>
 ```

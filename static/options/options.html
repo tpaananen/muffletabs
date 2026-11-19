@@ -250,26 +250,116 @@
     <section class="card" aria-labelledby="lookHeading">
       <h2 id="lookHeading" data-i18n="lookHeading"></h2>
       <p class="hint" data-i18n="lookDescription"></p>
-      <!-- Firefox does not tell extensions whether Nova is on, so Automatic goes by version, see appearance.ts. -->
-      <div class="look-choices">
-        <div class="setting described">
-          <input type="checkbox" id="lookAuto" aria-describedby="lookAutoHint" />
-          <label for="lookAuto" data-i18n="lookAuto"></label>
-          <p class="hint" id="lookAutoHint" data-i18n="lookAutoHint"></p>
-        </div>
-        <!-- Disabled while Automatic is on; they then show the look it picked, see renderLook(). -->
-        <div role="radiogroup" aria-labelledby="lookHeading">
-          <label class="setting">
-            <input type="radio" name="look" id="lookNova" value="nova" />
-            <span data-i18n="lookNova"></span>
-          </label>
-          <label class="setting">
-            <input type="radio" name="look" id="lookClassic" value="classic" />
-            <span data-i18n="lookClassic"></span>
-          </label>
-        </div>
+      <h3 id="themeHeading" data-i18n="themeHeading"></h3>
+      <!-- Pictures for the theme and style cards, colored by the choice-card rules in options.css. -->
+      <svg class="svg-defs" aria-hidden="true">
+        <symbol id="themeWindow" viewBox="0 0 64 44">
+          <rect class="window-page" x="0.5" y="0.5" width="63" height="43" rx="4" />
+          <path class="window-bar" d="M4.5 0.5h55a4 4 0 0 1 4 4v7h-63v-7a4 4 0 0 1 4-4z" />
+          <circle class="window-dot" cx="6" cy="6" r="1.5" />
+          <circle class="window-dot" cx="11" cy="6" r="1.5" />
+          <rect class="window-tab" x="17" y="3" width="18" height="6" rx="1.5" />
+          <rect class="window-text" x="7" y="18" width="26" height="3" rx="1.5" />
+          <rect class="window-text" x="7" y="25" width="20" height="3" rx="1.5" />
+          <rect class="window-text" x="7" y="32" width="23" height="3" rx="1.5" />
+          <rect class="window-picture" x="39" y="18" width="18" height="17" rx="2" />
+          <rect class="window-frame" x="0.5" y="0.5" width="63" height="43" rx="4" />
+        </symbol>
+        <!-- Nova: rounded corners, a white card on a grey page, violet pill buttons. -->
+        <symbol id="novaWindow" viewBox="0 0 64 44">
+          <rect class="nova-page" x="0.5" y="0.5" width="63" height="43" rx="8" />
+          <rect class="nova-shadow" x="6" y="7" width="52" height="31" rx="6" />
+          <rect class="nova-card" x="6" y="6" width="52" height="31" rx="6" />
+          <rect class="nova-text" x="11" y="11" width="24" height="3" rx="1.5" />
+          <rect class="nova-text" x="11" y="17" width="17" height="3" rx="1.5" />
+          <circle class="nova-accent" cx="49" cy="14" r="4" />
+          <circle class="nova-card" cx="49" cy="14" r="1.75" />
+          <rect class="nova-accent" x="11" y="25" width="18" height="7" rx="3.5" />
+          <rect class="nova-outline" x="32.5" y="25.5" width="17" height="6" rx="3" />
+        </symbol>
+        <!-- Classic: Firefox's earlier flat style, with near-square corners, a tab strip and blue controls. -->
+        <symbol id="classicWindow" viewBox="0 0 64 44">
+          <rect class="classic-page" x="0.5" y="0.5" width="63" height="43" rx="3" />
+          <path class="classic-strip" d="M3.5 0.5h57a3 3 0 0 1 3 3v6.5h-63v-6.5a3 3 0 0 1 3-3z" />
+          <path class="classic-tab" d="M5 10V4.5a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1V10z" />
+          <rect class="classic-accent" x="5" y="3.5" width="20" height="1" />
+          <rect class="classic-accent" x="7" y="15" width="5" height="5" rx="1" />
+          <path class="classic-check" d="M8.2 17.6l1.2 1.2 1.9-2.3" />
+          <rect class="classic-text" x="15" y="16" width="22" height="3" rx="1" />
+          <rect class="classic-box" x="7.5" y="23.5" width="4" height="4" rx="1" />
+          <rect class="classic-text" x="15" y="24" width="16" height="3" rx="1" />
+          <rect class="classic-button" x="7" y="33" width="17" height="6" rx="1.5" />
+          <rect class="classic-accent" x="27" y="33" width="17" height="6" rx="1.5" />
+          <rect class="classic-picture" x="45" y="15" width="13" height="12" rx="1.5" />
+          <rect class="classic-frame" x="0.5" y="0.5" width="63" height="43" rx="3" />
+        </symbol>
+        <clipPath id="halfClip" clipPathUnits="objectBoundingBox">
+          <polygon points="1 0, 1 1, 0 1" />
+        </clipPath>
+      </svg>
+      <div class="choice-cards" role="radiogroup" aria-labelledby="themeHeading" aria-describedby="themeHint">
+        <label class="choice-card">
+          <input type="radio" name="theme" id="themeAuto" value="auto" />
+          <svg class="choice-preview" viewBox="0 0 64 44" aria-hidden="true">
+            <use class="theme-light" href="#themeWindow" />
+            <use class="theme-dark" href="#themeWindow" clip-path="url(#halfClip)" />
+          </svg>
+          <span data-i18n="themeAuto"></span>
+        </label>
+        <label class="choice-card">
+          <input type="radio" name="theme" id="themeLight" value="light" />
+          <svg class="choice-preview" viewBox="0 0 64 44" aria-hidden="true">
+            <use class="theme-light" href="#themeWindow" />
+          </svg>
+          <span data-i18n="themeLight"></span>
+        </label>
+        <label class="choice-card">
+          <input type="radio" name="theme" id="themeDark" value="dark" />
+          <svg class="choice-preview" viewBox="0 0 64 44" aria-hidden="true">
+            <use class="theme-dark" href="#themeWindow" />
+          </svg>
+          <span data-i18n="themeDark"></span>
+        </label>
       </div>
+      <p class="hint" id="themeHint" data-i18n="themeHint"></p>
+      <h3 id="styleHeading" data-i18n="styleHeading"></h3>
+      <!-- Firefox does not tell extensions whether Nova is on, so Automatic goes by version, see appearance.ts. -->
+      <div class="choice-cards" role="radiogroup" aria-labelledby="styleHeading" aria-describedby="lookAutoHint">
+        <label class="choice-card">
+          <input type="radio" name="look" id="lookAuto" value="auto" />
+          <svg class="choice-preview" viewBox="0 0 64 44" aria-hidden="true">
+            <use href="#novaWindow" />
+            <use href="#classicWindow" clip-path="url(#halfClip)" />
+          </svg>
+          <span data-i18n="lookAuto"></span>
+        </label>
+        <label class="choice-card">
+          <input type="radio" name="look" id="lookNova" value="nova" />
+          <svg class="choice-preview" viewBox="0 0 64 44" aria-hidden="true">
+            <use href="#novaWindow" />
+          </svg>
+          <span data-i18n="lookNova"></span>
+        </label>
+        <label class="choice-card">
+          <input type="radio" name="look" id="lookClassic" value="classic" />
+          <svg class="choice-preview" viewBox="0 0 64 44" aria-hidden="true">
+            <use href="#classicWindow" />
+          </svg>
+          <span data-i18n="lookClassic"></span>
+        </label>
+      </div>
+      <p class="hint" id="lookAutoHint" data-i18n="lookAutoHint"></p>
       <div class="error" id="lookError" role="alert" hidden></div>
+    </section>
+
+    <section class="card sync-card" aria-labelledby="syncHeading">
+      <h2 id="syncHeading" data-i18n="syncHeading"></h2>
+      <div class="setting described">
+        <input type="checkbox" id="syncSettings" aria-describedby="syncSettingsHint" />
+        <label for="syncSettings" data-i18n="syncSettings"></label>
+        <p class="hint" id="syncSettingsHint" data-i18n="syncSettingsHint"></p>
+      </div>
+      <div class="error" id="syncError" role="alert" hidden></div>
     </section>
 
     <script src="options.js"></script>

@@ -1,0 +1,54 @@
+# Screenshots
+
+Screenshots of the options page, used by the README and the add-on listing.
+
+| File | Style | Tab access | Theme |
+| --- | --- | --- | --- |
+| `options-light.png` | Classic | yes | Light |
+| `options-dark.png` | Classic | yes | Dark |
+| `options-no-tab-access-light.png` | Classic | no | Light |
+| `options-no-tab-access-dark.png` | Classic | no | Dark |
+| `options-nova-light.png` | Nova | yes | Light |
+| `options-nova-dark.png` | Nova | yes | Dark |
+| `options-nova-no-tab-access-light.png` | Nova | no | Light |
+| `options-nova-no-tab-access-dark.png` | Nova | no | Dark |
+
+## How they are made
+
+[`scripts/update-screenshots.mjs`](../../scripts/update-screenshots.mjs) opens the built options page
+(`dist/options/`) as a plain file in headless Firefox. A stand-in for the `browser.*` API,
+[`scripts/screenshot-stub.js`](../../scripts/screenshot-stub.js), is loaded before `options.js`, with the current
+English messages and manifest. It gives the page the same example data every time:
+
+- website exceptions `bücher.example`, `*.example.com` and `localhost:3000`
+- containers 2 and 5
+- the tab menu option and keyboard shortcuts turned on
+- Linux and Firefox 153
+
+The URL hash picks the style, tab access and theme, as in `options.html#nova-noaccess-dark`. The theme is set
+through the page's own Theme setting, so the screenshots do not depend on the desktop's colour scheme.
+
+Firefox's `--screenshot` captures only the window, so each shot is taken in a 760 × 2600 window, which also
+keeps the scrollbar away. The empty space below the content is then trimmed, leaving 23 pixels under the
+last card.
+
+## Requirements
+
+- Firefox, run as `firefox`
+- Python 3 with Pillow (`pip install pillow`, or your distribution's `python-pillow` package), which trims the
+  images
+- The project's Node dependencies (`npm install`)
+
+## Updating them
+
+```sh
+npm run screenshots
+```
+
+This builds the extension and replaces the PNG files in this folder. Everything else goes into a temporary
+folder, which is removed afterwards. After a build, `node scripts/update-screenshots.mjs` takes the screenshots
+alone.
+
+Look at the new images before committing them. When the page changes, update the example data in
+`scripts/screenshot-stub.js` if the change needs data to show, and the README's description of
+`options-light.png` if the page gains or loses a section.

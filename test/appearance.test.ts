@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LOOK_KEY, Look, lookForAutomatic, readLook, resolveLook, saveLook } from "../src/lib/appearance.ts";
+import { isTheme, LOOK_KEY, Look, readLook, readTheme, resolveLook, saveLook, saveTheme, THEME_KEY, Theme } from "../src/lib/appearance.ts";
 import { fakeStorage } from "./fakes.ts";
 
 describe("resolveLook", () => {
@@ -53,22 +53,25 @@ describe("saveLook", () => {
   });
 });
 
-describe("lookForAutomatic", () => {
-  it("saves Automatic when turned on", () => {
-    assert.equal(lookForAutomatic(true, "156.0"), Look.Auto);
-    assert.equal(lookForAutomatic(true, "160.0.1"), Look.Auto);
+describe("theme", () => {
+  it("knows the three themes and nothing else", () => {
+    for (const theme of Object.values(Theme)) assert.equal(isTheme(theme), true);
+    assert.equal(isTheme("nova"), false);
+    assert.equal(isTheme(null), false);
   });
 
-  it("keeps the look Automatic picked when turned off", () => {
-    assert.equal(lookForAutomatic(false, "160.0.1"), Look.Nova);
-    assert.equal(lookForAutomatic(false, "156.0"), Look.Classic);
+  it("is Automatic when nothing or something malformed is stored", async () => {
+    assert.equal(await readTheme(fakeStorage()), Theme.Auto);
+    assert.equal(await readTheme(fakeStorage({ [THEME_KEY]: "sepia" })), Theme.Auto);
+    assert.equal(await readTheme(fakeStorage({ [THEME_KEY]: 1 })), Theme.Auto);
   });
 
-  it("turning Automatic off and on again round-trips through storage", async () => {
-    const storage = fakeStorage();
-    await saveLook(storage, lookForAutomatic(false, "160.0.1"));
-    assert.equal(await readLook(storage), Look.Nova);
-    await saveLook(storage, lookForAutomatic(true, "160.0.1"));
-    assert.equal(await readLook(storage), Look.Auto);
+  it("stores only the theme, and reads each one back", async () => {
+    for (const theme of Object.values(Theme)) {
+      const storage = fakeStorage({ [LOOK_KEY]: Look.Nova });
+      await saveTheme(storage, theme);
+      assert.deepEqual(storage.data, { [LOOK_KEY]: Look.Nova, [THEME_KEY]: theme });
+      assert.equal(await readTheme(storage), theme);
+    }
   });
 });

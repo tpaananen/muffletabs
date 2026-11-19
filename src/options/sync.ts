@@ -1,0 +1,33 @@
+import { MessageId } from "../lib/messages.ts";
+import { readSyncEnabled, SYNC_KEY, setSyncEnabled } from "../lib/settings-storage.ts";
+import type { SyncDeps } from "./deps.ts";
+import { byId, errorMessage, showError } from "./dom.ts";
+import { ElementId } from "./elements.ts";
+
+/** The "Sync settings" switch. The other sections re-read their settings when it turns, see settingsChanged(). */
+export async function initSync(deps: SyncDeps): Promise<void> {
+  const { local, sync, t } = deps;
+  const checkbox = byId<HTMLInputElement>(ElementId.SyncSettings);
+  const error = byId(ElementId.SyncError);
+  const render = async () => {
+    checkbox.checked = await readSyncEnabled(local);
+  };
+
+  // Follow changes made in another options page.
+  deps.onStorageChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && SYNC_KEY in changes) render().catch(console.error);
+  });
+
+  await render();
+  checkbox.addEventListener("change", () => {
+    const enabled = checkbox.checked;
+    setSyncEnabled(local, sync, enabled)
+      .then(() => {
+        error.hidden = true;
+      })
+      .catch((e: unknown) => {
+        checkbox.checked = !enabled;
+        showError(error, t(MessageId.SaveFailed, errorMessage(e)));
+      });
+  });
+}

@@ -37,6 +37,11 @@ export const ElementId = {
   LookClassic: "lookClassic",
   LookNova: "lookNova",
   LookError: "lookError",
+  ThemeAuto: "themeAuto",
+  ThemeLight: "themeLight",
+  ThemeDark: "themeDark",
+  SyncSettings: "syncSettings",
+  SyncError: "syncError",
 } as const;
 
 /** Classes of the elements inside the exclusionRow, containerRow and shortcutRow templates. */

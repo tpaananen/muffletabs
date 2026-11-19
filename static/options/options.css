@@ -1,14 +1,19 @@
+/*
+ * Colours are light-dark() pairs, picked by color-scheme: both for the Automatic theme, which follows
+ * prefers-color-scheme (Firefox's Website appearance setting), or one set by the theme switch, see appearance.ts.
+ * color-scheme also drives Field, FieldText, the page canvas and so currentColor.
+ */
 :root {
   color-scheme: light dark;
-  --error: #c50042;
-  --warning: #9a5200;
+  --error: light-dark(#c50042, #ff848b);
+  --warning: light-dark(#9a5200, #ffbd4f);
   /* Checkbox colors follow Firefox's own settings pages. The checkmark is a file: the CSP blocks data: images. */
-  --accent: #0061e0;
-  --accent-hover: #0250bb;
-  --accent-active: #053e94;
-  --checkbox-border: #8f8f9d;
-  --checkbox-hover: rgba(207, 207, 216, 0.66);
-  --checkbox-active: rgb(207, 207, 216);
+  --accent: light-dark(#0061e0, #00ddff);
+  --accent-hover: light-dark(#0250bb, #80ebff);
+  --accent-active: light-dark(#053e94, #aaf2ff);
+  --checkbox-border: light-dark(#8f8f9d, #bfbfc9);
+  --checkbox-hover: light-dark(rgba(207, 207, 216, 0.66), rgba(251, 251, 254, 0.14));
+  --checkbox-active: light-dark(rgb(207, 207, 216), rgba(251, 251, 254, 0.24));
   --checkmark: url("checkmark-light.svg");
   /* Firefox's settings boxes, buttons and list rows; mixed with currentColor, so they follow the theme. */
   --box-border: color-mix(in srgb, currentColor 41%, transparent);
@@ -33,16 +38,18 @@
   --button-radius: 4px;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --checkmark: url("checkmark-dark.svg");
+}
+
+/* The checkmark is an image, which light-dark() cannot pick, so dark gets its own rule. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --error: #ff848b;
-    --warning: #ffbd4f;
-    --accent: #00ddff;
-    --accent-hover: #80ebff;
-    --accent-active: #aaf2ff;
-    --checkbox-border: #bfbfc9;
-    --checkbox-hover: rgba(251, 251, 254, 0.14);
-    --checkbox-active: rgba(251, 251, 254, 0.24);
+  :root:not([data-theme="light"]) {
     --checkmark: url("checkmark-dark.svg");
   }
 }
@@ -53,58 +60,34 @@
  * violet accent, white cards with a soft shadow on a grey page, rounder corners and outlined pill buttons.
  */
 :root[data-look="nova"] {
-  --error: #c52d4f;
-  --accent: #764edd;
-  --accent-hover: #5939a8;
-  --accent-active: #3e2976;
-  --checkbox-border: #817f84;
-  --checkbox-hover: #d2c8ec;
-  --checkbox-active: #b6aad9;
-  --page-background: #f7f6fb;
-  --text: #180e30;
-  --button-text: #161423;
+  --error: light-dark(#c52d4f, #ffb6bf);
+  --accent: light-dark(#764edd, #b89cff);
+  --accent-hover: light-dark(#5939a8, #d4c1ff);
+  --accent-active: light-dark(#3e2976, #eaddff);
+  --checkbox-border: light-dark(#817f84, #949297);
+  --checkbox-hover: light-dark(#d2c8ec, #75669f);
+  --checkbox-active: light-dark(#b6aad9, #9687c0);
+  --page-background: light-dark(#f7f6fb, #131215);
+  --text: light-dark(#180e30, #f2f0f8);
+  --button-text: light-dark(#161423, #fcfbff);
   --button-background: transparent;
-  --button-hover: #d2c8ec;
-  --button-active: #b6aad9;
-  --danger-background: #c52d4f;
-  --danger-text: #fff;
+  --button-hover: light-dark(#d2c8ec, #75669f);
+  --button-active: light-dark(#b6aad9, #9687c0);
+  --danger-background: light-dark(#c52d4f, #ff8998);
+  --danger-text: light-dark(#fff, #252428);
   --row-hover: color-mix(in srgb, var(--accent) 20%, transparent);
-  --field-background: #fff;
+  --field-background: light-dark(#fff, #252428);
   --field-text: var(--text);
-  --field-border: #817f84;
-  --box-border: #b7b6ba;
-  --card-border: color-mix(in srgb, currentColor 10%, transparent);
-  --card-background: #fff;
-  --card-shadow: 0 0.25px 0.75px rgba(0, 0, 0, 0.02), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --field-border: light-dark(#817f84, #949297);
+  --box-border: light-dark(#b7b6ba, #949297);
+  --card-border: light-dark(color-mix(in srgb, currentColor 10%, transparent), color-mix(in srgb, currentColor 6%, transparent));
+  --card-background: light-dark(#fff, #252428);
+  --card-shadow:
+    0 0.25px 0.75px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0.06)), 0 2px 6px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.12));
   --card-radius: 16px;
   --box-radius: 8px;
   --field-radius: 12px;
   --button-radius: 24px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root[data-look="nova"] {
-    --error: #ffb6bf;
-    --accent: #b89cff;
-    --accent-hover: #d4c1ff;
-    --accent-active: #eaddff;
-    --checkbox-border: #949297;
-    --checkbox-hover: #75669f;
-    --checkbox-active: #9687c0;
-    --page-background: #131215;
-    --text: #f2f0f8;
-    --button-text: #fcfbff;
-    --button-hover: #75669f;
-    --button-active: #9687c0;
-    --danger-background: #ff8998;
-    --danger-text: #252428;
-    --field-background: #252428;
-    --field-border: #949297;
-    --box-border: #949297;
-    --card-border: color-mix(in srgb, currentColor 6%, transparent);
-    --card-background: #252428;
-    --card-shadow: 0 0.25px 0.75px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.12);
-  }
 }
 
 body {
@@ -149,11 +132,185 @@ h2 {
   margin: 0.5em 0;
 }
 
-/* More room between the Auto-mute, website exception and Appearance options, like the choices in Firefox's settings. */
+/* More room between the Auto-mute, website exception and Sync options, like the choices in Firefox's settings. */
 .auto-mute-card .setting,
 .exclusions-card .setting,
-.look-choices .setting {
+.sync-card .setting {
   margin: 0.9em 0;
+}
+
+/*
+ * The theme and style choices: cards with a small picture of each, like Firefox's Website appearance
+ * setting. The radio stays for keyboard and screen readers but is hidden; the card shows its state.
+ */
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8em, 1fr));
+  gap: 0.75em;
+  margin: 0.75em 0 0.5em;
+}
+
+.choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.9em 0.5em 0.75em;
+  border: 1px solid var(--box-border);
+  border-radius: var(--box-radius);
+  cursor: pointer;
+}
+
+.choice-card:hover {
+  background: var(--button-background);
+}
+
+/* The thicker border is drawn inside, so the card keeps its size when picked. */
+.choice-card:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.choice-card:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.choice-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice-preview {
+  width: 5.25em;
+  height: auto;
+}
+
+/* The window's colors are the theme's own, whatever the page is showing. */
+.theme-light {
+  --window-page: #fff;
+  --window-bar: #e8e8ed;
+  --window-tab: #fff;
+  --window-text: #b1b1b9;
+  --window-picture: #d4d4dc;
+  --window-frame: #8f8f9d;
+}
+
+.theme-dark {
+  --window-page: #2b2a33;
+  --window-bar: #1c1b22;
+  --window-tab: #42414d;
+  --window-text: #6f6e7a;
+  --window-picture: #52515e;
+  --window-frame: #8f8f9d;
+}
+
+.window-page {
+  fill: var(--window-page);
+}
+
+.window-bar {
+  fill: var(--window-bar);
+}
+
+.window-dot,
+.window-text {
+  fill: var(--window-text);
+}
+
+.window-tab {
+  fill: var(--window-tab);
+}
+
+.window-picture {
+  fill: var(--window-picture);
+}
+
+.window-frame {
+  fill: none;
+  stroke: var(--window-frame);
+}
+
+/* Nova's picture follows the page's theme, like Nova itself; the values are Nova's, see :root[data-look="nova"]. */
+.nova-page {
+  fill: light-dark(#f7f6fb, #131215);
+  stroke: light-dark(#b7b6ba, #949297);
+}
+
+.nova-shadow {
+  fill: light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.4));
+}
+
+.nova-card {
+  fill: light-dark(#fff, #252428);
+}
+
+.nova-text {
+  fill: light-dark(#c9c7ce, #57555c);
+}
+
+.nova-accent {
+  fill: light-dark(#764edd, #b89cff);
+}
+
+.nova-outline {
+  fill: none;
+  stroke: light-dark(#764edd, #b89cff);
+}
+
+/* Classic's picture also follows the page's theme; the values are the Classic look's, see :root. */
+.classic-page,
+.classic-tab {
+  fill: light-dark(#fff, #2b2a33);
+}
+
+.classic-strip {
+  fill: light-dark(#e0e0e6, #1c1b22);
+}
+
+.classic-accent {
+  fill: light-dark(#0061e0, #00ddff);
+}
+
+.classic-check {
+  fill: none;
+  stroke: light-dark(#fff, #2b2a33);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.classic-text {
+  fill: light-dark(#c9c9d0, #5b5b66);
+}
+
+.classic-box {
+  fill: none;
+  stroke: #8f8f9d;
+}
+
+.classic-button,
+.classic-picture {
+  fill: light-dark(#e0e0e6, #42414d);
+}
+
+.classic-frame {
+  fill: none;
+  stroke: #8f8f9d;
+}
+
+/* The Theme and Style groups of the Appearance card. */
+h3 {
+  font-size: 1em;
+  margin: 1.25em 0 0;
 }
 
 input[type="checkbox"],

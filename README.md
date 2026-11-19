@@ -56,7 +56,9 @@ Shortcuts can be changed on the extension's options page, or under
 types it, and refuses a shortcut the other command already uses.
 
 Settings are kept in `storage.sync`, so they follow Firefox Sync when it is on; container exceptions are the
-exception, see above. Texts are in
+exception, see above. Turn off *Sync settings across devices* on the options page to keep them on this device
+only, in `storage.local`. Turning it back on takes the synced settings; this device's are uploaded only if
+nothing has been synced yet. Texts are in
 `static/_locales/`; English is the only translation so far.
 
 Supports Firefox 153 ESR and newer. The extension needs only the `storage` and `menus` permissions, neither of which shows a prompt. Adding the first
@@ -66,20 +68,22 @@ policy blocks every network request from its own pages.
 
 ## Options page
 
-Open it from *about:addons → Mute Tabs → Preferences*. It follows Firefox's light or dark theme, and comes in
-two looks under *Appearance*:
+Open it from *about:addons → Mute Tabs → Preferences*. Under *Appearance*, its **Theme** is Automatic (the
+default), which follows Firefox's *Website appearance* setting, or always Light or Dark. Its **Style** is one
+of two looks:
 
 - **Automatic** (the default): Nova from Firefox 157, when Nova became the default, and Classic before it.
   Firefox does not tell extensions whether Nova is on (`browser.nova.enabled`), so Automatic goes by version.
-  If you have switched Nova on or off yourself, turn Automatic off and pick the matching look.
+  If you have switched Nova on or off yourself, pick the matching look.
 - **Nova**: like Firefox's Nova redesign.
 - **Classic**: like Firefox's settings page before the Nova redesign.
 
-The choice syncs with the other settings. Automatic is worked out on each device from its own Firefox version.
+Both choices sync with the other settings. Automatic is worked out on each device from its own Firefox
+version and appearance setting.
 
 Classic:
 
-![Mute Tabs options page in the Classic look: auto-mute switches for normal and private windows, the website and container exceptions with folded instructions, the localhost and tab menu options, and a table of websites and containers whose icons tell a container from a website and whether an address is plain ASCII or has letters from other alphabets, the keyboard shortcuts with their on/off switch, and the Appearance choices](docs/screenshots/options-light.png)
+![Mute Tabs options page in the Classic look: auto-mute switches for normal and private windows, the website and container exceptions with folded instructions, the localhost and tab menu options, and a table of websites and containers whose icons tell a container from a website and whether an address is plain ASCII or has letters from other alphabets, the keyboard shortcuts with their on/off switch, the Appearance choices of theme and style as cards with a small picture of each, and the Sync settings switch](docs/screenshots/options-light.png)
 
 Nova:
 
@@ -88,7 +92,8 @@ Nova:
 Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"
 section with a button to allow it, and a note in the exceptions.
 
-More screenshots, including dark mode and the page without tab access: [docs/screenshots](docs/screenshots/).
+More screenshots, including dark mode and the page without tab access: [docs/screenshots](docs/screenshots/), which also explains how
+to update them with `npm run screenshots`.
 
 ## Development
 
@@ -126,6 +131,7 @@ npm ci
 | `npm run package`        | Build, then create the AMO upload zip in `web-ext-artifacts/`            |
 | `npm run package:source` | Zip the committed source for AMO into `web-ext-artifacts/`               |
 | `npm run release`        | Both AMO uploads: source zip and add-on zip (needs a clean working tree) |
+| `npm run screenshots`    | Build, then retake the options page screenshots in `docs/screenshots/`  |
 
 Run `npm run watch` in one terminal and `npm start` in another for live reloading. To try another Firefox,
 for example ESR: `npx web-ext run --source-dir dist --firefox=/path/to/firefox`.

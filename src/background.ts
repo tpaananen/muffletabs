@@ -6,7 +6,8 @@ import { Command } from "./lib/commands.ts";
 import { CONTAINER_EXCLUSIONS_AREA, CONTAINER_EXCLUSIONS_KEY } from "./lib/container-exclusions.ts";
 import { type GlobalMuteDeps, ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
 import { MessageId } from "./lib/messages.ts";
-import { getSettings, migrateSettings, platformDefaults, SETTINGS_AREA, SettingKey } from "./lib/settings.ts";
+import { getSettings, migrateSettings, platformDefaults, SettingKey } from "./lib/settings.ts";
+import { readSyncEnabled, settingsChanged, settingsStorage } from "./lib/settings-storage.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "./lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "./lib/tab-events.ts";
 import {
@@ -20,6 +21,9 @@ import {
 } from "./lib/tab-menu.ts";
 import { forgetTab } from "./lib/tracked-tabs.ts";
 
+/** storage.sync or storage.local, as the "Sync settings" switch says. */
+const settingsStore = settingsStorage(browser.storage.local, browser.storage.sync);
+
 const globalMuteDeps: GlobalMuteDeps = {
   tabs: browser.tabs,
   session: browser.storage.session,
@@ -27,7 +31,7 @@ const globalMuteDeps: GlobalMuteDeps = {
 
 const autoMuteDeps: AutoMuteDeps = {
   tabs: browser.tabs,
-  settings: browser.storage.sync,
+  settings: settingsStore,
   local: browser.storage.local,
   session: browser.storage.session,
 };
@@ -75,7 +79,7 @@ const MENU_TITLES = {
 /** The settings with this platform's defaults (the tab menu starts off on macOS), and whether it is macOS. */
 async function getMenuSettings() {
   const { os } = await browser.runtime.getPlatformInfo();
-  return { settings: await getSettings(browser.storage.sync, platformDefaults(os)), isMac: os === "mac" };
+  return { settings: await getSettings(settingsStore, platformDefaults(os)), isMac: os === "mac" };
 }
 
 async function activeTab(): Promise<browser.tabs.Tab | undefined> {
@@ -148,7 +152,10 @@ browser.runtime.onStartup.addListener(createTabMenu);
 browser.runtime.onInstalled.addListener(({ reason }) => {
   createTabMenu();
   if (reason === "update") {
-    migrateSettings(browser.storage.local, browser.storage.sync).catch(logError("migrate settings"));
+    // With sync off the settings are meant to stay in storage.local, so there is nothing to move.
+    readSyncEnabled(browser.storage.local)
+      .then((enabled) => (enabled ? migrateSettings(browser.storage.local, browser.storage.sync) : undefined))
+      .catch(logError("migrate settings"));
   }
   // Shortcuts start off; the user turns them on after checking them on the options page.
   applyShortcutDefault(shortcutDeps).catch(logError("shortcut default"));
@@ -178,7 +185,7 @@ browser.action.onClicked.addListener(toggleAllTabs);
 browser.menus.onClicked.addListener((info, tab) => {
   if (!tab) return;
   if (info.menuItemId === TAB_MENU_ID) {
-    addTabSiteException(browser.storage.sync, tab).catch(logError("add tab website"));
+    addTabSiteException(settingsStore, tab).catch(logError("add tab website"));
   } else if (info.menuItemId === CONTAINER_ALLOW_MENU_ID || info.menuItemId === CONTAINER_MUTE_MENU_ID) {
     getMenuSettings()
       .then(({ settings }) => handleContainerMenuClick(settings, browser.storage.local, info.menuItemId, tab))
@@ -220,10 +227,10 @@ const RECHECK_KEYS = [SettingKey.AutoMuteExclusions, SettingKey.AutoMuteExclusio
 
 // Apply new exclusions, their switches, or newly readable addresses, to tabs that are already open.
 browser.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === SETTINGS_AREA && RECHECK_KEYS.some((key) => key in changes)) {
+  if (settingsChanged(changes, areaName, RECHECK_KEYS)) {
     recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
   }
-  if (areaName === SETTINGS_AREA && (SettingKey.TabMenu in changes || SettingKey.AutoMuteNormal in changes)) {
+  if (settingsChanged(changes, areaName, [SettingKey.TabMenu, SettingKey.AutoMuteNormal])) {
     updateTabMenu();
   }
   if (areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes) {

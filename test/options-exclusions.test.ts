@@ -213,10 +213,11 @@ describe("options page: exceptions", () => {
     assert.deepEqual(shownPatterns(), ["a.example", "z.example"]);
   });
 
-  it("ignores changes in other storage areas", async () => {
+  it("ignores changes in storage areas that never hold settings", async () => {
     const { settings, onStorageChanged } = await start(["a.example"]);
     await settings.set({ autoMuteExclusions: ["z.example"] });
-    onStorageChanged.emit({ autoMuteExclusions: { newValue: ["z.example"] } }, "local");
+    // storage.local holds the settings only while sync is off, and the switch is checked on each read.
+    onStorageChanged.emit({ autoMuteExclusions: { newValue: ["z.example"] } }, "session");
     await settle();
     assert.deepEqual(shownPatterns(), ["a.example"]);
   });

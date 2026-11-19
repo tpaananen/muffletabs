@@ -25,9 +25,6 @@ export const SettingKey = {
   TabMenu: "tabMenu",
 } as const satisfies Record<string, keyof Settings>;
 
-/** The storage.onChanged area name of the storage that holds settings (storage.sync). */
-export const SETTINGS_AREA = "sync";
-
 export const BOOLEAN_SETTING_KEYS = [
   SettingKey.AutoMuteNormal,
   SettingKey.AutoMutePrivate,

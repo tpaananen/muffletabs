@@ -322,18 +322,45 @@
     "message": "Appearance"
   },
   "lookDescription": {
-    "message": "Sets the style of this options page."
+    "message": "Sets how this options page looks."
   },
   "lookAuto": {
     "message": "Automatic"
   },
   "lookAutoHint": {
-    "message": "Selected by your Firefox version."
+    "message": "Automatic picks Nova or Classic by your Firefox version."
   },
   "lookClassic": {
     "message": "Classic"
   },
   "lookNova": {
     "message": "Nova"
+  },
+  "themeHeading": {
+    "message": "Theme"
+  },
+  "themeAuto": {
+    "message": "Automatic"
+  },
+  "themeLight": {
+    "message": "Light"
+  },
+  "themeDark": {
+    "message": "Dark"
+  },
+  "themeHint": {
+    "message": "Automatic follows the website appearance chosen in Firefox settings."
+  },
+  "styleHeading": {
+    "message": "Style"
+  },
+  "syncHeading": {
+    "message": "Sync"
+  },
+  "syncSettings": {
+    "message": "Sync settings across devices"
+  },
+  "syncSettingsHint": {
+    "message": "Uses Firefox Sync. When off, settings are kept on this device only. Turning it back on takes the synced settings. Container exceptions and the shortcuts switch are always kept on this device."
   }
 }

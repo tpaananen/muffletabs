@@ -10,7 +10,8 @@ import {
 import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
 import { MessageId } from "../lib/messages.ts";
 import { toUnicodeHost } from "../lib/punycode.ts";
-import { getSettings, SETTINGS_AREA, SettingKey, saveSettings } from "../lib/settings.ts";
+import { getSettings, SettingKey, saveSettings } from "../lib/settings.ts";
+import { settingsChanged } from "../lib/settings-storage.ts";
 import { shortenMiddle } from "../lib/shorten.ts";
 import { createQueue } from "../lib/tracked-tabs.ts";
 import type { ExclusionsDeps, Translate } from "./deps.ts";
@@ -194,10 +195,9 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
     if (areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes) {
       renderExclusions().catch(console.error);
     }
-    if (areaName !== SETTINGS_AREA) return;
-    if (SettingKey.AutoMuteExclusions in changes) {
+    if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusions])) {
       renderExclusions().catch(console.error);
-    } else if (SettingKey.AutoMuteExclusionsLocalhost in changes) {
+    } else if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusionsLocalhost])) {
       renderTabAccess(deps).catch(console.error);
     }
   });

@@ -22,7 +22,7 @@ export interface AutoMuteDeps {
     /** The address is only reported with the optional "tabs" permission. */
     get(tabId: number): Promise<{ url?: string; incognito: boolean; cookieStoreId?: string }>;
   };
-  /** Where settings live (storage.sync). */
+  /** Where settings live, see settings-storage.ts. */
   settings: StorageArea;
   /** Where the container exceptions live (storage.local), see container-exclusions.ts. */
   local: StorageArea;

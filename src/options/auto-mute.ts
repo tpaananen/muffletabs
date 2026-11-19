@@ -1,13 +1,6 @@
 import { MessageId } from "../lib/messages.ts";
-import {
-  BOOLEAN_SETTING_KEYS,
-  type BooleanSettingKey,
-  getSettings,
-  SETTINGS_AREA,
-  SettingKey,
-  type Settings,
-  saveSettings,
-} from "../lib/settings.ts";
+import { BOOLEAN_SETTING_KEYS, type BooleanSettingKey, getSettings, SettingKey, type Settings, saveSettings } from "../lib/settings.ts";
+import { settingsChanged } from "../lib/settings-storage.ts";
 import type { AutoMuteDeps } from "./deps.ts";
 import { byId, errorMessage, showError } from "./dom.ts";
 import { ElementId } from "./elements.ts";
@@ -47,7 +40,7 @@ export async function initSettings(deps: AutoMuteDeps, defaults: Readonly<Settin
 
   // Follow changes made in another options page.
   deps.onStorageChanged.addListener((changes, areaName) => {
-    if (areaName === SETTINGS_AREA && BOOLEAN_SETTING_KEYS.some((key) => key in changes)) {
+    if (settingsChanged(changes, areaName, BOOLEAN_SETTING_KEYS)) {
       getSettings(storage, defaults)
         .then((settings) => showBooleanSettings(settings, privateAllowed))
         .catch(console.error);

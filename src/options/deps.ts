@@ -4,7 +4,7 @@
  * options.ts builds the real ones.
  */
 import type { MessageId } from "../lib/messages.ts";
-import type { StorageArea } from "../lib/settings.ts";
+import type { RemovableStorageArea, StorageArea } from "../lib/settings.ts";
 import type { ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
 
 /** The addListener() half of a browser event. */
@@ -50,10 +50,18 @@ export interface ExclusionsDeps extends TabAccessDeps {
 export type LookCache = () => Pick<Storage, "getItem" | "setItem">;
 
 export interface LookDeps {
+  /** The settings storage, see settings-storage.ts. */
   look: StorageArea;
   onStorageChanged: StorageEvents;
   runtime: { getBrowserInfo(): Promise<{ version: string }> };
   cache: LookCache;
+  t: Translate;
+}
+
+export interface SyncDeps {
+  local: RemovableStorageArea;
+  sync: RemovableStorageArea;
+  onStorageChanged: StorageEvents;
   t: Translate;
 }
 
