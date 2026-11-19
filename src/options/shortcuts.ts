@@ -1,4 +1,4 @@
-import { logError } from "../lib/log.ts";
+import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { areShortcutsEnabled, readSavedShortcuts, setShortcutsEnabled, shortcutStorageChanged } from "../lib/shortcut-toggle.ts";
 import type { ShortcutsDeps } from "./deps.ts";
@@ -37,14 +37,14 @@ export function initShortcuts(deps: ShortcutsDeps, platform: Platform): Promise<
         error.hidden = true;
       })
       .catch((e: unknown) => showError(error, deps.t(MessageId.SaveFailed, errorMessage(e))))
-      .finally(() => void renderShortcuts(deps, platform).catch(logError("render shortcuts")));
+      .finally(() => void renderShortcuts(deps, platform).catch(logError(LogContext.RenderShortcuts)));
   });
 
   // Follow changes made in another options page or in Add-ons Manager.
-  deps.commands.onChanged.addListener(() => void renderShortcuts(deps, platform).catch(logError("render shortcuts")));
+  deps.commands.onChanged.addListener(() => void renderShortcuts(deps, platform).catch(logError(LogContext.RenderShortcuts)));
   deps.onStorageChanged.addListener((changes, areaName) => {
     if (shortcutStorageChanged(changes, areaName)) {
-      renderShortcuts(deps, platform).catch(logError("render shortcuts"));
+      renderShortcuts(deps, platform).catch(logError(LogContext.RenderShortcuts));
     }
   });
 

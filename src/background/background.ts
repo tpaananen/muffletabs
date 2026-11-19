@@ -19,7 +19,7 @@ import { type AutoMuteDeps, autoMuteNewTab, exclusionsChanged, recheckExclusions
 import { type BadgeDeps, refreshBadge } from "../lib/badge.ts";
 import { Command } from "../lib/commands.ts";
 import type { GlobalMuteDeps } from "../lib/global-mute.ts";
-import { logError } from "../lib/log.ts";
+import { LogContext, logError } from "../lib/log.ts";
 import { migrateSyncedSettings, settingsStorage } from "../lib/settings-storage.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "../lib/tab-events.ts";
@@ -53,59 +53,59 @@ const tabMenuDeps: TabMenuDeps = {
 // ── 1. Firefox starts, or the add-on is installed or updated ─────────────────────────────────────────
 
 browser.runtime.onStartup.addListener(() => {
-  createTabMenu(tabMenuDeps).catch(logError("create tab menu"));
+  createTabMenu(tabMenuDeps).catch(logError(LogContext.CreateTabMenu));
 });
 
 browser.runtime.onInstalled.addListener(({ reason }) => {
-  createTabMenu(tabMenuDeps).catch(logError("create tab menu"));
+  createTabMenu(tabMenuDeps).catch(logError(LogContext.CreateTabMenu));
   if (reason === "update") {
-    migrateSyncedSettings(local, sync).catch(logError("migrate settings"));
+    migrateSyncedSettings(local, sync).catch(logError(LogContext.MigrateSettings));
   }
   // Shortcuts start off; the user turns them on after checking them on the options page.
-  applyShortcutDefault(shortcutDeps).catch(logError("shortcut default"));
+  applyShortcutDefault(shortcutDeps).catch(logError(LogContext.ShortcutDefault));
 });
 
 // ── 2. The user clicks the toolbar button, presses a shortcut or uses the tab menu ───────────────────
 
 browser.action.onClicked.addListener(() => {
-  toggleAllTabs(muteAllDeps).catch(logError("toggle all tabs"));
+  toggleAllTabs(muteAllDeps).catch(logError(LogContext.ToggleAllTabs));
 });
 
 browser.commands.onCommand.addListener((command: string, tab?: browser.tabs.Tab) => {
   switch (command) {
     case Command.ToggleActiveTab:
-      toggleActiveTab({ tabs: browser.tabs }, tab).catch(logError("toggle active tab"));
+      toggleActiveTab({ tabs: browser.tabs }, tab).catch(logError(LogContext.ToggleActiveTab));
       break;
     case Command.ToggleAllTabs:
-      toggleAllTabs(muteAllDeps).catch(logError("toggle all tabs"));
+      toggleAllTabs(muteAllDeps).catch(logError(LogContext.ToggleAllTabs));
       break;
   }
 });
 
 // The user changed a shortcut in Firefox's add-on shortcut settings.
 browser.commands.onChanged.addListener(({ newShortcut }) => {
-  handleShortcutChanged(shortcutDeps, newShortcut).catch(logError("shortcut changed"));
+  handleShortcutChanged(shortcutDeps, newShortcut).catch(logError(LogContext.ShortcutChanged));
 });
 
 browser.menus.onClicked.addListener((info, tab) => {
-  clickTabMenu(tabMenuDeps, info.menuItemId, tab).catch(logError("tab menu click"));
+  clickTabMenu(tabMenuDeps, info.menuItemId, tab).catch(logError(LogContext.TabMenuClick));
 });
 
 browser.menus.onShown.addListener((info, tab) => {
-  showTabMenu(tabMenuDeps, info.contexts, tab).catch(logError("show tab menu"));
+  showTabMenu(tabMenuDeps, info.contexts, tab).catch(logError(LogContext.ShowTabMenu));
 });
 
 // ── 3. Tabs open, change, close or are switched to ───────────────────────────────────────────────────
 
 browser.tabs.onCreated.addListener((tab) => {
-  autoMuteNewTab(autoMuteDeps, tab).catch(logError("auto-mute"));
+  autoMuteNewTab(autoMuteDeps, tab).catch(logError(LogContext.AutoMute));
 });
 
 browser.tabs.onUpdated.addListener(
   (tabId, changeInfo, tab) => {
     handleTabUpdated(autoMuteDeps, tabId, changeInfo, tab)
       .then(() => (changeInfo.mutedInfo ? refreshBadge(badgeDeps) : undefined))
-      .catch(logError("tab update"));
+      .catch(logError(LogContext.TabUpdate));
   },
   { properties: ["mutedInfo", "url"] },
 );
@@ -113,12 +113,12 @@ browser.tabs.onUpdated.addListener(
 browser.tabs.onRemoved.addListener((tabId) => {
   forgetTab(session, tabId)
     .then(() => refreshBadge(badgeDeps))
-    .catch(logError("forget closed tab"));
+    .catch(logError(LogContext.ForgetClosedTab));
 });
 
 // macOS: the container items of the tab menu follow the active tab, see followActiveTab().
 const onActiveTabChanged = () => {
-  followActiveTab(tabMenuDeps).catch(logError("update container menu"));
+  followActiveTab(tabMenuDeps).catch(logError(LogContext.UpdateContainerMenu));
 };
 browser.tabs.onActivated.addListener(onActiveTabChanged);
 browser.windows.onFocusChanged.addListener(onActiveTabChanged);
@@ -128,19 +128,19 @@ browser.windows.onFocusChanged.addListener(onActiveTabChanged);
 browser.storage.onChanged.addListener((changes, areaName) => {
   // New exceptions apply to tabs that are already open.
   if (exclusionsChanged(changes, areaName)) {
-    recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
+    recheckExclusions(autoMuteDeps).catch(logError(LogContext.ApplyExclusions));
   }
   if (tabMenuChanged(changes, areaName)) {
-    updateTabMenu(tabMenuDeps).catch(logError("update tab menu"));
+    updateTabMenu(tabMenuDeps).catch(logError(LogContext.UpdateTabMenu));
   }
 });
 
 // Granting "tabs" makes tab addresses readable: exceptions may now apply, and the website item can show.
 browser.permissions.onAdded.addListener(() => {
-  recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
-  updateTabMenu(tabMenuDeps).catch(logError("update tab menu"));
+  recheckExclusions(autoMuteDeps).catch(logError(LogContext.ApplyExclusions));
+  updateTabMenu(tabMenuDeps).catch(logError(LogContext.UpdateTabMenu));
 });
 
 browser.permissions.onRemoved.addListener(() => {
-  updateTabMenu(tabMenuDeps).catch(logError("update tab menu"));
+  updateTabMenu(tabMenuDeps).catch(logError(LogContext.UpdateTabMenu));
 });

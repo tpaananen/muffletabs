@@ -7,7 +7,7 @@ import {
   sortContainers,
 } from "../lib/container-exclusions.ts";
 import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
-import { logError } from "../lib/log.ts";
+import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { toUnicodeHost } from "../lib/punycode.ts";
 import { getSettings, SettingKey, saveSettings } from "../lib/settings.ts";
@@ -193,9 +193,9 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
   // Follow changes made in another options page.
   deps.onStorageChanged.addListener((changes, areaName) => {
     if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusions]) || containerExclusionsChanged(changes, areaName)) {
-      renderExclusions().catch(logError("render exclusions"));
+      renderExclusions().catch(logError(LogContext.RenderExclusions));
     } else if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusionsLocalhost])) {
-      renderTabAccess(deps).catch(logError("render tab access"));
+      renderTabAccess(deps).catch(logError(LogContext.RenderTabAccess));
     }
   });
 
@@ -238,7 +238,7 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
 
   byId(ElementId.ExclusionSort).addEventListener("click", () => {
     exclusionSort = exclusionSort === SortDirection.Ascending ? SortDirection.Descending : SortDirection.Ascending;
-    renderExclusions().catch(logError("render exclusions"));
+    renderExclusions().catch(logError(LogContext.RenderExclusions));
   });
 
   initRemoveAll(

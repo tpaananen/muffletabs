@@ -1,4 +1,4 @@
-import { logError } from "../lib/log.ts";
+import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { readSyncEnabled, setSyncEnabled, syncSwitchChanged } from "../lib/settings-storage.ts";
 import type { SyncDeps } from "./deps.ts";
@@ -16,7 +16,7 @@ export async function initSync(deps: SyncDeps): Promise<void> {
 
   // Follow changes made in another options page.
   deps.onStorageChanged.addListener((changes, areaName) => {
-    if (syncSwitchChanged(changes, areaName)) render().catch(logError("render sync switch"));
+    if (syncSwitchChanged(changes, areaName)) render().catch(logError(LogContext.RenderSyncSwitch));
   });
 
   await render();
