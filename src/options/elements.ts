@@ -16,7 +16,9 @@ export const ElementId = {
   ExclusionError: "exclusionError",
   ExclusionList: "exclusions",
   ExclusionsEmpty: "exclusionsEmpty",
+  ExclusionsContainerIdNote: "exclusionsContainerIdNote",
   ExclusionRow: "exclusionRow",
+  ContainerRow: "containerRow",
   ExclusionSort: "exclusionSort",
   ExclusionSortHeader: "exclusionSortHeader",
   ExclusionsRemoveAll: "exclusionsRemoveAll",
@@ -37,12 +39,13 @@ export const ElementId = {
   LookError: "lookError",
 } as const;
 
-/** Classes of the elements inside the exclusionRow and shortcutRow templates. */
+/** Classes of the elements inside the exclusionRow, containerRow and shortcutRow templates. */
 export const RowClass = {
   Pattern: "pattern",
   PatternToggle: "pattern-toggle",
   AsciiNote: "ascii-note",
   IdnNote: "idn-note",
+  ContainerNote: "container-note",
   Remove: "remove",
   Title: "command-title",
   Info: "command-info",

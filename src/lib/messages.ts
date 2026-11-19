@@ -7,6 +7,8 @@ export const MessageId = {
   ActionTitleMute: "actionTitleMute",
   ActionTitleRestore: "actionTitleRestore",
   TabMenuAllowSound: "tabMenuAllowSound",
+  TabMenuAllowContainer: "tabMenuAllowContainer",
+  TabMenuMuteContainer: "tabMenuMuteContainer",
 
   SaveFailed: "saveFailed",
   PermissionDenied: "permissionDenied",
@@ -21,6 +23,8 @@ export const MessageId = {
   ExclusionIdnNote: "exclusionIdnNote",
   ExclusionShowAscii: "exclusionShowAscii",
   ExclusionShowUnicode: "exclusionShowUnicode",
+  ContainerLabel: "containerLabel",
+  ContainerNote: "containerNote",
 
   ShortcutKeyNotAllowed: "shortcutKeyNotAllowed",
   ShortcutSuperKey: "shortcutSuperKey",

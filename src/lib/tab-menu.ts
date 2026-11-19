@@ -1,13 +1,25 @@
+import {
+  addContainerExclusion,
+  ContainerMenuItem,
+  containerMenuItem,
+  getContainerExclusions,
+  removeContainerExclusion,
+} from "./container-exclusions.ts";
 import { ExclusionKind, isExcluded, parseExclusion } from "./exclusions.ts";
 import { getSettings, type Settings, type StorageArea, saveSettings } from "./settings.ts";
 
 /** Id of the tab context menu item that adds the tab's website to the exceptions. */
 export const TAB_MENU_ID = "allow-sound-on-site";
 
+/** Ids of the tab context menu items that add the tab's container to the exceptions, and remove it again. */
+export const CONTAINER_ALLOW_MENU_ID = "allow-sound-in-container";
+export const CONTAINER_MUTE_MENU_ID = "mute-in-container";
+
 export interface MenuTab {
   url?: string;
   incognito?: boolean;
   mutedInfo?: { muted: boolean };
+  cookieStoreId?: string;
 }
 
 /**
@@ -34,4 +46,38 @@ export async function addTabSiteException(storage: StorageArea, tab: MenuTab): P
   const pattern = tabMenuPattern(tab, settings);
   if (pattern === null) return;
   await saveSettings(storage, { autoMuteExclusions: [...settings.autoMuteExclusions, pattern] });
+}
+
+/** Which of the two container items to show for a container menu item, see containerMenuItem(). */
+export function containerMenuVisibility(item: ContainerMenuItem): Record<string, boolean> {
+  return {
+    [CONTAINER_ALLOW_MENU_ID]: item === ContainerMenuItem.Allow,
+    [CONTAINER_MUTE_MENU_ID]: item === ContainerMenuItem.Mute,
+  };
+}
+
+/** The container item the tab menu offers for a tab, read from storage. */
+export async function tabContainerMenuItem(
+  settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
+  local: StorageArea,
+  tab: Pick<MenuTab, "cookieStoreId">,
+): Promise<ContainerMenuItem> {
+  return containerMenuItem(tab.cookieStoreId, await getContainerExclusions(local), settings);
+}
+
+/**
+ * Adds the right-clicked tab's container to the exceptions, or removes it, by the item clicked. On macOS the
+ * items follow the active tab rather than the clicked one, so either item may be clicked on any container tab:
+ * each does only what its title says, and nothing where the container items do not apply.
+ */
+export async function handleContainerMenuClick(
+  settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
+  local: StorageArea,
+  menuItemId: string | number,
+  tab: Pick<MenuTab, "cookieStoreId">,
+): Promise<void> {
+  const id = tab.cookieStoreId;
+  if (id === undefined || containerMenuItem(id, [], settings) === ContainerMenuItem.None) return;
+  if (menuItemId === CONTAINER_ALLOW_MENU_ID) await addContainerExclusion(local, id);
+  else if (menuItemId === CONTAINER_MUTE_MENU_ID) await removeContainerExclusion(local, id);
 }

@@ -33,8 +33,9 @@ describe("handleTabUpdated", () => {
   function setup() {
     const tabs = fakeTabs([{ id: 1, muted: false }]);
     const settings = fakeStorage({ autoMuteExclusions: ["video.test"] });
+    const local = fakeStorage();
     const session = fakeStorage();
-    return { tabs, session, deps: { tabs, settings, session } };
+    return { tabs, session, deps: { tabs, settings, local, session } };
   }
 
   it("forgets a tab when it is unmuted", async () => {

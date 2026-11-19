@@ -28,6 +28,7 @@ export interface FakeTab {
   url?: string;
   active?: boolean;
   incognito?: boolean;
+  cookieStoreId?: string;
 }
 
 /** A fake browser.tabs; ids listed in `closed` reject calls as if the tab had closed. */
@@ -53,8 +54,8 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
       return tab;
     },
     async get(tabId: number) {
-      const { url, incognito = false } = find(tabId);
-      return url === undefined ? { incognito } : { url, incognito };
+      const { url, incognito = false, cookieStoreId } = find(tabId);
+      return { incognito, ...(url === undefined ? {} : { url }), ...(cookieStoreId === undefined ? {} : { cookieStoreId }) };
     },
   };
 }

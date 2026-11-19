@@ -1,3 +1,12 @@
+import {
+  CONTAINER_EXCLUSIONS_AREA,
+  CONTAINER_EXCLUSIONS_KEY,
+  clearContainerExclusions,
+  containerNumber,
+  getContainerExclusions,
+  removeContainerExclusion,
+  sortContainers,
+} from "../lib/container-exclusions.ts";
 import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
 import { MessageId } from "../lib/messages.ts";
 import { toUnicodeHost } from "../lib/punycode.ts";
@@ -9,7 +18,7 @@ import { byId, errorMessage, select, showError } from "./dom.ts";
 import { ElementId, RowClass, VISUALLY_HIDDEN_CLASS } from "./elements.ts";
 import { renderTabAccess, TABS_PERMISSION } from "./tab-access.ts";
 
-/** Longest pattern shown in full; about what fits the table's Website column, see options.css. */
+/** Longest pattern shown in full; about what fits the table's first text column, see options.css. */
 const PATTERN_MAX_LENGTH = 56;
 
 /**
@@ -75,10 +84,31 @@ function showDomainNote(row: ParentNode, pattern: string, display: string, t: Tr
   idnNote.hidden = false;
 }
 
-/** The exceptions table and its controls, with their own sort order and edit queue. */
+/** Fills a container row: the container's number, with its id on the icon. */
+function showContainerRow(row: ParentNode, id: string, t: Translate): string {
+  const label = t(MessageId.ContainerLabel, containerNumber(id));
+  const note = select<HTMLElement>(row, `.${RowClass.ContainerNote}`);
+  note.setAttribute("aria-label", t(MessageId.ContainerNote, id));
+  note.title = note.getAttribute("aria-label") ?? "";
+  showPattern(select<HTMLElement>(row, `.${RowClass.Pattern}`), label);
+  return label;
+}
+
+/** Names a row's remove button after what it removes, and runs `onRemove` on click. */
+function bindRemove(row: ParentNode, label: string, t: Translate, onRemove: () => void): void {
+  const remove = select<HTMLButtonElement>(row, `.${RowClass.Remove}`);
+  remove.setAttribute("aria-label", t(MessageId.ExclusionRemoveLabel, label));
+  remove.title = remove.getAttribute("aria-label") ?? "";
+  remove.addEventListener("click", onRemove);
+}
+
+/**
+ * The exceptions table and its controls, with their own sort order and edit queue. Websites come first, then
+ * containers, which are added from the tab menu only, see container-exclusions.ts.
+ */
 export function initExclusions(deps: ExclusionsDeps): Promise<void> {
   const { settings: storage, t } = deps;
-  /** Order of the exceptions table, toggled by its Website header; A to Z when the page opens. */
+  /** Order of the exceptions table, toggled by its column header; A to Z when the page opens. */
   let exclusionSort: SortDirection = SortDirection.Ascending;
   // Edits run one at a time, so two quick clicks cannot both start from the same
   // list and the second write cannot bring back what the first removed.
@@ -86,22 +116,30 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
   /** Internationalised domains the user switched to their ASCII form, by stored pattern. */
   const asciiShown = new Set<string>();
 
-  const editExclusions = (change: (current: string[]) => string[]): Promise<void> =>
+  /** Runs a change to the lists, then shows the result. */
+  const edit = (change: () => Promise<void>): Promise<void> =>
     enqueueEdit(async () => {
+      await change();
+      await renderExclusions();
+    });
+
+  const editExclusions = (change: (current: string[]) => string[]): Promise<void> =>
+    edit(async () => {
       const current = (await getSettings(storage)).autoMuteExclusions;
       const next = change(current);
       if (next !== current) {
         await saveSettings(storage, { autoMuteExclusions: next });
       }
-      await renderExclusions();
     });
 
+  const showSaveError = (e: unknown) => showError(byId<HTMLElement>(ElementId.ExclusionError), t(MessageId.SaveFailed, errorMessage(e)));
+
   const renderExclusions = async (): Promise<void> => {
-    const settings = await getSettings(storage);
+    const [settings, containers] = await Promise.all([getSettings(storage), getContainerExclusions(deps.local)]);
     const patterns = settings.autoMuteExclusions;
     const list = byId<HTMLTableSectionElement>(ElementId.ExclusionList);
     const template = byId<HTMLTemplateElement>(ElementId.ExclusionRow);
-    const error = byId<HTMLElement>(ElementId.ExclusionError);
+    const containerTemplate = byId<HTMLTemplateElement>(ElementId.ContainerRow);
 
     byId(ElementId.ExclusionSortHeader).setAttribute("aria-sort", exclusionSort);
     list.replaceChildren();
@@ -118,20 +156,25 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
       } else {
         showIdnToggle(cell, pattern, display, asciiShown, t);
       }
-      const remove = select<HTMLButtonElement>(row, `.${RowClass.Remove}`);
-      remove.setAttribute("aria-label", t(MessageId.ExclusionRemoveLabel, display));
-      remove.title = remove.getAttribute("aria-label") ?? "";
-      remove.addEventListener("click", () => {
-        editExclusions((current) => current.filter((p) => p !== pattern)).catch((e: unknown) =>
-          showError(error, t(MessageId.SaveFailed, errorMessage(e))),
-        );
+      bindRemove(row, display, t, () => {
+        editExclusions((current) => current.filter((p) => p !== pattern)).catch(showSaveError);
       });
       list.append(row);
     }
-    byId(ElementId.ExclusionsEmpty).hidden = patterns.length > 0;
-    byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll).disabled = patterns.length === 0;
+    for (const id of sortContainers(containers, exclusionSort)) {
+      const row = containerTemplate.content.cloneNode(true) as DocumentFragment;
+      const label = showContainerRow(row, id, t);
+      bindRemove(row, label, t, () => {
+        edit(() => removeContainerExclusion(deps.local, id)).catch(showSaveError);
+      });
+      list.append(row);
+    }
+    const empty = patterns.length === 0 && containers.length === 0;
+    byId(ElementId.ExclusionsEmpty).hidden = !empty;
+    byId(ElementId.ExclusionsContainerIdNote).hidden = containers.length === 0;
+    byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll).disabled = empty;
     // The list may have been emptied in another options page while this one was asking.
-    if (patterns.length === 0) closeRemoveAll(false);
+    if (empty) closeRemoveAll(false);
 
     await renderTabAccess(deps, settings);
   };
@@ -148,6 +191,9 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
 
   // Follow changes made in another options page.
   deps.onStorageChanged.addListener((changes, areaName) => {
+    if (areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes) {
+      renderExclusions().catch(console.error);
+    }
     if (areaName !== SETTINGS_AREA) return;
     if (SettingKey.AutoMuteExclusions in changes) {
       renderExclusions().catch(console.error);
@@ -198,11 +244,19 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
     renderExclusions().catch(console.error);
   });
 
-  initRemoveAll(() => editExclusions(() => []), input, error, t);
+  initRemoveAll(
+    () =>
+      edit(async () => {
+        await Promise.all([saveSettings(storage, { autoMuteExclusions: [] }), clearContainerExclusions(deps.local)]);
+      }),
+    input,
+    error,
+    t,
+  );
   return renderExclusions();
 }
 
-/** Hides the "Remove all websites?" question and shows its button again, focused if `focus`. */
+/** Hides the "Remove all websites and containers?" question and shows its button again, focused if `focus`. */
 function closeRemoveAll(focus: boolean): void {
   const confirm = byId(ElementId.ExclusionsRemoveAllConfirm);
   if (confirm.hidden) return;
@@ -212,7 +266,7 @@ function closeRemoveAll(focus: boolean): void {
   if (focus) removeAll.focus();
 }
 
-/** "Remove all websites" asks first, in place: the list is saved at once and cannot be restored. */
+/** "Remove all exceptions" asks first, in place: the list is saved at once and cannot be restored. */
 function initRemoveAll(clearAll: () => Promise<void>, input: HTMLInputElement, error: HTMLElement, t: Translate): void {
   const removeAll = byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll);
   const confirm = byId(ElementId.ExclusionsRemoveAllConfirm);

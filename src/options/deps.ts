@@ -40,6 +40,8 @@ export interface AutoMuteDeps {
 }
 
 export interface ExclusionsDeps extends TabAccessDeps {
+  /** Where the container exceptions live (storage.local), see container-exclusions.ts. */
+  local: StorageArea;
   onStorageChanged: StorageEvents;
   t: Translate;
 }

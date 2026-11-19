@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { autoMuteNewTab, isAutoMuteLifted, recheckExclusions, shouldAutoMute, unmuteIfExcluded } from "../src/lib/automute.ts";
+import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
 import { toggleGlobalMute } from "../src/lib/global-mute.ts";
 import { DEFAULT_SETTINGS, getSettings, migrateSettings, platformDefaults } from "../src/lib/settings.ts";
 import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
@@ -90,8 +91,9 @@ function setup(exclusions: string[] = ["*.video.test"], tabList?: FakeTab[]) {
     ],
   );
   const settings = fakeStorage({ autoMuteExclusions: exclusions });
+  const local = fakeStorage();
   const session = fakeStorage();
-  return { tabs, settings, session, deps: { tabs, settings, session } };
+  return { tabs, settings, local, session, deps: { tabs, settings, local, session } };
 }
 
 describe("autoMuteNewTab", () => {
@@ -181,27 +183,27 @@ describe("isAutoMuteLifted", () => {
   const settings = { autoMuteExclusions: ["video.test"], autoMuteExclusionsPrivate: true, autoMuteExclusionsLocalhost: false };
 
   it("lifts auto-mute on excluded websites only", () => {
-    assert.equal(isAutoMuteLifted("https://video.test/", false, settings), true);
-    assert.equal(isAutoMuteLifted("https://example.org/", false, settings), false);
-    assert.equal(isAutoMuteLifted("http://localhost:3000/", false, settings), false);
+    assert.equal(isAutoMuteLifted({ url: "https://video.test/", incognito: false }, settings), true);
+    assert.equal(isAutoMuteLifted({ url: "https://example.org/", incognito: false }, settings), false);
+    assert.equal(isAutoMuteLifted({ url: "http://localhost:3000/", incognito: false }, settings), false);
   });
 
   it("lifts auto-mute on every local address while localhost is excepted", () => {
     const local = { ...settings, autoMuteExclusionsLocalhost: true };
     for (const url of ["http://localhost:3000/", "http://127.0.0.1/", "http://[::1]:8080/", "http://app.localhost/"]) {
-      assert.equal(isAutoMuteLifted(url, false, local), true, url);
+      assert.equal(isAutoMuteLifted({ url: url, incognito: false }, local), true, url);
     }
-    assert.equal(isAutoMuteLifted("https://example.org/", false, local), false);
+    assert.equal(isAutoMuteLifted({ url: "https://example.org/", incognito: false }, local), false);
   });
 
   it("follows the private switch for private tabs, localhost included", () => {
     const all = { ...settings, autoMuteExclusionsLocalhost: true };
-    assert.equal(isAutoMuteLifted("https://video.test/", true, all), true);
-    assert.equal(isAutoMuteLifted("http://localhost/", true, all), true);
+    assert.equal(isAutoMuteLifted({ url: "https://video.test/", incognito: true }, all), true);
+    assert.equal(isAutoMuteLifted({ url: "http://localhost/", incognito: true }, all), true);
     const off = { ...all, autoMuteExclusionsPrivate: false };
-    assert.equal(isAutoMuteLifted("https://video.test/", true, off), false);
-    assert.equal(isAutoMuteLifted("http://localhost/", true, off), false);
-    assert.equal(isAutoMuteLifted("http://localhost/", false, off), true);
+    assert.equal(isAutoMuteLifted({ url: "https://video.test/", incognito: true }, off), false);
+    assert.equal(isAutoMuteLifted({ url: "http://localhost/", incognito: true }, off), false);
+    assert.equal(isAutoMuteLifted({ url: "http://localhost/", incognito: false }, off), true);
   });
 });
 
@@ -209,10 +211,10 @@ describe("unmuteIfExcluded", () => {
   it("unmutes an auto-muted tab that reaches an excluded website, once", async () => {
     const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false });
-    await unmuteIfExcluded(deps, 1, "https://example.org/", false);
+    await unmuteIfExcluded(deps, 1, { url: "https://example.org/", incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
 
-    await unmuteIfExcluded(deps, 1, "https://music.video.test/", false);
+    await unmuteIfExcluded(deps, 1, { url: "https://music.video.test/", incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), []);
     assert.deepEqual(session.data[TrackedList.AutoMuted], []);
   });
@@ -220,7 +222,7 @@ describe("unmuteIfExcluded", () => {
   it("handles a navigation event that arrives before creation finishes", async () => {
     const { tabs, deps } = setup();
     const created = autoMuteNewTab(deps, { id: 1, incognito: false });
-    const navigated = unmuteIfExcluded(deps, 1, "https://video.test/", false);
+    const navigated = unmuteIfExcluded(deps, 1, { url: "https://video.test/", incognito: false });
     await Promise.all([created, navigated]);
     assert.deepEqual(mutedIds(tabs.tabs), []);
   });
@@ -228,7 +230,7 @@ describe("unmuteIfExcluded", () => {
   it("leaves tabs muted by other means alone", async () => {
     const { tabs, deps } = setup();
     tabs.tabs[1]!.muted = true;
-    await unmuteIfExcluded(deps, 2, "https://video.test/", false);
+    await unmuteIfExcluded(deps, 2, { url: "https://video.test/", incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), [2]);
   });
 
@@ -236,14 +238,14 @@ describe("unmuteIfExcluded", () => {
     const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false });
     await forgetTab(session, 1); // e.g. the user unmuted and muted it by hand
-    await unmuteIfExcluded(deps, 1, "https://video.test/", false);
+    await unmuteIfExcluded(deps, 1, { url: "https://video.test/", incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
   });
 
   it("does nothing without exclusions", async () => {
     const { tabs, deps } = setup([]);
     await autoMuteNewTab(deps, { id: 1, incognito: false });
-    await unmuteIfExcluded(deps, 1, "https://video.test/", false);
+    await unmuteIfExcluded(deps, 1, { url: "https://video.test/", incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
   });
 
@@ -251,7 +253,7 @@ describe("unmuteIfExcluded", () => {
     const { tabs, session, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: false });
     await toggleGlobalMute(deps); // mutes tab 2
-    await unmuteIfExcluded(deps, 1, "https://video.test/", false);
+    await unmuteIfExcluded(deps, 1, { url: "https://video.test/", incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
     assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
   });
@@ -260,12 +262,12 @@ describe("unmuteIfExcluded", () => {
     const { tabs, session, deps } = setup();
     deps.settings.data.autoMuteExclusionsPrivate = false;
     await autoMuteNewTab(deps, { id: 1, incognito: true });
-    await unmuteIfExcluded(deps, 1, "https://video.test/", true);
+    await unmuteIfExcluded(deps, 1, { url: "https://video.test/", incognito: true });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
     assert.deepEqual(session.data[TrackedList.AutoMuted], [1]);
 
     deps.settings.data.autoMuteExclusionsPrivate = true;
-    await unmuteIfExcluded(deps, 1, "https://video.test/", true);
+    await unmuteIfExcluded(deps, 1, { url: "https://video.test/", incognito: true });
     assert.deepEqual(mutedIds(tabs.tabs), []);
   });
 });
@@ -274,11 +276,11 @@ describe("unmuteIfExcluded with localhost", () => {
   it("unmutes a tab that reaches localhost while localhost is excepted", async () => {
     const { tabs, session, deps } = setup([]);
     await autoMuteNewTab(deps, { id: 1, incognito: false });
-    await unmuteIfExcluded(deps, 1, "http://localhost:3000/", false);
+    await unmuteIfExcluded(deps, 1, { url: "http://localhost:3000/", incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
 
     deps.settings.data.autoMuteExclusionsLocalhost = true;
-    await unmuteIfExcluded(deps, 1, "http://localhost:3000/", false);
+    await unmuteIfExcluded(deps, 1, { url: "http://localhost:3000/", incognito: false });
     assert.deepEqual(mutedIds(tabs.tabs), []);
     assert.deepEqual(session.data[TrackedList.AutoMuted], []);
   });
@@ -353,5 +355,73 @@ describe("recheckExclusions", () => {
     await recheckExclusions(deps);
     assert.deepEqual(mutedIds(tabs.tabs), [2]);
     assert.deepEqual(session.data[TrackedList.AutoMuted], [2]);
+  });
+});
+
+describe("container exceptions", () => {
+  const work = "firefox-container-1";
+  const shopping = "firefox-container-2";
+
+  function containerSetup(tabList?: FakeTab[]) {
+    const setupResult = setup([], tabList);
+    setupResult.local.data[CONTAINER_EXCLUSIONS_KEY] = [work];
+    return setupResult;
+  }
+
+  it("leaves a new tab in an excepted container unmuted, whatever its address", async () => {
+    const { tabs, session, deps } = containerSetup();
+    await autoMuteNewTab(deps, { id: 1, incognito: false, url: "https://example.org/", cookieStoreId: work });
+    await autoMuteNewTab(deps, { id: 2, incognito: false, url: "about:blank", cookieStoreId: shopping });
+    assert.deepEqual(mutedIds(tabs.tabs), [2]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [2]);
+  });
+
+  it("mutes tabs outside containers", async () => {
+    const { tabs, deps } = containerSetup();
+    await autoMuteNewTab(deps, { id: 1, incognito: false, cookieStoreId: "firefox-default" });
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+  });
+
+  it("mutes a new tab when the container exceptions cannot be read", async (t) => {
+    const { tabs, deps } = containerSetup();
+    deps.local.get = () => Promise.reject(new Error("storage is broken"));
+    const logged = t.mock.method(console, "error", () => {});
+    await autoMuteNewTab(deps, { id: 1, incognito: false, cookieStoreId: work });
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+    assert.equal(logged.mock.callCount(), 1);
+  });
+
+  it("waits while mute all is active, and unmutes after restore", async () => {
+    const { tabs, deps } = containerSetup([{ id: 1, muted: false }]);
+    await toggleGlobalMute(deps);
+    tabs.tabs.push({ id: 2, muted: false, cookieStoreId: work });
+    await autoMuteNewTab(deps, { id: 2, incognito: false, cookieStoreId: work });
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
+
+    await toggleGlobalMute(deps);
+    await recheckExclusions(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+  });
+
+  it("unmutes open auto-muted tabs in a container once it is excepted", async () => {
+    const tabList: FakeTab[] = [
+      { id: 1, muted: false, cookieStoreId: shopping },
+      { id: 2, muted: false, cookieStoreId: work },
+    ];
+    const { tabs, local, session, deps } = setup([], tabList);
+    for (const tab of tabList) await autoMuteNewTab(deps, { id: tab.id, incognito: false, cookieStoreId: tab.cookieStoreId });
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
+
+    local.data[CONTAINER_EXCLUSIONS_KEY] = [shopping];
+    await recheckExclusions(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [2]);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], [2]);
+  });
+
+  it("is part of isAutoMuteLifted", () => {
+    const settings = { autoMuteExclusions: [], autoMuteExclusionsPrivate: true, autoMuteExclusionsLocalhost: false };
+    assert.equal(isAutoMuteLifted({ incognito: false, cookieStoreId: work }, settings, [work]), true);
+    assert.equal(isAutoMuteLifted({ incognito: false, cookieStoreId: shopping }, settings, [work]), false);
+    assert.equal(isAutoMuteLifted({ incognito: false }, settings, [work]), false);
   });
 });

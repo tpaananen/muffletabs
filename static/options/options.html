@@ -34,7 +34,27 @@
 
     <section class="card exclusions-card" aria-labelledby="exclusionsHeading">
       <h2 id="exclusionsHeading" data-i18n="exclusionsHeading"></h2>
-      <p class="hint" data-i18n="exclusionsHint" data-i18n-code="example.com|*.example.com"></p>
+      <p class="hint" data-i18n="exclusionsHint"></p>
+      <!-- Folded to its summary until opened, like the note under the table. -->
+      <details class="hint more-info">
+        <summary data-i18n="exclusionsHelpSummary"></summary>
+        <p data-i18n="exclusionsHelpWebsites"></p>
+        <ul>
+          <li data-i18n="exclusionsHelpDomain" data-i18n-code="example.com|www.example.com"></li>
+          <li data-i18n="exclusionsHelpWildcard" data-i18n-code="*.example.com|news.example.com"></li>
+          <li data-i18n="exclusionsHelpPort" data-i18n-code="localhost:3000|localhost"></li>
+          <li data-i18n="exclusionsHelpPaste" data-i18n-code="https://www.example.com/page"></li>
+          <li data-i18n="exclusionsHelpTooBroad" data-i18n-code="*.com"></li>
+          <li data-i18n="exclusionsHelpTabMenu"></li>
+        </ul>
+        <p data-i18n="exclusionsHelpContainers"></p>
+        <ul>
+          <li data-i18n="exclusionsHelpContainerAdd"></li>
+          <li data-i18n="exclusionsHelpContainerRemove"></li>
+          <li data-i18n="exclusionsHelpContainerDevice"></li>
+        </ul>
+        <p data-i18n="exclusionsHelpOpenTabs"></p>
+      </details>
       <p class="warning-note" id="exclusionsAccessNote" hidden>
         <span data-i18n="tabAccessNote"></span>
       </p>
@@ -95,7 +115,7 @@
               <th class="note-column"><span class="visually-hidden" data-i18n="exclusionColumnNote"></span></th>
               <th id="exclusionSortHeader" aria-sort="ascending">
                 <button type="button" id="exclusionSort" class="sort-button">
-                  <span data-i18n="exclusionColumnWebsite"></span>
+                  <span data-i18n="exclusionColumnException"></span>
                   <svg class="sort-indicator" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
                 </button>
               </th>
@@ -130,6 +150,11 @@
           <button type="button" id="exclusionsRemoveAllNo" class="ff-button" data-i18n="exclusionsRemoveAllCancel"></button>
         </div>
       </div>
+      <!-- Shown while a container is listed, see renderExclusions(). Folded to its first line until opened. -->
+      <details class="hint more-info" id="exclusionsContainerIdNote" hidden>
+        <summary data-i18n="exclusionsContainerIdSummary"></summary>
+        <p data-i18n="exclusionsContainerIdNote"></p>
+      </details>
     </section>
 
     <template id="exclusionRow">
@@ -149,6 +174,26 @@
         </td>
         <td class="remove-column">
           <!-- Its label and tooltip name the website, see renderExclusions(). -->
+          <button type="button" class="remove icon-button ghost-button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5" /></svg>
+          </button>
+        </td>
+      </tr>
+    </template>
+
+    <!-- A Firefox container, known by number only, see container-exclusions.ts. -->
+    <template id="containerRow">
+      <tr>
+        <td class="note-column">
+          <!-- Its label and tooltip give the container's id, see showContainerRow(). -->
+          <span class="note-icon container-note" role="img">
+            <!-- A cylinder, the storage shape of diagrams, rather than one of Firefox's own container icons. -->
+            <svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="4" rx="5.5" ry="2" /><path d="M2.5 4v8c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2V4" /></svg>
+          </span>
+        </td>
+        <td class="pattern"></td>
+        <td class="remove-column">
+          <!-- Its label and tooltip name the container, see showContainerRow(). -->
           <button type="button" class="remove icon-button ghost-button">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5" /></svg>
           </button>

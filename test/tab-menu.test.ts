@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { CONTAINER_EXCLUSIONS_KEY, ContainerMenuItem } from "../src/lib/container-exclusions.ts";
 import { DEFAULT_SETTINGS } from "../src/lib/settings.ts";
-import { addTabSiteException, tabMenuPattern } from "../src/lib/tab-menu.ts";
+import {
+  addTabSiteException,
+  CONTAINER_ALLOW_MENU_ID,
+  CONTAINER_MUTE_MENU_ID,
+  containerMenuVisibility,
+  handleContainerMenuClick,
+  tabContainerMenuItem,
+  tabMenuPattern,
+} from "../src/lib/tab-menu.ts";
 import { fakeStorage } from "./fakes.ts";
 
 const unmuted = { muted: false };
@@ -81,5 +90,50 @@ describe("addTabSiteException", () => {
     const storage = fakeStorage({ autoMuteExclusionsPrivate: false });
     await addTabSiteException(storage, { url: "https://example.com/", incognito: true });
     assert.deepEqual(storage.data, { autoMuteExclusionsPrivate: false });
+  });
+});
+
+describe("container menu items", () => {
+  const work = { cookieStoreId: "firefox-container-1" };
+  const listed = () => fakeStorage({ [CONTAINER_EXCLUSIONS_KEY]: [work.cookieStoreId] });
+
+  it("shows only the item that applies, or neither", () => {
+    assert.deepEqual(containerMenuVisibility(ContainerMenuItem.Allow), {
+      [CONTAINER_ALLOW_MENU_ID]: true,
+      [CONTAINER_MUTE_MENU_ID]: false,
+    });
+    assert.deepEqual(containerMenuVisibility(ContainerMenuItem.Mute), { [CONTAINER_ALLOW_MENU_ID]: false, [CONTAINER_MUTE_MENU_ID]: true });
+    assert.deepEqual(containerMenuVisibility(ContainerMenuItem.None), {
+      [CONTAINER_ALLOW_MENU_ID]: false,
+      [CONTAINER_MUTE_MENU_ID]: false,
+    });
+  });
+
+  it("reads the item for a tab from storage", async () => {
+    assert.equal(await tabContainerMenuItem(none, fakeStorage(), work), ContainerMenuItem.Allow);
+    assert.equal(await tabContainerMenuItem(none, listed(), work), ContainerMenuItem.Mute);
+    assert.equal(await tabContainerMenuItem({ ...none, tabMenu: false }, listed(), work), ContainerMenuItem.None);
+  });
+
+  it("allows sound in the clicked tab's container, and mutes it again", async () => {
+    const local = fakeStorage();
+    await handleContainerMenuClick(none, local, CONTAINER_ALLOW_MENU_ID, work);
+    assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], [work.cookieStoreId]);
+    await handleContainerMenuClick(none, local, CONTAINER_MUTE_MENU_ID, work);
+    assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], []);
+  });
+
+  it("does nothing outside containers", async () => {
+    const local = fakeStorage();
+    await handleContainerMenuClick(none, local, CONTAINER_ALLOW_MENU_ID, { cookieStoreId: "firefox-default" });
+    await handleContainerMenuClick(none, local, CONTAINER_ALLOW_MENU_ID, {});
+    assert.deepEqual(local.data, {});
+  });
+
+  it("does nothing while the tab menu setting is off", async () => {
+    const local = listed();
+    await handleContainerMenuClick({ ...none, tabMenu: false }, local, CONTAINER_MUTE_MENU_ID, work);
+    await handleContainerMenuClick({ ...none, tabMenu: false }, local, CONTAINER_ALLOW_MENU_ID, { cookieStoreId: "firefox-container-2" });
+    assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], [work.cookieStoreId]);
   });
 });

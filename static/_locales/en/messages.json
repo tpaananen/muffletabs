@@ -27,6 +27,14 @@
     "message": "Allow sound on this website in new tabs",
     "description": "Tab context menu item that adds the right-clicked tab's website to the exceptions"
   },
+  "tabMenuAllowContainer": {
+    "message": "Allow sound in this container in new tabs",
+    "description": "Tab context menu item that adds the right-clicked tab's Firefox container to the exceptions"
+  },
+  "tabMenuMuteContainer": {
+    "message": "Mute new tabs in this container again",
+    "description": "Tab context menu item that removes the right-clicked tab's Firefox container from the exceptions"
+  },
   "optionsTitle": {
     "message": "Mute Tabs options",
     "description": "Options page title"
@@ -57,18 +65,65 @@
     "message": "Not in effect: the extension is not allowed to run in private windows. Set “Run in Private Windows” to Allow on the Details tab at the top of this page."
   },
   "exclusionsHeading": {
-    "message": "Website exceptions"
+    "message": "Website and container exceptions"
   },
   "exclusionsHint": {
-    "message": "New tabs on these websites are not muted. Add $1 for one website, or $2 to include its subdomains.",
-    "description": "$1 and $2 are shown as code: example.com and *.example.com"
+    "message": "New tabs on these websites and in these containers are not muted."
+  },
+  "exclusionsHelpSummary": {
+    "message": "Examples and how to add exceptions",
+    "description": "Clickable line that opens the instructions for the exceptions"
+  },
+  "exclusionsHelpWebsites": {
+    "message": "Websites: type them in the field below."
+  },
+  "exclusionsHelpDomain": {
+    "message": "$1 matches that website, also as $2.",
+    "description": "$1 and $2 are shown as code: example.com and www.example.com"
+  },
+  "exclusionsHelpWildcard": {
+    "message": "$1 also matches every subdomain, such as $2.",
+    "description": "$1 and $2 are shown as code: *.example.com and news.example.com"
+  },
+  "exclusionsHelpPort": {
+    "message": "For local addresses, $1 matches that port only, and $2 every port. Other websites match on every port.",
+    "description": "$1 and $2 are shown as code: localhost:3000 and localhost"
+  },
+  "exclusionsHelpPaste": {
+    "message": "You can paste a whole address, such as $1: only its website is kept.",
+    "description": "$1 is shown as code: https://www.example.com/page"
+  },
+  "exclusionsHelpTooBroad": {
+    "message": "A whole top-level domain, such as $1, is not allowed.",
+    "description": "$1 is shown as code: *.com"
+  },
+  "exclusionsHelpTabMenu": {
+    "message": "Or right-click a tab and choose “Allow sound on this website in new tabs”, while the tab context menu option below is on.",
+    "description": "The quoted text is the tab context menu item (tabMenuAllowSound)"
+  },
+  "exclusionsHelpContainers": {
+    "message": "Firefox containers, such as those of Multi-Account Containers: add them from the tab context menu."
+  },
+  "exclusionsHelpContainerAdd": {
+    "message": "Right-click a tab in the container and choose “Allow sound in this container in new tabs”. New tabs in it are then not muted, whatever their address.",
+    "description": "The quoted text is the tab context menu item (tabMenuAllowContainer)"
+  },
+  "exclusionsHelpContainerRemove": {
+    "message": "To mute them again, choose “Mute new tabs in this container again”, or remove the container from the list.",
+    "description": "The quoted text is the tab context menu item (tabMenuMuteContainer)"
+  },
+  "exclusionsHelpContainerDevice": {
+    "message": "Container exceptions are kept on this device only: the same container can have a different ID on another device."
+  },
+  "exclusionsHelpOpenTabs": {
+    "message": "Tabs that were muted when they opened are unmuted once an exception covers them. Tabs you muted yourself stay muted."
   },
   "autoMuteExclusionsPrivate": {
     "message": "Apply exceptions also in private windows"
   },
   "tabMenu": {
-    "message": "Show “Allow sound on this website in new tabs” in the tab context menu",
-    "description": "Checkbox; the quoted text is the tab context menu item (tabMenuAllowSound)"
+    "message": "Show “Allow sound on this website” and “Allow sound in this container” in the tab context menu",
+    "description": "Checkbox; the quoted texts are shortened tab context menu items (tabMenuAllowSound, tabMenuAllowContainer)"
   },
   "exclusionsPrivateHint": {
     "message": "Turn on “In private windows” above to change this."
@@ -78,7 +133,7 @@
     "description": "Label of the input for a new exception"
   },
   "exclusionsEmpty": {
-    "message": "No websites added yet."
+    "message": "No exceptions added yet."
   },
   "exclusionPlaceholder": {
     "message": "example.com, *.example.com or localhost:3000"
@@ -93,15 +148,15 @@
   },
   "exclusionRemoveLabel": {
     "message": "Remove $1",
-    "description": "Accessible label; $1 is a website"
+    "description": "Accessible label; $1 is a website, or a container such as “Container 3”"
   },
-  "exclusionColumnWebsite": {
-    "message": "Website",
+  "exclusionColumnException": {
+    "message": "Website or container",
     "description": "Header of the exceptions table's sortable column"
   },
   "exclusionColumnNote": {
     "message": "Notes",
-    "description": "Accessible name of the exceptions table's narrow first column, whose icon tells whether a domain is plain ASCII or has letters from other alphabets"
+    "description": "Accessible name of the exceptions table's narrow first column, whose icon tells a container from a website, and whether a domain is plain ASCII or has letters from other alphabets"
   },
   "exclusionAsciiNote": {
     "message": "Written in plain ASCII, exactly as shown.",
@@ -110,6 +165,22 @@
   "exclusionIdnNote": {
     "message": "Written in ASCII as $1. Letters from other alphabets can look like Latin ones, so check that this is the address you meant.",
     "description": "Tooltip and accessible label of the icon next to a domain with non-ASCII letters; $1 is the domain's ASCII (punycode) form, such as xn--bcher-kva.de"
+  },
+  "exclusionsContainerIdSummary": {
+    "message": "Why containers are listed by number",
+    "description": "Clickable line under the exceptions table while it lists a container; opening it shows exclusionsContainerIdNote"
+  },
+  "exclusionsContainerIdNote": {
+    "message": "Containers are listed by the number in their cookie store ID, such as firefox-container-3. Showing a container's name, colour and icon needs the “contextualIdentities” permission. Firefox does not let extensions ask for it as an optional permission, and having it turns containers on in Firefox for everyone, so Mute Tabs does without it.",
+    "description": "Shown when exclusionsContainerIdSummary is opened. “cookie store ID” and “contextualIdentities” are Firefox's names for the container's ID and the permission"
+  },
+  "containerLabel": {
+    "message": "Container $1",
+    "description": "A Firefox container in the exceptions table; $1 is the number Firefox gave it. Its name is not available to the extension"
+  },
+  "containerNote": {
+    "message": "Firefox container $1. Extensions without access to containers see only their number, not their name.",
+    "description": "Tooltip and accessible label of the container icon in the exceptions table; $1 is its id, such as firefox-container-3"
   },
   "exclusionShowAscii": {
     "message": "Click to show the ASCII form",
@@ -121,14 +192,14 @@
   },
   "exclusionColumnRemove": {
     "message": "Remove",
-    "description": "Header of the column with each website's remove button"
+    "description": "Header of the column with each exception's remove button"
   },
   "exclusionsRemoveAll": {
-    "message": "Remove all websites"
+    "message": "Remove all exceptions"
   },
   "exclusionsRemoveAllQuestion": {
-    "message": "Remove all websites?",
-    "description": "Shown in place of the Remove all websites button, before the list is cleared"
+    "message": "Remove all websites and containers?",
+    "description": "Shown in place of the Remove all exceptions button, before the list is cleared"
   },
   "exclusionsRemoveAllConfirm": {
     "message": "Remove all"

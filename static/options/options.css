@@ -364,11 +364,18 @@ td {
 
 .website-table {
   table-layout: fixed;
+  /* Collapsed borders are drawn by the table, not by the cells, so they would scroll away from the sticky
+     header. Separate ones belong to the header cells and stay with them. */
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 .website-table th {
   position: sticky;
   top: 0;
+  /* Above row content that paints in its own layer, such as the faded check icon (opacity), which would
+     otherwise be drawn over the header as it scrolls under it. */
+  z-index: 1;
   padding: 0;
   font-weight: normal;
   text-align: start;
@@ -597,6 +604,22 @@ td {
 .hint {
   opacity: 0.8;
   margin: 0.5em 0;
+}
+
+/* A hint folded to one line, which opens on click; the text lines up under the summary's text, past its marker. */
+.more-info summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.more-info > p,
+.more-info > ul {
+  margin: 0.35em 0 0;
+  padding-inline-start: 1.1em;
+}
+
+.more-info > ul {
+  padding-inline-start: 2.6em;
 }
 
 /* A checkbox with its description lined up under the label text. */

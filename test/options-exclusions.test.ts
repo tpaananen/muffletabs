@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
 import { MessageId } from "../src/lib/messages.ts";
 import { ElementId, RowClass } from "../src/options/elements.ts";
 import { initExclusions } from "../src/options/exclusions.ts";
@@ -12,12 +13,13 @@ beforeEach(() => {
   window = loadOptionsPage();
 });
 
-async function start(stored: string[] = [], permissionOptions?: Parameters<typeof fakePermissions>[0]) {
+async function start(stored: string[] = [], permissionOptions?: Parameters<typeof fakePermissions>[0], containers?: string[]) {
   const settings = fakeStorage({ autoMuteExclusions: stored });
+  const local = fakeStorage(containers ? { [CONTAINER_EXCLUSIONS_KEY]: containers } : {});
   const permissions = fakePermissions(permissionOptions);
   const onStorageChanged = fakeStorageEvents();
-  await initExclusions({ settings, permissions, onStorageChanged, t: fakeT });
-  return { settings, permissions, onStorageChanged };
+  await initExclusions({ settings, local, permissions, onStorageChanged, t: fakeT });
+  return { settings, local, permissions, onStorageChanged };
 }
 
 const shownPatterns = () => [...byId(ElementId.ExclusionList).querySelectorAll(`.${RowClass.Pattern}`)].map((cell) => cell.textContent);
@@ -217,6 +219,63 @@ describe("options page: exceptions", () => {
     onStorageChanged.emit({ autoMuteExclusions: { newValue: ["z.example"] } }, "local");
     await settle();
     assert.deepEqual(shownPatterns(), ["a.example"]);
+  });
+
+  describe("containers", () => {
+    const containerNotes = () => [...byId(ElementId.ExclusionList).querySelectorAll<HTMLElement>(`.${RowClass.ContainerNote}`)];
+
+    it("lists containers by number after the websites, each with its id on a container icon", async () => {
+      await start(["a.example"], undefined, ["firefox-container-10", "firefox-container-2"]);
+      assert.deepEqual(shownPatterns(), ["a.example", `${MessageId.ContainerLabel}(2)`, `${MessageId.ContainerLabel}(10)`]);
+      assert.deepEqual(
+        containerNotes().map((note) => note.getAttribute("aria-label")),
+        [`${MessageId.ContainerNote}(firefox-container-2)`, `${MessageId.ContainerNote}(firefox-container-10)`],
+      );
+      assert.equal(removeButtons()[1]?.getAttribute("aria-label"), `${MessageId.ExclusionRemoveLabel}(${MessageId.ContainerLabel}(2))`);
+    });
+
+    it("explains the container numbers under the table only while a container is listed", async () => {
+      await start(["a.example"]);
+      assert.equal(byId(ElementId.ExclusionsContainerIdNote).hidden, true);
+      loadOptionsPage();
+      await start([], undefined, ["firefox-container-1"]);
+      assert.equal(byId(ElementId.ExclusionsContainerIdNote).hidden, false);
+    });
+
+    it("counts as an exception for the empty note and Remove all", async () => {
+      await start([], undefined, ["firefox-container-1"]);
+      assert.equal(byId(ElementId.ExclusionsEmpty).hidden, true);
+      assert.equal(byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll).disabled, false);
+    });
+
+    it("removes one container with its button", async () => {
+      const { local } = await start(["a.example"], undefined, ["firefox-container-1", "firefox-container-2"]);
+      await click(removeButtons()[1] as HTMLElement);
+      assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], ["firefox-container-2"]);
+      assert.deepEqual(shownPatterns(), ["a.example", `${MessageId.ContainerLabel}(2)`]);
+    });
+
+    it("Remove all clears websites and containers", async () => {
+      const { settings, local } = await start(["a.example"], undefined, ["firefox-container-1"]);
+      await click(byId(ElementId.ExclusionsRemoveAll));
+      await click(byId(ElementId.ExclusionsRemoveAllYes));
+      assert.deepEqual(settings.data.autoMuteExclusions, []);
+      assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], []);
+      assert.deepEqual(shownPatterns(), []);
+    });
+
+    it("follows a container added from the tab menu", async () => {
+      const { local, onStorageChanged } = await start();
+      await local.set({ [CONTAINER_EXCLUSIONS_KEY]: ["firefox-container-4"] });
+      onStorageChanged.emit({ [CONTAINER_EXCLUSIONS_KEY]: { newValue: ["firefox-container-4"] } }, "local");
+      await settle();
+      assert.deepEqual(shownPatterns(), [`${MessageId.ContainerLabel}(4)`]);
+    });
+
+    it("needs no tab access", async () => {
+      await start([], { has: false }, ["firefox-container-1"]);
+      assert.equal(byId(ElementId.TabAccess).hidden, true);
+    });
   });
 
   describe("tab access", () => {

@@ -22,12 +22,23 @@ unmute the active tab.
   stay muted, and while "mute all" is active exceptions wait until it is restored. Exceptions also apply in
   private windows unless you turn that off, "Except on localhost" included; the switch can be changed while
   private tabs are auto-muted.
+- **Container exceptions**: right-click a tab in a Firefox container (such as one from Multi-Account
+  Containers) and choose "Allow sound in this container in new tabs". New tabs in that container then stay
+  unmuted, whatever their address, and auto-muted tabs already open in it are unmuted. "Mute new tabs in this
+  container again" takes it back. Only the item that applies shows: elsewhere than macOS it follows the tab you
+  right-click, and on macOS, where Firefox cannot change a menu while it is open, it follows the active tab, so
+  on another tab it may show the item that does nothing there. Containers are listed in the exceptions table with
+  a container icon, by number ("Container 3"): their names need the `contextualIdentities` permission, which
+  Firefox does not allow as optional and which switches containers on for everyone, so the extension does not ask
+  for it. Container ids differ between Firefox profiles, so container exceptions are kept per device in
+  `storage.local` and not synced. A container you delete stays in the table until you remove it. Container
+  exceptions need no tab access, and like the website exceptions they wait while "mute all" is active.
 - **Tab menu**: right-click a tab and choose "Allow sound on this website in new tabs" to add its website
   to the exceptions. The item shows once tab access is allowed. It does nothing on a muted tab, on a page
   that is not a website, on a website that already has an exception, while auto-mute is off for the tab's
   kind of window, and on private tabs while the exceptions are off in private windows. A switch in the
-  website exceptions on the options page hides the item. On macOS that switch starts off, as Firefox's
-  native context menus there can leave dead copies of the item in the tab menu.
+  website exceptions on the options page hides it and the container items. On macOS that switch starts off, as
+  Firefox's native context menus there can leave dead copies of the items in the tab menu.
 - **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.
 - **Toggle all tabs**: `Alt+Shift+K` once keyboard shortcuts are turned on, or the toolbar button. The first press mutes every
   unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
@@ -44,7 +55,8 @@ Shortcuts can be changed on the extension's options page, or under
 *about:addons → ⚙ → Manage Extension Shortcuts*. The options page records the key as your keyboard layout
 types it, and refuses a shortcut the other command already uses.
 
-Settings are kept in `storage.sync`, so they follow Firefox Sync when it is on. Texts are in
+Settings are kept in `storage.sync`, so they follow Firefox Sync when it is on; container exceptions are the
+exception, see above. Texts are in
 `static/_locales/`; English is the only translation so far.
 
 Supports Firefox 153 ESR and newer. The extension needs only the `storage` and `menus` permissions, neither of which shows a prompt. Adding the first
@@ -67,7 +79,7 @@ The choice syncs with the other settings. Automatic is worked out on each device
 
 Classic:
 
-![Mute Tabs options page in the Classic look: auto-mute switches for normal and private windows, the website exceptions with the localhost and tab menu options and a table of websites with an icon telling whether each address is plain ASCII or has letters from other alphabets, the keyboard shortcuts with their on/off switch, and the Appearance choices](docs/screenshots/options-light.png)
+![Mute Tabs options page in the Classic look: auto-mute switches for normal and private windows, the website and container exceptions with folded instructions, the localhost and tab menu options, and a table of websites and containers whose icons tell a container from a website and whether an address is plain ASCII or has letters from other alphabets, the keyboard shortcuts with their on/off switch, and the Appearance choices](docs/screenshots/options-light.png)
 
 Nova:
 

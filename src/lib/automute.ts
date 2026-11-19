@@ -1,3 +1,4 @@
+import { getContainerExclusions } from "./container-exclusions.ts";
 import { isExcluded, isLocalUrl } from "./exclusions.ts";
 import { isGlobalMuteActive } from "./global-mute.ts";
 import { DEFAULT_SETTINGS, getSettings, type Settings, type StorageArea } from "./settings.ts";
@@ -11,16 +12,20 @@ export interface TabMuteState {
 export interface NewTab extends TabMuteState {
   id?: number;
   url?: string;
+  /** The tab's container, reported without any permission. */
+  cookieStoreId?: string;
 }
 
 export interface AutoMuteDeps {
   tabs: {
     update(tabId: number, updateProperties: { muted: boolean }): Promise<unknown>;
     /** The address is only reported with the optional "tabs" permission. */
-    get(tabId: number): Promise<{ url?: string; incognito: boolean }>;
+    get(tabId: number): Promise<{ url?: string; incognito: boolean; cookieStoreId?: string }>;
   };
   /** Where settings live (storage.sync). */
   settings: StorageArea;
+  /** Where the container exceptions live (storage.local), see container-exclusions.ts. */
+  local: StorageArea;
   session: StorageArea;
 }
 
@@ -32,17 +37,35 @@ export function shouldAutoMute(tab: TabMuteState, settings: Pick<Settings, "auto
   return tab.incognito ? settings.autoMutePrivate : settings.autoMuteNormal;
 }
 
+/** Where a tab is: its address, its kind of window and its container. */
+export interface TabPlace {
+  url?: string | undefined;
+  incognito: boolean;
+  cookieStoreId?: string | undefined;
+}
+
 /**
- * True when auto-mute does not apply at an address: it matches an exclusion, or it is local while localhost
- * is excepted. None of this applies in a private window while exclusions are off there.
+ * True when auto-mute does not apply to a tab: its address matches an exclusion, or is local while localhost is
+ * excepted, or its container is excepted. None of this applies in a private window while exclusions are off
+ * there; containers do not exist in private windows.
  */
 export function isAutoMuteLifted(
-  url: string | undefined,
-  incognito: boolean,
+  tab: TabPlace,
   settings: Pick<Settings, "autoMuteExclusions" | "autoMuteExclusionsPrivate" | "autoMuteExclusionsLocalhost">,
+  containers: readonly string[] = [],
 ): boolean {
+  const { url, incognito, cookieStoreId } = tab;
   if (incognito && !settings.autoMuteExclusionsPrivate) return false;
+  if (cookieStoreId !== undefined && containers.includes(cookieStoreId)) return true;
   return (settings.autoMuteExclusionsLocalhost && isLocalUrl(url)) || isExcluded(url, settings.autoMuteExclusions);
+}
+
+/** The container exceptions, or none when they cannot be read: the tab is then muted, as with the defaults. */
+function readContainers(deps: AutoMuteDeps): Promise<string[]> {
+  return getContainerExclusions(deps.local).catch((error: unknown) => {
+    console.error("[mutetabs] read container exceptions:", error);
+    return [];
+  });
 }
 
 /**
@@ -59,7 +82,8 @@ export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
       return DEFAULT_SETTINGS;
     });
     if (!shouldAutoMute(tab, settings)) return;
-    if (isAutoMuteLifted(tab.url, tab.incognito, settings) && !(await isGlobalMuteActive(deps.session))) return;
+    const containers = await readContainers(deps);
+    if (isAutoMuteLifted(tab, settings, containers) && !(await isGlobalMuteActive(deps.session))) return;
     await deps.tabs.update(tab.id, { muted: true });
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
     await writeTabIds(deps.session, TrackedList.AutoMuted, [...tracked, tab.id]);
@@ -67,12 +91,12 @@ export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
 }
 
 /** Unmutes an auto-muted tab that has reached an excluded website, unless "mute all" is active. */
-export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string, incognito: boolean): Promise<void> {
+export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, tab: TabPlace): Promise<void> {
   return enqueue(async () => {
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
     if (!tracked.includes(tabId)) return;
-    const settings = await getSettings(deps.settings);
-    if (!isAutoMuteLifted(url, incognito, settings)) return;
+    const [settings, containers] = await Promise.all([getSettings(deps.settings), getContainerExclusions(deps.local)]);
+    if (!isAutoMuteLifted(tab, settings, containers)) return;
     if (await isGlobalMuteActive(deps.session)) return;
     await writeTabIds(
       deps.session,
@@ -84,8 +108,9 @@ export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, url: string,
 }
 
 /**
- * Unmutes every auto-muted tab that is already on an excluded website. Run when the exclusions, their
- * private-window or localhost switch, or the "tabs" permission change, and after "mute all" is restored.
+ * Unmutes every auto-muted tab that is already on an excluded website or in an excepted container. Run when
+ * the exclusions, their private-window or localhost switch, the container exceptions or the "tabs" permission
+ * change, and after "mute all" is restored.
  * Tabs that have closed are dropped from the list.
  */
 export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
@@ -93,7 +118,7 @@ export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
     if (await isGlobalMuteActive(deps.session)) return;
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
     if (tracked.length === 0) return;
-    const settings = await getSettings(deps.settings);
+    const [settings, containers] = await Promise.all([getSettings(deps.settings), getContainerExclusions(deps.local)]);
 
     const tabs = await Promise.allSettled(tracked.map((id) => deps.tabs.get(id)));
     const keep: number[] = [];
@@ -101,8 +126,7 @@ export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
     tracked.forEach((id, i) => {
       const result = tabs[i];
       if (result?.status !== "fulfilled") return;
-      const { url, incognito } = result.value;
-      (isAutoMuteLifted(url, incognito, settings) ? unmute : keep).push(id);
+      (isAutoMuteLifted(result.value, settings, containers) ? unmute : keep).push(id);
     });
 
     if (keep.length !== tracked.length) {

@@ -23,7 +23,7 @@ const { permissions, runtime } = browser;
 
 const tabAccessDeps: TabAccessDeps = { settings, permissions };
 const autoMuteDeps: AutoMuteDeps = { settings, onStorageChanged, permissions, extension: browser.extension, t };
-const exclusionsDeps: ExclusionsDeps = { settings, onStorageChanged, permissions, t };
+const exclusionsDeps: ExclusionsDeps = { settings, local: browser.storage.local, onStorageChanged, permissions, t };
 const lookDeps: LookDeps = { look: browser.storage.sync, onStorageChanged, runtime, cache: lookCache, t };
 const shortcutsDeps: ShortcutsDeps = {
   commands: browser.commands,

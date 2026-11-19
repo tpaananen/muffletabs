@@ -3,12 +3,21 @@
 import { type AutoMuteDeps, autoMuteNewTab, recheckExclusions } from "./lib/automute.ts";
 import { type BadgeDeps, refreshBadge } from "./lib/badge.ts";
 import { Command } from "./lib/commands.ts";
+import { CONTAINER_EXCLUSIONS_AREA, CONTAINER_EXCLUSIONS_KEY } from "./lib/container-exclusions.ts";
 import { type GlobalMuteDeps, ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
 import { MessageId } from "./lib/messages.ts";
 import { getSettings, migrateSettings, platformDefaults, SETTINGS_AREA, SettingKey } from "./lib/settings.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "./lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "./lib/tab-events.ts";
-import { addTabSiteException, TAB_MENU_ID } from "./lib/tab-menu.ts";
+import {
+  addTabSiteException,
+  CONTAINER_ALLOW_MENU_ID,
+  CONTAINER_MUTE_MENU_ID,
+  containerMenuVisibility,
+  handleContainerMenuClick,
+  TAB_MENU_ID,
+  tabContainerMenuItem,
+} from "./lib/tab-menu.ts";
 import { forgetTab } from "./lib/tracked-tabs.ts";
 
 const globalMuteDeps: GlobalMuteDeps = {
@@ -19,6 +28,7 @@ const globalMuteDeps: GlobalMuteDeps = {
 const autoMuteDeps: AutoMuteDeps = {
   tabs: browser.tabs,
   settings: browser.storage.sync,
+  local: browser.storage.local,
   session: browser.storage.session,
 };
 
@@ -55,44 +65,82 @@ function toggleAllTabs(): void {
   toggleGlobalMute(globalMuteDeps).then(showToggleResult).catch(logError("toggle all tabs"));
 }
 
+/** The tab menu items and their titles. */
+const MENU_TITLES = {
+  [TAB_MENU_ID]: MessageId.TabMenuAllowSound,
+  [CONTAINER_ALLOW_MENU_ID]: MessageId.TabMenuAllowContainer,
+  [CONTAINER_MUTE_MENU_ID]: MessageId.TabMenuMuteContainer,
+} as const;
+
+/** The settings with this platform's defaults (the tab menu starts off on macOS), and whether it is macOS. */
+async function getMenuSettings() {
+  const { os } = await browser.runtime.getPlatformInfo();
+  return { settings: await getSettings(browser.storage.sync, platformDefaults(os)), isMac: os === "mac" };
+}
+
+async function activeTab(): Promise<browser.tabs.Tab | undefined> {
+  return (await browser.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+}
+
+/** Which container item shows for a tab, by default the active one; neither while the tab menu setting is off. */
+async function containerItemsVisibility(tab?: browser.tabs.Tab): Promise<Record<string, boolean>> {
+  const [{ settings }, target] = await Promise.all([getMenuSettings(), tab ?? activeTab()]);
+  return containerMenuVisibility(await tabContainerMenuItem(settings, browser.storage.local, target ?? {}));
+}
+
 /**
- * Creates the tab menu item, or updates it when Firefox kept it from before. It never changes while a menu
- * is open: redrawing an open menu with menus.refresh() leaves a second copy of the item in macOS's native
- * menus. So it shows on every tab and does nothing where it does not apply, see addTabSiteException().
+ * Every item's visibility. The website item shows while its setting is on (off by default on macOS) and tab
+ * access is allowed: without it a tab's address is unknown. The container items need no permission and follow
+ * the same setting; between menus they follow the active tab, see containerItemsVisibility().
+ */
+async function menuVisibility(): Promise<Record<string, boolean>> {
+  const [{ settings }, hasTabs, containerItems] = await Promise.all([
+    getMenuSettings(),
+    browser.permissions.contains({ permissions: ["tabs"] }),
+    containerItemsVisibility(),
+  ]);
+  return { [TAB_MENU_ID]: settings.tabMenu && hasTabs, ...containerItems };
+}
+
+async function updateItems(visibility: Record<string, boolean>): Promise<void> {
+  await Promise.all(Object.entries(visibility).map(([id, visible]) => browser.menus.update(id, { visible })));
+}
+
+/**
+ * Creates the tab menu items, or updates them when Firefox kept them from before. On macOS they never change
+ * while a menu is open: redrawing an open menu with menus.refresh() leaves a second copy of an item in macOS's
+ * native menus. So there the website item shows on every tab and does nothing where it does not apply, see
+ * addTabSiteException(), and the container items follow the active tab, see followActiveTab().
  *
- * The item is not removed and created again, to change the native menu as little as possible. Dead copies of
- * the item can still pile up in the tab menu: that is a Firefox bug in macOS's native context menus, which
+ * The items are not removed and created again, to change the native menu as little as possible. Dead copies of
+ * an item can still pile up in the tab menu: that is a Firefox bug in macOS's native context menus, which
  * does not happen with widget.macos.native-context-menus set to false.
  */
 function createTabMenu(): void {
-  isTabMenuWanted()
-    .then((visible) => {
-      const title = browser.i18n.getMessage(MessageId.TabMenuAllowSound);
-      browser.menus.create({ id: TAB_MENU_ID, contexts: ["tab"], title, visible }, () => {
-        if (!browser.runtime.lastError) return;
-        browser.menus.update(TAB_MENU_ID, { contexts: ["tab"], title, visible }).catch(logError("update tab menu"));
-      });
+  menuVisibility()
+    .then((visibility) => {
+      for (const [id, name] of Object.entries(MENU_TITLES)) {
+        const properties = { contexts: ["tab" as const], title: browser.i18n.getMessage(name), visible: visibility[id] ?? false };
+        browser.menus.create({ id, ...properties }, () => {
+          if (!browser.runtime.lastError) return;
+          browser.menus.update(id, properties).catch(logError("update tab menu"));
+        });
+      }
     })
     .catch(logError("create tab menu"));
 }
 
-/**
- * The item is shown while its setting is on (off by default on macOS) and tab access is allowed: without it a
- * tab's address is unknown.
- */
-async function isTabMenuWanted(): Promise<boolean> {
-  const { os } = await browser.runtime.getPlatformInfo();
-  const [settings, hasTabs] = await Promise.all([
-    getSettings(browser.storage.sync, platformDefaults(os)),
-    browser.permissions.contains({ permissions: ["tabs"] }),
-  ]);
-  return settings.tabMenu && hasTabs;
+function updateTabMenu(): void {
+  menuVisibility().then(updateItems).catch(logError("update tab menu"));
 }
 
-function updateTabMenu(): void {
-  isTabMenuWanted()
-    .then((visible) => browser.menus.update(TAB_MENU_ID, { visible }))
-    .catch(logError("update tab menu"));
+/** macOS: sets the container items for the active tab ahead of time, as an open menu cannot change there. */
+function followActiveTab(): void {
+  getMenuSettings()
+    .then(async ({ isMac }) => {
+      if (isMac) await updateItems(await containerItemsVisibility());
+    })
+    .catch(logError("update container menu"));
 }
 
 browser.runtime.onStartup.addListener(createTabMenu);
@@ -128,9 +176,30 @@ browser.commands.onCommand.addListener((command: string, tab?: browser.tabs.Tab)
 browser.action.onClicked.addListener(toggleAllTabs);
 
 browser.menus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== TAB_MENU_ID || !tab) return;
-  addTabSiteException(browser.storage.sync, tab).catch(logError("add tab website"));
+  if (!tab) return;
+  if (info.menuItemId === TAB_MENU_ID) {
+    addTabSiteException(browser.storage.sync, tab).catch(logError("add tab website"));
+  } else if (info.menuItemId === CONTAINER_ALLOW_MENU_ID || info.menuItemId === CONTAINER_MUTE_MENU_ID) {
+    getMenuSettings()
+      .then(({ settings }) => handleContainerMenuClick(settings, browser.storage.local, info.menuItemId, tab))
+      .catch(logError("change container exception"));
+  }
 });
+
+// Elsewhere than macOS, show the container item for the right-clicked tab, which need not be the active one.
+browser.menus.onShown.addListener((info, tab) => {
+  if (!info.contexts.includes("tab") || !tab) return;
+  getMenuSettings()
+    .then(async ({ isMac }) => {
+      if (isMac) return;
+      await updateItems(await containerItemsVisibility(tab));
+      await browser.menus.refresh();
+    })
+    .catch(logError("show container menu"));
+});
+
+browser.tabs.onActivated.addListener(followActiveTab);
+browser.windows.onFocusChanged.addListener(followActiveTab);
 
 browser.tabs.onRemoved.addListener((tabId) => {
   forgetTab(browser.storage.session, tabId)
@@ -154,7 +223,11 @@ browser.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === SETTINGS_AREA && RECHECK_KEYS.some((key) => key in changes)) {
     recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
   }
-  if (areaName === SETTINGS_AREA && SettingKey.TabMenu in changes) {
+  if (areaName === SETTINGS_AREA && (SettingKey.TabMenu in changes || SettingKey.AutoMuteNormal in changes)) {
+    updateTabMenu();
+  }
+  if (areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes) {
+    recheckExclusions(autoMuteDeps).catch(logError("apply container exceptions"));
     updateTabMenu();
   }
 });
