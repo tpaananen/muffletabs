@@ -73,11 +73,13 @@ export function isAutoMuteLifted(
 }
 
 /** The container exceptions, or none when they cannot be read: the tab is then muted, as with the defaults. */
-function readContainers(deps: AutoMuteDeps): Promise<string[]> {
-  return getContainerExclusions(deps.local).catch((error: unknown) => {
+async function readContainers(deps: AutoMuteDeps): Promise<string[]> {
+  try {
+    return await getContainerExclusions(deps.local);
+  } catch (error) {
     console.error("[mutetabs] read container exceptions:", error);
     return [];
-  });
+  }
 }
 
 /**
@@ -130,20 +132,29 @@ export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
     if (await isGlobalMuteActive(deps.session)) return;
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
     if (tracked.length === 0) return;
-    const [settings, containers] = await Promise.all([getSettings(deps.settings), getContainerExclusions(deps.local)]);
 
-    const tabs = await Promise.allSettled(tracked.map((id) => deps.tabs.get(id)));
-    const keep: number[] = [];
-    const unmute: number[] = [];
-    tracked.forEach((id, i) => {
-      const result = tabs[i];
-      if (result?.status !== "fulfilled") return;
-      (isAutoMuteLifted(result.value, settings, containers) ? unmute : keep).push(id);
-    });
-
-    if (keep.length !== tracked.length) {
-      await writeTabIds(deps.session, TrackedList.AutoMuted, keep);
-    }
+    const { keep, unmute } = await partitionByExclusion(deps, tracked);
+    if (keep.length !== tracked.length) await writeTabIds(deps.session, TrackedList.AutoMuted, keep);
     await Promise.allSettled(unmute.map((id) => deps.tabs.update(id, { muted: false })));
   });
+}
+
+/**
+ * Splits tracked tab ids into those that stay auto-muted and those that now
+ * are on an excluded website or in an excepted container. Closed tabs are in neither.
+ */
+async function partitionByExclusion(deps: AutoMuteDeps, tracked: number[]): Promise<{ keep: number[]; unmute: number[] }> {
+  const [settings, containers, tabs] = await Promise.all([
+    getSettings(deps.settings),
+    getContainerExclusions(deps.local),
+    Promise.allSettled(tracked.map((id) => deps.tabs.get(id))),
+  ]);
+  const keep: number[] = [];
+  const unmute: number[] = [];
+  tracked.forEach((id, i) => {
+    const result = tabs[i];
+    if (result?.status !== "fulfilled") return;
+    (isAutoMuteLifted(result.value, settings, containers) ? unmute : keep).push(id);
+  });
+  return { keep, unmute };
 }

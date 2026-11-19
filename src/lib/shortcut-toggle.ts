@@ -48,6 +48,41 @@ export async function readSavedShortcuts(local: StorageArea): Promise<Record<str
   return Object.fromEntries(Object.entries(stored).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
 }
 
+type NamedCommand = CommandShortcut & { name: string };
+
+async function readNamedCommands(deps: ShortcutToggleDeps): Promise<NamedCommand[]> {
+  return (await deps.commands.getAll()).filter((c): c is NamedCommand => !!c.name);
+}
+
+/** Gives each command without a shortcut back the one saved for it. */
+async function restoreShortcuts(deps: ShortcutToggleDeps, commands: NamedCommand[]): Promise<void> {
+  const saved = await readSavedShortcuts(deps.local);
+  await deps.local.set({ [ShortcutStorageKey.Enabled]: true, [ShortcutStorageKey.Saved]: {} });
+  for (const { name, shortcut } of commands) {
+    const restore = saved[name];
+    if (!shortcut && restore) await deps.commands.update({ name, shortcut: restore });
+  }
+}
+
+/** Saves every command's shortcut, then clears the ones that have one. */
+async function clearShortcuts(deps: ShortcutToggleDeps, commands: NamedCommand[]): Promise<void> {
+  // Saved before clearing, so nothing is lost if clearing fails halfway.
+  const saved = Object.fromEntries(commands.map(({ name, shortcut }) => [name, shortcut ?? ""]));
+  await deps.local.set({ [ShortcutStorageKey.Enabled]: false, [ShortcutStorageKey.Saved]: saved });
+  for (const { name, shortcut } of commands) {
+    if (shortcut) await deps.commands.update({ name, shortcut: "" });
+  }
+}
+
+async function applyShortcutsEnabled(deps: ShortcutToggleDeps, enabled: boolean): Promise<void> {
+  // Compared raw: a missing value is neither on nor off, so the first "off" still applies.
+  const stored = await deps.local.get(ShortcutStorageKey.Enabled);
+  if (stored[ShortcutStorageKey.Enabled] === enabled) return;
+  const commands = await readNamedCommands(deps);
+  if (enabled) await restoreShortcuts(deps, commands);
+  else await clearShortcuts(deps, commands);
+}
+
 /**
  * Off: saves every command's shortcut, then clears it in Firefox. On: gives
  * each command without a shortcut back the saved one. A command that got a
@@ -55,28 +90,7 @@ export async function readSavedShortcuts(local: StorageArea): Promise<Record<str
  * Does nothing when shortcuts already are in the requested state.
  */
 export function setShortcutsEnabled(deps: ShortcutToggleDeps, enabled: boolean): Promise<void> {
-  return enqueue(async () => {
-    const stored = await deps.local.get(ShortcutStorageKey.Enabled);
-    if (stored[ShortcutStorageKey.Enabled] === enabled) return;
-    const commands = (await deps.commands.getAll()).filter((c): c is CommandShortcut & { name: string } => !!c.name);
-
-    if (enabled) {
-      const saved = await readSavedShortcuts(deps.local);
-      await deps.local.set({ [ShortcutStorageKey.Enabled]: true, [ShortcutStorageKey.Saved]: {} });
-      for (const { name, shortcut } of commands) {
-        const restore = saved[name];
-        if (!shortcut && restore) await deps.commands.update({ name, shortcut: restore });
-      }
-      return;
-    }
-
-    // Saved before clearing, so nothing is lost if clearing fails halfway.
-    const saved = Object.fromEntries(commands.map(({ name, shortcut }) => [name, shortcut ?? ""]));
-    await deps.local.set({ [ShortcutStorageKey.Enabled]: false, [ShortcutStorageKey.Saved]: saved });
-    for (const { name, shortcut } of commands) {
-      if (shortcut) await deps.commands.update({ name, shortcut: "" });
-    }
-  });
+  return enqueue(() => applyShortcutsEnabled(deps, enabled));
 }
 
 /**
