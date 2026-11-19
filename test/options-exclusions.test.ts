@@ -64,6 +64,47 @@ describe("options page: exceptions", () => {
     assert.equal(note?.title, `${MessageId.ExclusionIdnNote}(xn--bcher-kva.example)`);
   });
 
+  describe("internationalised domain toggle", () => {
+    const toggles = () => [...byId(ElementId.ExclusionList).querySelectorAll<HTMLButtonElement>(`.${RowClass.PatternToggle}`)];
+    const removeLabels = () => removeButtons().map((button) => button.getAttribute("aria-label"));
+
+    it("is offered only for internationalised domains", async () => {
+      await start(["a.example", "xn--bcher-kva.example"]);
+      const [toggle, ...rest] = toggles();
+      assert.equal(rest.length, 0);
+      assert.equal(toggle?.hidden, false);
+      assert.equal(toggle?.textContent, "bücher.example");
+      assert.equal(toggle?.getAttribute("aria-pressed"), "false");
+      assert.equal(toggle?.title, MessageId.ExclusionShowAscii);
+    });
+
+    it("switches between Unicode and the ASCII form on click", async () => {
+      await start(["xn--bcher-kva.example"]);
+      const [toggle] = toggles();
+      assert.ok(toggle);
+      await click(toggle);
+      assert.deepEqual(shownPatterns(), ["xn--bcher-kva.example"]);
+      assert.equal(toggle.getAttribute("aria-pressed"), "true");
+      assert.equal(toggle.title, MessageId.ExclusionShowUnicode);
+      await click(toggle);
+      assert.deepEqual(shownPatterns(), ["bücher.example"]);
+      assert.equal(toggle.getAttribute("aria-pressed"), "false");
+    });
+
+    it("keeps each row in place, also after a re-render", async () => {
+      await start(["xn--bcher-kva.example", "c.example", "a.example"]);
+      const before = removeLabels();
+      const [toggle] = toggles();
+      assert.ok(toggle);
+      await click(toggle);
+      assert.deepEqual(removeLabels(), before);
+      assert.deepEqual(shownPatterns(), ["a.example", "xn--bcher-kva.example", "c.example"]);
+      await submit("b.example");
+      assert.deepEqual(shownPatterns(), ["a.example", "b.example", "xn--bcher-kva.example", "c.example"]);
+      assert.equal(toggles()[0]?.getAttribute("aria-pressed"), "true");
+    });
+  });
+
   it("enables Add only while the field has text", async () => {
     await start();
     const add = byId<HTMLButtonElement>(ElementId.ExclusionAdd);

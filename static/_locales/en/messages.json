@@ -111,6 +111,14 @@
     "message": "Written in ASCII as $1. Letters from other alphabets can look like Latin ones, so check that this is the address you meant.",
     "description": "Tooltip and accessible label of the icon next to a domain with non-ASCII letters; $1 is the domain's ASCII (punycode) form, such as xn--bcher-kva.de"
   },
+  "exclusionShowAscii": {
+    "message": "Click to show the ASCII form",
+    "description": "Tooltip of a domain with non-ASCII letters while it is shown as written; clicking shows its ASCII (punycode) form"
+  },
+  "exclusionShowUnicode": {
+    "message": "Click to show the domain as written",
+    "description": "Tooltip of a domain with non-ASCII letters while its ASCII (punycode) form is shown; clicking shows it as written again"
+  },
   "exclusionColumnRemove": {
     "message": "Remove",
     "description": "Header of the column with each website's remove button"

@@ -15,13 +15,14 @@ const PATTERN_MAX_LENGTH = 56;
 /**
  * Shows a pattern on one line, as `display`. A long one loses its middle, so
  * its start and end stay readable; the full pattern is in the tooltip and for
- * screen readers.
+ * screen readers. Returns whether it was shortened.
  */
-function showPattern(element: HTMLElement, display: string): void {
+function showPattern(element: HTMLElement, display: string): boolean {
   const short = shortenMiddle(display, PATTERN_MAX_LENGTH);
   if (short === display) {
     element.textContent = display;
-    return;
+    element.removeAttribute("title");
+    return false;
   }
   const visible = document.createElement("span");
   visible.textContent = short;
@@ -31,6 +32,30 @@ function showPattern(element: HTMLElement, display: string): void {
   full.className = VISUALLY_HIDDEN_CLASS;
   element.replaceChildren(visible, full);
   element.title = display;
+  return true;
+}
+
+/**
+ * Makes an internationalised domain a button that switches it between Unicode
+ * and its stored ASCII form. Only the row changes, so it keeps its place and
+ * focus; `asciiShown` remembers the choice across re-renders.
+ */
+function showIdnToggle(cell: HTMLElement, pattern: string, display: string, asciiShown: Set<string>, t: Translate): void {
+  const toggle = select<HTMLButtonElement>(cell, `.${RowClass.PatternToggle}`);
+  const render = () => {
+    const ascii = asciiShown.has(pattern);
+    const shown = ascii ? pattern : display;
+    const hint = t(ascii ? MessageId.ExclusionShowUnicode : MessageId.ExclusionShowAscii);
+    toggle.title = showPattern(toggle, shown) ? `${shown}\n${hint}` : hint;
+    toggle.setAttribute("aria-pressed", String(ascii));
+  };
+  toggle.addEventListener("click", () => {
+    if (!asciiShown.delete(pattern)) asciiShown.add(pattern);
+    render();
+  });
+  render();
+  toggle.hidden = false;
+  cell.replaceChildren(toggle);
 }
 
 /**
@@ -58,6 +83,8 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
   // Edits run one at a time, so two quick clicks cannot both start from the same
   // list and the second write cannot bring back what the first removed.
   const enqueueEdit = createQueue();
+  /** Internationalised domains the user switched to their ASCII form, by stored pattern. */
+  const asciiShown = new Set<string>();
 
   const editExclusions = (change: (current: string[]) => string[]): Promise<void> =>
     enqueueEdit(async () => {
@@ -78,11 +105,19 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
 
     byId(ElementId.ExclusionSortHeader).setAttribute("aria-sort", exclusionSort);
     list.replaceChildren();
+    for (const shown of asciiShown) {
+      if (!patterns.includes(shown)) asciiShown.delete(shown);
+    }
     for (const pattern of sortExclusions(patterns, exclusionSort)) {
       const row = template.content.cloneNode(true) as DocumentFragment;
       const display = toUnicodeHost(pattern);
       showDomainNote(row, pattern, display, t);
-      showPattern(select<HTMLElement>(row, `.${RowClass.Pattern}`), display);
+      const cell = select<HTMLElement>(row, `.${RowClass.Pattern}`);
+      if (display === pattern) {
+        showPattern(cell, display);
+      } else {
+        showIdnToggle(cell, pattern, display, asciiShown, t);
+      }
       const remove = select<HTMLButtonElement>(row, `.${RowClass.Remove}`);
       remove.setAttribute("aria-label", t(MessageId.ExclusionRemoveLabel, display));
       remove.title = remove.getAttribute("aria-label") ?? "";

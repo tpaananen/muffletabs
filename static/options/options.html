@@ -143,7 +143,10 @@
             <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.25v4" /><circle class="dot" cx="8" cy="4.9" r="0.9" /></svg>
           </span>
         </td>
-        <td class="pattern"></td>
+        <td class="pattern">
+          <!-- Shown only for an internationalised domain: switches it between Unicode and its ASCII form, see showIdnToggle(). -->
+          <button type="button" class="pattern-toggle ghost-button" aria-pressed="false" hidden></button>
+        </td>
         <td class="remove-column">
           <!-- Its label and tooltip name the website, see renderExclusions(). -->
           <button type="button" class="remove icon-button ghost-button">

@@ -506,6 +506,19 @@ td {
   background: var(--button-active);
 }
 
+/* An internationalised domain reads as plain text; pointing at it shows it can be clicked. */
+.pattern-toggle {
+  font: inherit;
+  padding: 0.1em 0.3em;
+  margin-inline: -0.3em;
+  text-align: start;
+}
+
+/* The ASCII form, monospaced so look-alike letters and digits are easier to tell apart. */
+.pattern-toggle[aria-pressed="true"] {
+  font-family: ui-monospace, monospace;
+}
+
 #exclusionsEmpty {
   margin: 0;
   padding: 0.6em;
