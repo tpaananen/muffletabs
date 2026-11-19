@@ -5,6 +5,7 @@ import {
   CONTAINER_EXCLUSIONS_KEY,
   ContainerMenuItem,
   clearContainerExclusions,
+  containerExclusionsChanged,
   containerMenuItem,
   containerNumber,
   getContainerExclusions,
@@ -106,5 +107,16 @@ describe("containerMenuItem", () => {
 
   it("offers nothing while auto-mute is off in normal windows", () => {
     assert.equal(containerMenuItem("firefox-container-2", listed, { ...DEFAULT_SETTINGS, autoMuteNormal: false }), ContainerMenuItem.None);
+  });
+});
+
+describe("containerExclusionsChanged", () => {
+  it("sees a change of the list in storage.local", () => {
+    assert.equal(containerExclusionsChanged({ [CONTAINER_EXCLUSIONS_KEY]: {} }, "local"), true);
+  });
+
+  it("ignores other storages and keys", () => {
+    assert.equal(containerExclusionsChanged({ [CONTAINER_EXCLUSIONS_KEY]: {} }, "sync"), false);
+    assert.equal(containerExclusionsChanged({ other: {} }, "local"), false);
   });
 });

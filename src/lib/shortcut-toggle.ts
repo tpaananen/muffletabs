@@ -18,7 +18,12 @@ export const ShortcutStorageKey = {
 } as const;
 
 /** The storage.onChanged area name of the storage above. */
-export const SHORTCUTS_AREA = "local";
+const SHORTCUTS_AREA = "local";
+
+/** Whether a storage.onChanged event changed the switch or the kept shortcuts. */
+export function shortcutStorageChanged(changes: Record<string, unknown>, areaName: string): boolean {
+  return areaName === SHORTCUTS_AREA && Object.values(ShortcutStorageKey).some((key) => key in changes);
+}
 
 export interface ShortcutToggleDeps {
   commands: {

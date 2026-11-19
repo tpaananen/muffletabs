@@ -1,11 +1,5 @@
 import { MessageId } from "../lib/messages.ts";
-import {
-  areShortcutsEnabled,
-  readSavedShortcuts,
-  SHORTCUTS_AREA,
-  ShortcutStorageKey,
-  setShortcutsEnabled,
-} from "../lib/shortcut-toggle.ts";
+import { areShortcutsEnabled, readSavedShortcuts, setShortcutsEnabled, shortcutStorageChanged } from "../lib/shortcut-toggle.ts";
 import type { ShortcutsDeps } from "./deps.ts";
 import { byId, errorMessage, showError } from "./dom.ts";
 import { ElementId } from "./elements.ts";
@@ -48,7 +42,7 @@ export function initShortcuts(deps: ShortcutsDeps, platform: Platform): Promise<
   // Follow changes made in another options page or in Add-ons Manager.
   deps.commands.onChanged.addListener(() => void renderShortcuts(deps, platform).catch(console.error));
   deps.onStorageChanged.addListener((changes, areaName) => {
-    if (areaName === SHORTCUTS_AREA && Object.values(ShortcutStorageKey).some((key) => key in changes)) {
+    if (shortcutStorageChanged(changes, areaName)) {
       renderShortcuts(deps, platform).catch(console.error);
     }
   });

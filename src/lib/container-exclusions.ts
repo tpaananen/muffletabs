@@ -14,7 +14,12 @@ import type { Settings, StorageArea } from "./settings.ts";
 export const CONTAINER_EXCLUSIONS_KEY = "containerExclusions";
 
 /** The storage.onChanged area name of the storage that holds the list. */
-export const CONTAINER_EXCLUSIONS_AREA = "local";
+const CONTAINER_EXCLUSIONS_AREA = "local";
+
+/** Whether a storage.onChanged event changed the list. */
+export function containerExclusionsChanged(changes: Record<string, unknown>, areaName: string): boolean {
+  return areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes;
+}
 
 const CONTAINER_ID = /^firefox-container-([1-9]\d*)$/;
 

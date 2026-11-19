@@ -3,7 +3,7 @@
 import { type AutoMuteDeps, autoMuteNewTab, recheckExclusions } from "./lib/automute.ts";
 import { type BadgeDeps, refreshBadge } from "./lib/badge.ts";
 import { Command } from "./lib/commands.ts";
-import { CONTAINER_EXCLUSIONS_AREA, CONTAINER_EXCLUSIONS_KEY } from "./lib/container-exclusions.ts";
+import { containerExclusionsChanged } from "./lib/container-exclusions.ts";
 import { type GlobalMuteDeps, ToggleResult, toggleGlobalMute } from "./lib/global-mute.ts";
 import { MessageId } from "./lib/messages.ts";
 import { getSettings, migrateSettings, platformDefaults, SettingKey } from "./lib/settings.ts";
@@ -227,14 +227,11 @@ const RECHECK_KEYS = [SettingKey.AutoMuteExclusions, SettingKey.AutoMuteExclusio
 
 // Apply new exclusions, their switches, or newly readable addresses, to tabs that are already open.
 browser.storage.onChanged.addListener((changes, areaName) => {
-  if (settingsChanged(changes, areaName, RECHECK_KEYS)) {
+  const containers = containerExclusionsChanged(changes, areaName);
+  if (containers || settingsChanged(changes, areaName, RECHECK_KEYS)) {
     recheckExclusions(autoMuteDeps).catch(logError("apply exclusions"));
   }
-  if (settingsChanged(changes, areaName, [SettingKey.TabMenu, SettingKey.AutoMuteNormal])) {
-    updateTabMenu();
-  }
-  if (areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes) {
-    recheckExclusions(autoMuteDeps).catch(logError("apply container exceptions"));
+  if (containers || settingsChanged(changes, areaName, [SettingKey.TabMenu, SettingKey.AutoMuteNormal])) {
     updateTabMenu();
   }
 });

@@ -1,7 +1,6 @@
 import {
-  CONTAINER_EXCLUSIONS_AREA,
-  CONTAINER_EXCLUSIONS_KEY,
   clearContainerExclusions,
+  containerExclusionsChanged,
   containerNumber,
   getContainerExclusions,
   removeContainerExclusion,
@@ -192,10 +191,7 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
 
   // Follow changes made in another options page.
   deps.onStorageChanged.addListener((changes, areaName) => {
-    if (areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes) {
-      renderExclusions().catch(console.error);
-    }
-    if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusions])) {
+    if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusions]) || containerExclusionsChanged(changes, areaName)) {
       renderExclusions().catch(console.error);
     } else if (settingsChanged(changes, areaName, [SettingKey.AutoMuteExclusionsLocalhost])) {
       renderTabAccess(deps).catch(console.error);

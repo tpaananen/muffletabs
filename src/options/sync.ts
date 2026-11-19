@@ -1,5 +1,5 @@
 import { MessageId } from "../lib/messages.ts";
-import { readSyncEnabled, SYNC_KEY, setSyncEnabled } from "../lib/settings-storage.ts";
+import { readSyncEnabled, setSyncEnabled, syncSwitchChanged } from "../lib/settings-storage.ts";
 import type { SyncDeps } from "./deps.ts";
 import { byId, errorMessage, showError } from "./dom.ts";
 import { ElementId } from "./elements.ts";
@@ -15,7 +15,7 @@ export async function initSync(deps: SyncDeps): Promise<void> {
 
   // Follow changes made in another options page.
   deps.onStorageChanged.addListener((changes, areaName) => {
-    if (areaName === "local" && SYNC_KEY in changes) render().catch(console.error);
+    if (syncSwitchChanged(changes, areaName)) render().catch(console.error);
   });
 
   await render();

@@ -3,7 +3,15 @@ import { describe, it } from "node:test";
 import { LOOK_KEY, THEME_KEY } from "../src/lib/appearance.ts";
 import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
 import { getSettings, SettingKey, saveSettings } from "../src/lib/settings.ts";
-import { readSyncEnabled, SYNC_KEY, SYNCED_KEYS, setSyncEnabled, settingsChanged, settingsStorage } from "../src/lib/settings-storage.ts";
+import {
+  readSyncEnabled,
+  SYNC_KEY,
+  SYNCED_KEYS,
+  setSyncEnabled,
+  settingsChanged,
+  settingsStorage,
+  syncSwitchChanged,
+} from "../src/lib/settings-storage.ts";
 import { fakeStorage } from "./fakes.ts";
 
 describe("readSyncEnabled", () => {
@@ -118,5 +126,13 @@ describe("settingsChanged", () => {
   it("ignores other keys and storages", () => {
     assert.equal(settingsChanged({ [SettingKey.AutoMuteNormal]: {} }, "sync", keys), false);
     assert.equal(settingsChanged({ [SettingKey.TabMenu]: {} }, "session", keys), false);
+  });
+});
+
+describe("syncSwitchChanged", () => {
+  it("sees a turn of the switch in storage.local only", () => {
+    assert.equal(syncSwitchChanged({ [SYNC_KEY]: {} }, "local"), true);
+    assert.equal(syncSwitchChanged({ [SYNC_KEY]: {} }, "sync"), false);
+    assert.equal(syncSwitchChanged({ other: {} }, "local"), false);
   });
 });

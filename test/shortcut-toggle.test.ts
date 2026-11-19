@@ -7,6 +7,7 @@ import {
   readSavedShortcuts,
   ShortcutStorageKey,
   setShortcutsEnabled,
+  shortcutStorageChanged,
 } from "../src/lib/shortcut-toggle.ts";
 import { fakeStorage } from "./fakes.ts";
 
@@ -78,5 +79,17 @@ describe("handleShortcutChanged", () => {
     await handleShortcutChanged(deps, "Alt+M");
     assert.equal(await areShortcutsEnabled(storage), true);
     assert.deepEqual(bound, { toggleTab: "Alt+M", toggleAll: "Alt+Shift+K" });
+  });
+});
+
+describe("shortcutStorageChanged", () => {
+  it("sees a change of either key in storage.local", () => {
+    assert.equal(shortcutStorageChanged({ [ShortcutStorageKey.Enabled]: {} }, "local"), true);
+    assert.equal(shortcutStorageChanged({ [ShortcutStorageKey.Saved]: {} }, "local"), true);
+  });
+
+  it("ignores other storages and keys", () => {
+    assert.equal(shortcutStorageChanged({ [ShortcutStorageKey.Enabled]: {} }, "sync"), false);
+    assert.equal(shortcutStorageChanged({ other: {} }, "local"), false);
   });
 });

@@ -16,6 +16,11 @@ export const SYNCED_KEYS: readonly string[] = [...SETTING_KEYS, LOOK_KEY, THEME_
 const SYNC_AREA = "sync";
 const LOCAL_AREA = "local";
 
+/** Whether a storage.onChanged event turned the switch. */
+export function syncSwitchChanged(changes: Record<string, unknown>, areaName: string): boolean {
+  return areaName === LOCAL_AREA && SYNC_KEY in changes;
+}
+
 export async function readSyncEnabled(local: Pick<StorageArea, "get">): Promise<boolean> {
   return (await local.get(SYNC_KEY))[SYNC_KEY] !== false;
 }
@@ -58,5 +63,5 @@ export async function setSyncEnabled(local: RemovableStorageArea, sync: Removabl
  */
 export function settingsChanged(changes: Record<string, unknown>, areaName: string, keys: readonly string[]): boolean {
   if (areaName !== SYNC_AREA && areaName !== LOCAL_AREA) return false;
-  return keys.some((key) => key in changes) || (areaName === LOCAL_AREA && SYNC_KEY in changes);
+  return keys.some((key) => key in changes) || syncSwitchChanged(changes, areaName);
 }
