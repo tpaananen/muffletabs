@@ -29,53 +29,71 @@ function updateDependentSettings(privateAllowed: boolean): void {
   byId(ElementId.AutoMuteOffNote).hidden = anyOn;
 }
 
-/** `defaults` are the platform's, see platformDefaults(). */
-export async function initSettings(deps: AutoMuteDeps, defaults: Readonly<Settings>): Promise<void> {
-  const { settings: storage, t } = deps;
+interface PageState {
   /**
    * Whether the extension may run in private windows. Changing that in Add-ons Manager restarts the
    * extension, which reloads this page, so reading it once is enough.
    */
-  let privateAllowed = true;
-  const updateDependent = () => updateDependentSettings(privateAllowed);
+  privateAllowed: boolean;
+}
 
-  // Follow changes made in another options page.
+/** `defaults` are the platform's, see platformDefaults(). */
+export async function initSettings(deps: AutoMuteDeps, defaults: Readonly<Settings>): Promise<void> {
+  const state: PageState = { privateAllowed: true };
+  followOtherPages(deps, defaults, state);
+  state.privateAllowed = await deps.extension.isAllowedIncognitoAccess();
+  showBooleanSettings(await getSettings(deps.settings, defaults), state.privateAllowed);
+  for (const key of BOOLEAN_SETTING_KEYS) {
+    saveOnChange(deps, key, state);
+  }
+}
+
+/** Follow changes made in another options page. */
+function followOtherPages(deps: AutoMuteDeps, defaults: Readonly<Settings>, state: Readonly<PageState>): void {
   deps.onStorageChanged.addListener((changes, areaName) => {
     if (settingsChanged(changes, areaName, BOOLEAN_SETTING_KEYS)) {
-      getSettings(storage, defaults)
-        .then((settings) => showBooleanSettings(settings, privateAllowed))
+      getSettings(deps.settings, defaults)
+        .then((settings) => showBooleanSettings(settings, state.privateAllowed))
         .catch(logError(LogContext.ShowAutoMuteSettings));
     }
   });
+}
 
-  privateAllowed = await deps.extension.isAllowedIncognitoAccess();
-  showBooleanSettings(await getSettings(storage, defaults), privateAllowed);
-  for (const key of BOOLEAN_SETTING_KEYS) {
-    const checkbox = byId<HTMLInputElement>(key);
-    const isLocalhost = key === SettingKey.AutoMuteExclusionsLocalhost;
-    // Shown next to the checkbox, which for localhost is in the exceptions section.
-    const error = byId<HTMLElement>(isLocalhost ? ElementId.LocalhostError : ElementId.SettingsError);
-    checkbox.addEventListener("change", () => {
-      const value = checkbox.checked;
-      const revert = (message: string) => {
-        checkbox.checked = !value;
-        updateDependent();
-        showError(error, message);
-      };
-      updateDependent();
-      // Like any exception, localhost needs tab addresses. The request must start before any await so it still
-      // counts as a user action.
-      const permission = isLocalhost && value ? deps.permissions.request(TABS_PERMISSION) : Promise.resolve(true);
-      permission
-        .then(async (granted) => {
-          if (!granted) {
-            revert(t(MessageId.LocalhostPermissionDenied));
-            return;
-          }
-          await saveSettings(storage, { [key]: value });
+/** Saves the checkbox for `key` when it changes, reverting it and showing an error if that fails. */
+function saveOnChange(deps: AutoMuteDeps, key: BooleanSettingKey, state: Readonly<PageState>): void {
+  const { t } = deps;
+  const checkbox = byId<HTMLInputElement>(key);
+  const error = errorElement(key);
+  checkbox.addEventListener("change", () => {
+    const value = checkbox.checked;
+    const revert = (message: string) => {
+      checkbox.checked = !value;
+      updateDependentSettings(state.privateAllowed);
+      showError(error, message);
+    };
+    updateDependentSettings(state.privateAllowed);
+    requestNeededPermission(deps, key, value)
+      .then(async (granted) => {
+        if (!granted) {
+          revert(t(MessageId.LocalhostPermissionDenied));
+        } else {
+          await saveSettings(deps.settings, { [key]: value });
           error.hidden = true;
-        })
-        .catch((e: unknown) => revert(t(MessageId.SaveFailed, errorMessage(e))));
-    });
-  }
+        }
+      })
+      .catch((e: unknown) => revert(t(MessageId.SaveFailed, errorMessage(e))));
+  });
+}
+
+/** Shown next to the checkbox, which for localhost is in the exceptions section. */
+function errorElement(key: BooleanSettingKey): HTMLElement {
+  return byId<HTMLElement>(key === SettingKey.AutoMuteExclusionsLocalhost ? ElementId.LocalhostError : ElementId.SettingsError);
+}
+
+/**
+ * Like any exception, localhost needs tab addresses. Call this before any await so the request still counts as
+ * a user action. Resolves to true when no permission is needed.
+ */
+function requestNeededPermission(deps: AutoMuteDeps, key: BooleanSettingKey, value: boolean): Promise<boolean> {
+  return key === SettingKey.AutoMuteExclusionsLocalhost && value ? deps.permissions.request(TABS_PERMISSION) : Promise.resolve(true);
 }
