@@ -1,8 +1,20 @@
-import { getContainerExclusions } from "./container-exclusions.ts";
+import { containerExclusionsChanged, getContainerExclusions } from "./container-exclusions.ts";
 import { isExcluded, isLocalUrl } from "./exclusions.ts";
 import { isGlobalMuteActive } from "./global-mute.ts";
-import { DEFAULT_SETTINGS, getSettings, type Settings, type StorageArea } from "./settings.ts";
+import { DEFAULT_SETTINGS, getSettings, SettingKey, type Settings, type StorageArea } from "./settings.ts";
+import { settingsChanged } from "./settings-storage.ts";
 import { enqueue, readTabIds, TrackedList, writeTabIds } from "./tracked-tabs.ts";
+
+/** The settings that decide which tabs are exceptions to auto-mute. */
+const EXCLUSION_KEYS = [SettingKey.AutoMuteExclusions, SettingKey.AutoMuteExclusionsPrivate, SettingKey.AutoMuteExclusionsLocalhost];
+
+/**
+ * Whether a storage.onChanged event may have changed which open tabs are exceptions: the website exceptions,
+ * their private-window or localhost switch, or the container exceptions. See recheckExclusions().
+ */
+export function exclusionsChanged(changes: Record<string, unknown>, areaName: string): boolean {
+  return containerExclusionsChanged(changes, areaName) || settingsChanged(changes, areaName, EXCLUSION_KEYS);
+}
 
 export interface TabMuteState {
   incognito: boolean;

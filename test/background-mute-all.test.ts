@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { type MuteAllDeps, toggleAllTabs } from "../src/background/mute-all.ts";
+import { autoMuteNewTab } from "../src/lib/automute.ts";
+import { SettingKey } from "../src/lib/settings.ts";
+import { TrackedList } from "../src/lib/tracked-tabs.ts";
+import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
+
+function setup(tabList: FakeTab[], settings: Record<string, unknown> = {}) {
+  const tabs = fakeTabs(tabList);
+  const session = fakeStorage();
+  /** Every badge text shown, in order. */
+  const badges: string[] = [];
+  const deps: MuteAllDeps = {
+    globalMute: { tabs, session },
+    autoMute: { tabs, settings: fakeStorage(settings), local: fakeStorage(), session },
+    badge: {
+      action: {
+        async setBadgeText({ text }) {
+          badges.push(text);
+        },
+        async setTitle() {},
+      },
+      session,
+      getMessage: (name) => name,
+    },
+    nothingToMuteMs: 0,
+  };
+  return { tabs, session, badges, deps };
+}
+
+describe("toggleAllTabs", () => {
+  it("mutes every tab and shows how many it will restore", async () => {
+    const { tabs, badges, deps } = setup([
+      { id: 1, muted: false },
+      { id: 2, muted: false },
+    ]);
+    await toggleAllTabs(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
+    assert.deepEqual(badges, ["2"]);
+  });
+
+  it("restores, clears the badge, and unmutes tabs that became exceptions meanwhile", async () => {
+    const { tabs, session, badges, deps } = setup([{ id: 1, muted: false }], { [SettingKey.AutoMuteExclusions]: ["example.com"] });
+    await toggleAllTabs(deps);
+    // While "mute all" is active a new tab on an excepted website stays muted.
+    tabs.tabs.push({ id: 2, muted: false, url: "https://example.com/" });
+    await autoMuteNewTab(deps.autoMute, { id: 2, incognito: false, url: "https://example.com/" });
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
+
+    await toggleAllTabs(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+    assert.deepEqual(session.data[TrackedList.AutoMuted], []);
+    assert.deepEqual(badges, ["1", ""]);
+  });
+
+  it("shows 0 for a moment when there is nothing to mute", async () => {
+    const { badges, deps } = setup([{ id: 1, muted: true }]);
+    await toggleAllTabs(deps);
+    assert.deepEqual(badges, ["", "0", ""]);
+  });
+});

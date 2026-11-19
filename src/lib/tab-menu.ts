@@ -1,12 +1,15 @@
 import {
   addContainerExclusion,
   ContainerMenuItem,
+  containerExclusionsChanged,
   containerMenuItem,
   getContainerExclusions,
   removeContainerExclusion,
 } from "./container-exclusions.ts";
 import { ExclusionKind, isExcluded, parseExclusion } from "./exclusions.ts";
-import { getSettings, type Settings, type StorageArea, saveSettings } from "./settings.ts";
+import { MessageId } from "./messages.ts";
+import { getSettings, SettingKey, type Settings, type StorageArea, saveSettings } from "./settings.ts";
+import { settingsChanged } from "./settings-storage.ts";
 
 /** Id of the tab context menu item that adds the tab's website to the exceptions. */
 export const TAB_MENU_ID = "allow-sound-on-site";
@@ -14,6 +17,34 @@ export const TAB_MENU_ID = "allow-sound-on-site";
 /** Ids of the tab context menu items that add the tab's container to the exceptions, and remove it again. */
 export const CONTAINER_ALLOW_MENU_ID = "allow-sound-in-container";
 export const CONTAINER_MUTE_MENU_ID = "mute-in-container";
+
+/** Every tab menu item, by id, with its title. */
+export const TAB_MENU_TITLES = {
+  [TAB_MENU_ID]: MessageId.TabMenuAllowSound,
+  [CONTAINER_ALLOW_MENU_ID]: MessageId.TabMenuAllowContainer,
+  [CONTAINER_MUTE_MENU_ID]: MessageId.TabMenuMuteContainer,
+} as const;
+
+/** The settings that decide which tab menu items show. */
+const TAB_MENU_KEYS = [SettingKey.TabMenu, SettingKey.AutoMuteNormal];
+
+/** Whether a storage.onChanged event may have changed which tab menu items show. */
+export function tabMenuChanged(changes: Record<string, unknown>, areaName: string): boolean {
+  return containerExclusionsChanged(changes, areaName) || settingsChanged(changes, areaName, TAB_MENU_KEYS);
+}
+
+/**
+ * Every item's visibility. The website item shows while the tab menu setting is on (off by default on macOS)
+ * and tab access is allowed: without it a tab's address is unknown. The container items need no permission;
+ * `containerItem` says which of them shows, see tabContainerMenuItem().
+ */
+export function tabMenuVisibility(
+  settings: Pick<Settings, "tabMenu">,
+  hasTabsPermission: boolean,
+  containerItem: ContainerMenuItem,
+): Record<string, boolean> {
+  return { [TAB_MENU_ID]: settings.tabMenu && hasTabsPermission, ...containerMenuVisibility(containerItem) };
+}
 
 export interface MenuTab {
   url?: string;

@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { autoMuteNewTab, isAutoMuteLifted, recheckExclusions, shouldAutoMute, unmuteIfExcluded } from "../src/lib/automute.ts";
+import {
+  autoMuteNewTab,
+  exclusionsChanged,
+  isAutoMuteLifted,
+  recheckExclusions,
+  shouldAutoMute,
+  unmuteIfExcluded,
+} from "../src/lib/automute.ts";
 import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
 import { toggleGlobalMute } from "../src/lib/global-mute.ts";
-import { DEFAULT_SETTINGS, getSettings, migrateSettings, platformDefaults } from "../src/lib/settings.ts";
+import { DEFAULT_SETTINGS, getSettings, migrateSettings, platformDefaults, SettingKey } from "../src/lib/settings.ts";
+import { SYNC_KEY } from "../src/lib/settings-storage.ts";
 import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
 import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
 
@@ -423,5 +431,22 @@ describe("container exceptions", () => {
     assert.equal(isAutoMuteLifted({ incognito: false, cookieStoreId: work }, settings, [work]), true);
     assert.equal(isAutoMuteLifted({ incognito: false, cookieStoreId: shopping }, settings, [work]), false);
     assert.equal(isAutoMuteLifted({ incognito: false }, settings, [work]), false);
+  });
+});
+
+describe("exclusionsChanged", () => {
+  it("is true for the website exceptions, their switches, the container exceptions and the sync switch", () => {
+    for (const key of [SettingKey.AutoMuteExclusions, SettingKey.AutoMuteExclusionsPrivate, SettingKey.AutoMuteExclusionsLocalhost]) {
+      assert.equal(exclusionsChanged({ [key]: {} }, "sync"), true, key);
+      assert.equal(exclusionsChanged({ [key]: {} }, "local"), true, key);
+    }
+    assert.equal(exclusionsChanged({ [CONTAINER_EXCLUSIONS_KEY]: {} }, "local"), true);
+    assert.equal(exclusionsChanged({ [SYNC_KEY]: {} }, "local"), true);
+  });
+
+  it("is false for other settings and storages", () => {
+    assert.equal(exclusionsChanged({ [SettingKey.TabMenu]: {} }, "sync"), false);
+    assert.equal(exclusionsChanged({ [CONTAINER_EXCLUSIONS_KEY]: {} }, "sync"), false);
+    assert.equal(exclusionsChanged({ [SettingKey.AutoMuteExclusions]: {} }, "session"), false);
   });
 });

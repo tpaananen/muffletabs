@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CONTAINER_EXCLUSIONS_KEY, ContainerMenuItem } from "../src/lib/container-exclusions.ts";
-import { DEFAULT_SETTINGS } from "../src/lib/settings.ts";
+import { DEFAULT_SETTINGS, SettingKey } from "../src/lib/settings.ts";
+import { SYNC_KEY } from "../src/lib/settings-storage.ts";
 import {
   addTabSiteException,
   CONTAINER_ALLOW_MENU_ID,
   CONTAINER_MUTE_MENU_ID,
   containerMenuVisibility,
   handleContainerMenuClick,
+  TAB_MENU_ID,
   tabContainerMenuItem,
+  tabMenuChanged,
   tabMenuPattern,
+  tabMenuVisibility,
 } from "../src/lib/tab-menu.ts";
 import { fakeStorage } from "./fakes.ts";
 
@@ -135,5 +139,40 @@ describe("container menu items", () => {
     await handleContainerMenuClick({ ...none, tabMenu: false }, local, CONTAINER_MUTE_MENU_ID, work);
     await handleContainerMenuClick({ ...none, tabMenu: false }, local, CONTAINER_ALLOW_MENU_ID, { cookieStoreId: "firefox-container-2" });
     assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], [work.cookieStoreId]);
+  });
+});
+
+describe("tabMenuVisibility", () => {
+  it("shows the website item while the setting is on and tab access is allowed", () => {
+    assert.deepEqual(tabMenuVisibility({ tabMenu: true }, true, ContainerMenuItem.Allow), {
+      [TAB_MENU_ID]: true,
+      [CONTAINER_ALLOW_MENU_ID]: true,
+      [CONTAINER_MUTE_MENU_ID]: false,
+    });
+    assert.equal(tabMenuVisibility({ tabMenu: true }, false, ContainerMenuItem.None)[TAB_MENU_ID], false);
+    assert.equal(tabMenuVisibility({ tabMenu: false }, true, ContainerMenuItem.None)[TAB_MENU_ID], false);
+  });
+
+  it("shows the container item it is given", () => {
+    assert.deepEqual(tabMenuVisibility({ tabMenu: true }, true, ContainerMenuItem.Mute), {
+      [TAB_MENU_ID]: true,
+      [CONTAINER_ALLOW_MENU_ID]: false,
+      [CONTAINER_MUTE_MENU_ID]: true,
+    });
+  });
+});
+
+describe("tabMenuChanged", () => {
+  it("is true for the settings the items follow, the container exceptions and the sync switch", () => {
+    assert.equal(tabMenuChanged({ [SettingKey.TabMenu]: {} }, "sync"), true);
+    assert.equal(tabMenuChanged({ [SettingKey.AutoMuteNormal]: {} }, "local"), true);
+    assert.equal(tabMenuChanged({ [CONTAINER_EXCLUSIONS_KEY]: {} }, "local"), true);
+    assert.equal(tabMenuChanged({ [SYNC_KEY]: {} }, "local"), true);
+  });
+
+  it("is false for other settings and storages", () => {
+    assert.equal(tabMenuChanged({ [SettingKey.AutoMuteExclusions]: {} }, "sync"), false);
+    assert.equal(tabMenuChanged({ [CONTAINER_EXCLUSIONS_KEY]: {} }, "sync"), false);
+    assert.equal(tabMenuChanged({ [SettingKey.TabMenu]: {} }, "session"), false);
   });
 });

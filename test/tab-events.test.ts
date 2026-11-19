@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { autoMuteNewTab } from "../src/lib/automute.ts";
 import { refreshBadge } from "../src/lib/badge.ts";
-import { handleTabUpdated, toggleActiveTab } from "../src/lib/tab-events.ts";
+import { handleTabUpdated, queryActiveTab, toggleActiveTab } from "../src/lib/tab-events.ts";
 import { TrackedList } from "../src/lib/tracked-tabs.ts";
 import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
 
@@ -98,5 +98,19 @@ describe("refreshBadge", () => {
     const { calls, deps } = setup([]);
     await refreshBadge(deps);
     assert.deepEqual(calls, { text: "", title: "actionTitleMute" });
+  });
+});
+
+describe("queryActiveTab", () => {
+  it("finds the active tab", async () => {
+    const tabs = fakeTabs([
+      { id: 1, muted: false },
+      { id: 2, muted: false, active: true },
+    ]);
+    assert.equal((await queryActiveTab(tabs))?.id, 2);
+  });
+
+  it("is undefined when there is none", async () => {
+    assert.equal(await queryActiveTab(fakeTabs([])), undefined);
   });
 });

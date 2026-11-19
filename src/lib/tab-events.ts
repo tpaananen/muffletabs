@@ -6,16 +6,25 @@ export interface TabLike {
   mutedInfo?: { muted: boolean };
 }
 
+/** The part of browser.tabs that finds the active tab. */
+export interface ActiveTabQuery<T> {
+  query(queryInfo: { active: true; lastFocusedWindow: true }): Promise<T[]>;
+}
+
+/** The active tab of the window last focused, if any. */
+export async function queryActiveTab<T>(tabs: ActiveTabQuery<T>): Promise<T | undefined> {
+  return (await tabs.query({ active: true, lastFocusedWindow: true }))[0];
+}
+
 export interface ActiveTabDeps {
-  tabs: {
-    query(queryInfo: { active: true; lastFocusedWindow: true }): Promise<TabLike[]>;
+  tabs: ActiveTabQuery<TabLike> & {
     update(tabId: number, updateProperties: { muted: boolean }): Promise<unknown>;
   };
 }
 
 /** Flips the mute state of the given tab, or of the active tab when none is given. */
 export async function toggleActiveTab(deps: ActiveTabDeps, tab?: TabLike): Promise<void> {
-  const target = tab ?? (await deps.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+  const target = tab ?? (await queryActiveTab(deps.tabs));
   if (target?.id === undefined) return;
   await deps.tabs.update(target.id, { muted: !target.mutedInfo?.muted });
 }

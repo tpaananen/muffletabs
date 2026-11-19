@@ -12,7 +12,7 @@ const outdir = "dist";
 /** @type {import("esbuild").BuildOptions} */
 const options = {
   entryPoints: {
-    background: "src/background.ts",
+    background: "src/background/background.ts",
     "options/options": "src/options/options.ts",
   },
   outdir,

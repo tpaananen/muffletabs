@@ -46,7 +46,11 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
         .filter((t) => !closed.has(t.id))
         .filter((t) => queryInfo.muted === undefined || t.muted === queryInfo.muted)
         .filter((t) => queryInfo.active === undefined || !!t.active === queryInfo.active)
-        .map((t) => ({ id: t.id, mutedInfo: { muted: t.muted } }));
+        .map((t) => ({
+          id: t.id,
+          mutedInfo: { muted: t.muted },
+          ...(t.cookieStoreId === undefined ? {} : { cookieStoreId: t.cookieStoreId }),
+        }));
     },
     async update(tabId: number, { muted }: { muted: boolean }) {
       const tab = find(tabId);
@@ -62,4 +66,45 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
 
 export function mutedIds(tabs: FakeTab[]): number[] {
   return tabs.filter((t) => t.muted).map((t) => t.id);
+}
+
+export interface FakeMenuItem {
+  contexts?: string[];
+  title?: string;
+  visible?: boolean;
+}
+
+/**
+ * A fake browser.runtime and browser.menus. Like Firefox, create() reports an item that already exists
+ * through runtime.lastError while its callback runs; `refreshes` counts menus.refresh() calls.
+ */
+export function fakeMenus(os = "linux", existing: Record<string, FakeMenuItem> = {}) {
+  const items: Record<string, FakeMenuItem> = structuredClone(existing);
+  const runtime: { lastError?: Error; getPlatformInfo(): Promise<{ os: string }> } = {
+    async getPlatformInfo() {
+      return { os };
+    },
+  };
+  const menus = {
+    items,
+    refreshes: 0,
+    create({ id, ...properties }: FakeMenuItem & { id: string }, callback: () => void) {
+      queueMicrotask(() => {
+        if (id in items) runtime.lastError = new Error(`ID already exists: ${id}`);
+        else items[id] = properties;
+        callback();
+        delete runtime.lastError;
+      });
+      return id;
+    },
+    async update(id: string, properties: FakeMenuItem) {
+      const item = items[id];
+      if (!item) throw new Error(`Cannot find menu item with id ${id}`);
+      Object.assign(item, properties);
+    },
+    async refresh() {
+      menus.refreshes++;
+    },
+  };
+  return { menus, runtime };
 }
