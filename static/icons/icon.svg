@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
   <!-- Mid-tone colours keep the icon visible on both light and dark toolbars. -->
-  <path d="M6 18h8l11-9v30l-11-9H6z" fill="#8f8f9d"/>
-  <path d="M32 18l12 12M44 18L32 30" stroke="#e22850" stroke-width="4" stroke-linecap="round"/>
+  <mask id="m"><rect width="48" height="48" fill="#fff"/><circle cx="33" cy="33" r="18.5"/></mask>
+  <rect x="2.25" y="2.25" width="33" height="33" rx="8" fill="none" stroke="#8f8f9d" stroke-width="4.5" mask="url(#m)"/>
+  <circle cx="15" cy="15" r="6" fill="#8f8f9d"/>
+  <circle cx="33" cy="33" r="15" fill="#e22850"/>
+  <path d="M21 28.5h4.5l6-5.5v20l-6-5.5H21z" fill="#fff"/>
+  <path d="M35.5 28.5l7 7M42.5 28.5l-7 7" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
 </svg>

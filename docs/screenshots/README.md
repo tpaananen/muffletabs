@@ -1,6 +1,7 @@
 # Screenshots
 
-Screenshots of the options page, used by the README and the add-on listing.
+Screenshots of the options page, and of the extension's header in Firefox's add-ons manager, used by the README
+and the add-on listing.
 
 | File | Style | Tab access | Theme |
 | --- | --- | --- | --- |
@@ -13,7 +14,14 @@ Screenshots of the options page, used by the README and the add-on listing.
 | `options-nova-no-tab-access-light.png` | Nova | no | Light |
 | `options-nova-no-tab-access-dark.png` | Nova | no | Dark |
 
+| File | Shows | Theme |
+| --- | --- | --- |
+| `addon-header-light.png` | Icon, name, description and tabs in `about:addons` | Light |
+| `addon-header-dark.png` | Icon, name, description and tabs in `about:addons` | Dark |
+
 ## How they are made
+
+### Options page
 
 [`scripts/update-screenshots.mjs`](../../scripts/update-screenshots.mjs) opens the built options page
 (`dist/options/`) as a plain file in headless Firefox. A stand-in for the `browser.*` API,
@@ -32,6 +40,16 @@ Firefox's `--screenshot` captures only the window, so each shot is taken in a 76
 keeps the scrollbar away. The empty space below the content is then trimmed, leaving 23 pixels under the
 last card.
 
+### Add-ons manager header
+
+This part is the real Firefox page, not a copy of it. The script starts headless Firefox with a fresh profile and
+drives it over WebDriver BiDi. It installs `dist/` as a temporary add-on, opens the add-on's Preferences tab in
+`about:addons` and captures the card from its top down to its tab row, with 16 pixels of the page around it. The
+`MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` environment variable, set only for that Firefox process, lets the session open
+`about:addons`. The theme comes from the profile's `ui.systemUsesDarkTheme` preference, so these shots do not depend
+on the desktop's colour scheme either. Firefox's own look, Nova or Classic, is whatever the installed Firefox uses
+by default; the header looks the same in both apart from the accent colour.
+
 ## Requirements
 
 - Firefox, run as `firefox`
@@ -49,6 +67,7 @@ This builds the extension and replaces the PNG files in this folder. Everything 
 folder, which is removed afterwards. After a build, `node scripts/update-screenshots.mjs` takes the screenshots
 alone.
 
-Look at the new images before committing them. When the page changes, update the example data in
+Look at the new images before committing them. The header shots change when Firefox changes `about:addons`, so
+expect differences after a Firefox update even when the extension has not changed. When the page changes, update the example data in
 `scripts/screenshot-stub.js` if the change needs data to show, and the README's description of
 `options-light.png` if the page gains or loses a section.

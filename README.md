@@ -133,7 +133,7 @@ npm ci
 | `npm run package`        | Build, then create the AMO upload zip in `web-ext-artifacts/`            |
 | `npm run package:source` | Zip the committed source for AMO into `web-ext-artifacts/`               |
 | `npm run release`        | Both AMO uploads: source zip and add-on zip (needs a clean working tree) |
-| `npm run screenshots`    | Build, then retake the options page screenshots in `docs/screenshots/`  |
+| `npm run screenshots`    | Build, then retake the screenshots in `docs/screenshots/`                |
 
 Run `npm run watch` in one terminal and `npm start` in another for live reloading. To try another Firefox,
 for example ESR: `npx web-ext run --source-dir dist --firefox=/path/to/firefox`.
