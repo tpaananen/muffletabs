@@ -23,6 +23,30 @@
     "message": "Unmute the $1 tabs muted by this button",
     "description": "Toolbar button tooltip; $1 is the number of tabs"
   },
+  "actionTitleList": {
+    "message": "Show the $1 tabs muted by this button",
+    "description": "Toolbar button tooltip while clicking it opens the list of muted tabs; $1 is the number of tabs"
+  },
+  "popupHeading": {
+    "message": "Muted by this button",
+    "description": "Heading of the toolbar button's list of the tabs it muted"
+  },
+  "popupSwitchToTab": {
+    "message": "Switch to this tab",
+    "description": "Tooltip of a tab's title in the toolbar button's list"
+  },
+  "popupUnmute": {
+    "message": "Unmute",
+    "description": "Button next to a tab in the toolbar button's list"
+  },
+  "popupUnmuteLabel": {
+    "message": "Unmute $1",
+    "description": "Accessible name of the Unmute button; $1 is the tab's title"
+  },
+  "popupUnmuteAll": {
+    "message": "Unmute all",
+    "description": "Button under the toolbar button's list of muted tabs"
+  },
   "tabMenuAllowSound": {
     "message": "Allow sound on this website in new tabs",
     "description": "Tab context menu item that adds the right-clicked tab's website to the exceptions"

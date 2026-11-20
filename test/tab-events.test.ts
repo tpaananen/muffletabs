@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { autoMuteNewTab } from "../src/lib/automute.ts";
-import { refreshBadge } from "../src/lib/badge.ts";
 import { handleTabUpdated, queryActiveTab, toggleActiveTab } from "../src/lib/tab-events.ts";
 import { TrackedList } from "../src/lib/tracked-tabs.ts";
 import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
@@ -67,37 +66,6 @@ describe("handleTabUpdated", () => {
     await autoMuteNewTab(deps, { id: 1, incognito: true });
     await handleTabUpdated(deps, 1, { url: "https://video.test/" }, { incognito: true });
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
-  });
-});
-
-describe("refreshBadge", () => {
-  function setup(tracked: number[]) {
-    const calls: Record<string, string> = {};
-    const deps = {
-      action: {
-        async setBadgeText({ text }: { text: string }) {
-          calls.text = text;
-        },
-        async setTitle({ title }: { title: string }) {
-          calls.title = title;
-        },
-      },
-      session: fakeStorage({ [TrackedList.GloballyMuted]: tracked }),
-      getMessage: (name: string, substitutions?: string | string[]) => [name, substitutions].flat().filter(Boolean).join(":"),
-    };
-    return { calls, deps };
-  }
-
-  it("shows the number of tabs mute all will restore", async () => {
-    const { calls, deps } = setup([4, 5]);
-    await refreshBadge(deps);
-    assert.deepEqual(calls, { text: "2", title: "actionTitleRestore:2" });
-  });
-
-  it("is empty when mute all is not active", async () => {
-    const { calls, deps } = setup([]);
-    await refreshBadge(deps);
-    assert.deepEqual(calls, { text: "", title: "actionTitleMute" });
   });
 });
 

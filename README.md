@@ -44,7 +44,9 @@ unmute the active tab.
   unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
   yourself stay muted. Closed tabs and tabs you unmute by hand are dropped from the list, and the list is
   cleared when Firefox restarts. While active, the toolbar button shows how many tabs it will restore; it
-  briefly shows 0 when there was nothing to mute.
+  briefly shows 0 when there was nothing to mute. With tab access granted (see the options page), clicking
+  the button while it shows a number opens a list of those tabs instead: click a tab to switch to it, unmute
+  tabs one by one, or choose "Unmute all". Without tab access, and with the shortcut, it unmutes them all at once.
 
 Keyboard shortcuts are off after install: check them on the options page and turn on "Use keyboard
 shortcuts"; they can be changed once they are on. Turning them off again keeps them, so they come back as they were, but Firefox

@@ -14,6 +14,7 @@ const options = {
   entryPoints: {
     background: "src/background/background.ts",
     "options/options": "src/options/options.ts",
+    "popup/popup": "src/popup/popup.ts",
   },
   outdir,
   bundle: true,

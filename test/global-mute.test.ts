@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isGlobalMuteActive, ToggleResult, toggleGlobalMute } from "../src/lib/global-mute.ts";
+import { isGlobalMuteActive, restoreGlobalMute, ToggleResult, toggleGlobalMute } from "../src/lib/global-mute.ts";
 import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
 import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
 
@@ -66,6 +66,29 @@ describe("toggleGlobalMute", () => {
     const { tabs, deps } = setup();
     const results = await Promise.all([toggleGlobalMute(deps), toggleGlobalMute(deps)]);
     assert.deepEqual(results, [ToggleResult.Muted, ToggleResult.Restored]);
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+  });
+});
+
+describe("restoreGlobalMute", () => {
+  it("restores only the tabs mute all muted", async () => {
+    const { tabs, session, deps } = setup();
+    await toggleGlobalMute(deps);
+    assert.equal(await restoreGlobalMute(deps), true);
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], []);
+  });
+
+  it("never mutes, even when nothing is tracked", async () => {
+    const { tabs, deps } = setup();
+    assert.equal(await restoreGlobalMute(deps), false);
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+  });
+
+  it("waits for a toggle in progress", async () => {
+    const { tabs, deps } = setup();
+    const [, restored] = await Promise.all([toggleGlobalMute(deps), restoreGlobalMute(deps)]);
+    assert.equal(restored, true);
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
   });
 });

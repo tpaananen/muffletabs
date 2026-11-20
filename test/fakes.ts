@@ -29,6 +29,8 @@ export interface FakeTab {
   active?: boolean;
   incognito?: boolean;
   cookieStoreId?: string;
+  title?: string;
+  windowId?: number;
 }
 
 /** A fake browser.tabs; ids listed in `closed` reject calls as if the tab had closed. */
@@ -52,14 +54,25 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
           ...(t.cookieStoreId === undefined ? {} : { cookieStoreId: t.cookieStoreId }),
         }));
     },
-    async update(tabId: number, { muted }: { muted: boolean }) {
+    async update(tabId: number, { muted, active }: { muted?: boolean; active?: boolean }) {
       const tab = find(tabId);
-      tab.muted = muted;
+      if (muted !== undefined) tab.muted = muted;
+      if (active) {
+        for (const other of tabs) if (other.windowId === tab.windowId) other.active = other === tab;
+      }
       return tab;
     },
     async get(tabId: number) {
-      const { url, incognito = false, cookieStoreId } = find(tabId);
-      return { incognito, ...(url === undefined ? {} : { url }), ...(cookieStoreId === undefined ? {} : { cookieStoreId }) };
+      const { id, url, incognito = false, cookieStoreId, title, windowId } = find(tabId);
+      return {
+        id,
+        index: tabs.indexOf(find(tabId)),
+        incognito,
+        ...(url === undefined ? {} : { url }),
+        ...(cookieStoreId === undefined ? {} : { cookieStoreId }),
+        ...(title === undefined ? {} : { title }),
+        ...(windowId === undefined ? {} : { windowId }),
+      };
     },
   };
 }
@@ -107,4 +120,31 @@ export function fakeMenus(os = "linux", existing: Record<string, FakeMenuItem> =
     },
   };
   return { menus, runtime };
+}
+
+/** A fake browser.action that keeps what was last set, and every badge text in order. */
+export function fakeAction() {
+  const state = { text: "", title: "", popup: "", badges: [] as string[] };
+  return {
+    state,
+    async setBadgeText({ text }: { text: string }) {
+      state.text = text;
+      state.badges.push(text);
+    },
+    async setTitle({ title }: { title: string }) {
+      state.title = title;
+    },
+    async setPopup({ popup }: { popup: string }) {
+      state.popup = popup;
+    },
+  };
+}
+
+/** permissions.contains() that answers whether "tabs" is granted. */
+export function fakeTabsPermission(granted: boolean) {
+  return {
+    async contains({ permissions }: { permissions: string[] }) {
+      return granted || !permissions.includes("tabs");
+    },
+  };
 }

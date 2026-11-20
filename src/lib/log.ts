@@ -5,6 +5,7 @@ export const LogContext = {
   ShortcutDefault: "shortcut default",
   ShortcutChanged: "shortcut changed",
   ToggleAllTabs: "toggle all tabs",
+  RestoreAllTabs: "restore all tabs",
   ToggleActiveTab: "toggle active tab",
   TabMenuClick: "tab menu click",
   ShowTabMenu: "show tab menu",
@@ -25,6 +26,10 @@ export const LogContext = {
   RequestTabAccess: "request tab access",
   ShowAutoMuteSettings: "show auto-mute settings",
   RenderSyncSwitch: "render sync switch",
+  RenderPopup: "render popup",
+  UnmuteTab: "unmute tab",
+  SwitchToTab: "switch to tab",
+  RefreshBadge: "refresh badge",
 } as const;
 
 export type LogContext = (typeof LogContext)[keyof typeof LogContext];

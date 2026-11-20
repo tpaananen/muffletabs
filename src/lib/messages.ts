@@ -6,6 +6,7 @@
 export const MessageId = {
   ActionTitleMute: "actionTitleMute",
   ActionTitleRestore: "actionTitleRestore",
+  ActionTitleList: "actionTitleList",
   TabMenuAllowSound: "tabMenuAllowSound",
   TabMenuAllowContainer: "tabMenuAllowContainer",
   TabMenuMuteContainer: "tabMenuMuteContainer",
@@ -42,6 +43,9 @@ export const MessageId = {
   ShortcutInputLabel: "shortcutInputLabel",
   ShortcutResetLabel: "shortcutResetLabel",
   ShortcutClearLabel: "shortcutClearLabel",
+
+  PopupSwitchToTab: "popupSwitchToTab",
+  PopupUnmuteLabel: "popupUnmuteLabel",
 } as const;
 
 export type MessageId = (typeof MessageId)[keyof typeof MessageId];

@@ -11,7 +11,7 @@
  *
  * The listeners are grouped by what starts them:
  * 1. Firefox starts, or the add-on is installed or updated.
- * 2. The user clicks the toolbar button, presses a shortcut or uses the tab menu.
+ * 2. The user clicks the toolbar button or its popup, presses a shortcut or uses the tab menu.
  * 3. Tabs open, change, close or are switched to.
  * 4. Settings or permissions change, usually on the options page.
  */
@@ -20,12 +20,13 @@ import { type BadgeDeps, refreshBadge } from "../lib/badge.ts";
 import { Command } from "../lib/commands.ts";
 import type { GlobalMuteDeps } from "../lib/global-mute.ts";
 import { LogContext, logError } from "../lib/log.ts";
+import { isRuntimeMessage, RuntimeRequest } from "../lib/runtime-requests.ts";
 import { migrateSyncedSettings, settingsStorage } from "../lib/settings-storage.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "../lib/tab-events.ts";
 import { tabMenuChanged } from "../lib/tab-menu.ts";
 import { forgetTab } from "../lib/tracked-tabs.ts";
-import { type MuteAllDeps, toggleAllTabs } from "./mute-all.ts";
+import { type MuteAllDeps, restoreAllTabs, toggleAllTabs } from "./mute-all.ts";
 import { clickTabMenu, createTabMenu, followActiveTab, showTabMenu, type TabMenuDeps, updateTabMenu } from "./tab-menu.ts";
 
 // ── What each part is given ──────────────────────────────────────────────────────────────────────────
@@ -37,7 +38,7 @@ const getMessage = (name: string, substitutions?: string | string[]) => browser.
 
 const autoMuteDeps: AutoMuteDeps = { tabs: browser.tabs, settings, local, session };
 const globalMuteDeps: GlobalMuteDeps = { tabs: browser.tabs, session };
-const badgeDeps: BadgeDeps = { action: browser.action, session, getMessage };
+const badgeDeps: BadgeDeps = { action: browser.action, permissions: browser.permissions, session, getMessage };
 const muteAllDeps: MuteAllDeps = { globalMute: globalMuteDeps, autoMute: autoMuteDeps, badge: badgeDeps };
 const shortcutDeps: ShortcutToggleDeps = { commands: browser.commands, local };
 const tabMenuDeps: TabMenuDeps = {
@@ -65,10 +66,17 @@ browser.runtime.onInstalled.addListener(({ reason }) => {
   applyShortcutDefault(shortcutDeps).catch(logError(LogContext.ShortcutDefault));
 });
 
-// ── 2. The user clicks the toolbar button, presses a shortcut or uses the tab menu ───────────────────
+// ── 2. The user clicks the toolbar button or its popup, presses a shortcut or uses the tab menu ──────
 
+// Fires only while the button has no popup, see refreshBadge().
 browser.action.onClicked.addListener(() => {
   toggleAllTabs(muteAllDeps).catch(logError(LogContext.ToggleAllTabs));
+});
+
+// "Unmute all" in the popup. The popup unmutes single tabs itself; tabs.onUpdated below then forgets them.
+browser.runtime.onMessage.addListener((message: unknown) => {
+  if (!isRuntimeMessage(message, RuntimeRequest.RestoreAll)) return undefined;
+  return restoreAllTabs(muteAllDeps).catch(logError(LogContext.RestoreAllTabs));
 });
 
 browser.commands.onCommand.addListener((command: string, tab?: browser.tabs.Tab) => {
@@ -135,12 +143,15 @@ browser.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
-// Granting "tabs" makes tab addresses readable: exceptions may now apply, and the website item can show.
+// Granting "tabs" makes tab addresses and titles readable: exceptions may now apply, the website item can show,
+// and the toolbar button can list the tabs it muted.
 browser.permissions.onAdded.addListener(() => {
   recheckExclusions(autoMuteDeps).catch(logError(LogContext.ApplyExclusions));
   updateTabMenu(tabMenuDeps).catch(logError(LogContext.UpdateTabMenu));
+  refreshBadge(badgeDeps).catch(logError(LogContext.RefreshBadge));
 });
 
 browser.permissions.onRemoved.addListener(() => {
   updateTabMenu(tabMenuDeps).catch(logError(LogContext.UpdateTabMenu));
+  refreshBadge(badgeDeps).catch(logError(LogContext.RefreshBadge));
 });

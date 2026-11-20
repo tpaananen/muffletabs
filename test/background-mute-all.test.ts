@@ -1,32 +1,24 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type MuteAllDeps, toggleAllTabs } from "../src/background/mute-all.ts";
+import { type MuteAllDeps, restoreAllTabs, toggleAllTabs } from "../src/background/mute-all.ts";
 import { autoMuteNewTab } from "../src/lib/automute.ts";
+import { MUTED_TABS_POPUP } from "../src/lib/badge.ts";
 import { SettingKey } from "../src/lib/settings.ts";
 import { TrackedList } from "../src/lib/tracked-tabs.ts";
-import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
+import { type FakeTab, fakeAction, fakeStorage, fakeTabs, fakeTabsPermission, mutedIds } from "./fakes.ts";
 
-function setup(tabList: FakeTab[], settings: Record<string, unknown> = {}) {
+function setup(tabList: FakeTab[], settings: Record<string, unknown> = {}, hasTabs = false) {
   const tabs = fakeTabs(tabList);
   const session = fakeStorage();
-  /** Every badge text shown, in order. */
-  const badges: string[] = [];
+  const action = fakeAction();
   const deps: MuteAllDeps = {
     globalMute: { tabs, session },
     autoMute: { tabs, settings: fakeStorage(settings), local: fakeStorage(), session },
-    badge: {
-      action: {
-        async setBadgeText({ text }) {
-          badges.push(text);
-        },
-        async setTitle() {},
-      },
-      session,
-      getMessage: (name) => name,
-    },
+    badge: { action, permissions: fakeTabsPermission(hasTabs), session, getMessage: (name) => name },
     nothingToMuteMs: 0,
   };
-  return { tabs, session, badges, deps };
+  /** Every badge text shown, in order. */
+  return { tabs, session, badges: action.state.badges, action: action.state, deps };
 }
 
 describe("toggleAllTabs", () => {
@@ -58,5 +50,33 @@ describe("toggleAllTabs", () => {
     const { badges, deps } = setup([{ id: 1, muted: true }]);
     await toggleAllTabs(deps);
     assert.deepEqual(badges, ["", "0", ""]);
+  });
+});
+
+describe("restoreAllTabs", () => {
+  it("unmutes only the tabs mute all muted, and turns the popup off", async () => {
+    const { tabs, action, deps } = setup(
+      [
+        { id: 1, muted: true },
+        { id: 2, muted: false },
+        { id: 3, muted: false },
+      ],
+      {},
+      true,
+    );
+    await toggleAllTabs(deps);
+    assert.equal(action.popup, MUTED_TABS_POPUP);
+
+    await restoreAllTabs(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+    assert.equal(action.popup, "");
+    assert.equal(action.text, "");
+  });
+
+  it("mutes nothing when mute all is no longer active", async () => {
+    const { tabs, session, deps } = setup([{ id: 1, muted: false }], {}, true);
+    await restoreAllTabs(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+    assert.equal(TrackedList.GloballyMuted in session.data, false);
   });
 });
