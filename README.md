@@ -33,10 +33,12 @@ unmute the active tab.
   for it. Container ids differ between Firefox profiles, so container exceptions are kept per device in
   `storage.local` and not synced. A container you delete stays in the table until you remove it. Container
   exceptions need no tab access, and like the website exceptions they wait while "mute all" is active.
-- **Tab menu**: right-click a tab and choose "Allow sound on this website in new tabs" to add its website
-  to the exceptions. The item shows once tab access is allowed, and it adds the website whether or not
-  the tab is muted and whatever the auto-mute settings are. It does nothing on a page that is not a website
-  or on a website that already has an exception. A switch in the
+- **Tab menu**: right-click a tab and choose "Mute Tabs" › "Allow sound on this website in new tabs" to add its
+  website to the exceptions. It adds the website whether or not the tab is muted and whatever the auto-mute
+  settings are. The website item and a container item always show together in the "Mute Tabs" submenu, the one
+  that does not apply greyed out: the website item needs tab access, and elsewhere than macOS it is greyed out
+  on a page that is not a website or on a website that already has an exception (on macOS it then does
+  nothing). When neither item applies, the submenu does not show. A switch in the
   website exceptions on the options page hides it and the container items. On macOS that switch starts off, as
   Firefox's native context menus there can leave dead copies of the items in the tab menu.
 - **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.

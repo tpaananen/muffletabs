@@ -33,17 +33,41 @@ export function tabMenuChanged(changes: Record<string, unknown>, areaName: strin
   return containerExclusionsChanged(changes, areaName) || settingsChanged(changes, areaName, TAB_MENU_KEYS);
 }
 
+/** Whether a tab menu item shows, and whether it can be clicked. */
+export interface MenuItemState {
+  visible: boolean;
+  enabled: boolean;
+}
+
+const HIDDEN: MenuItemState = { visible: false, enabled: false };
+
 /**
- * Every item's visibility. The website item shows while the tab menu setting is on (off by default on macOS)
- * and tab access is allowed: without it a tab's address is unknown. The container items need no permission;
- * `containerItem` says which of them shows, see tabContainerMenuItem().
+ * Every item's state. Firefox groups an add-on's items into a submenu named after the add-on only while two or
+ * more of them show, so the items that do not apply to a tab show disabled rather than hidden: the website item,
+ * and one of the two container items, always show together. Nothing shows while the tab menu setting is off
+ * (off by default on macOS), or when no item could be clicked.
+ *
+ * The website item can be clicked with tab access, as without it a tab's address is unknown, and when
+ * `websiteAddable` says there is something to add for the tab, see tabMenuPattern(). The container item can be
+ * clicked where tabContainerMenuItem() offers one; otherwise "allow sound in this container" shows disabled.
  */
-export function tabMenuVisibility(
+export function tabMenuState(
   settings: Pick<Settings, "tabMenu">,
   hasTabsPermission: boolean,
   containerItem: ContainerMenuItem,
-): Record<string, boolean> {
-  return { [TAB_MENU_ID]: settings.tabMenu && hasTabsPermission, ...containerMenuVisibility(containerItem) };
+  websiteAddable: boolean,
+): Record<string, MenuItemState> {
+  const websiteEnabled = hasTabsPermission && websiteAddable;
+  const containerEnabled = containerItem !== ContainerMenuItem.None;
+  if (!settings.tabMenu || !(websiteEnabled || containerEnabled)) {
+    return { [TAB_MENU_ID]: HIDDEN, [CONTAINER_ALLOW_MENU_ID]: HIDDEN, [CONTAINER_MUTE_MENU_ID]: HIDDEN };
+  }
+  const mute = containerItem === ContainerMenuItem.Mute;
+  return {
+    [TAB_MENU_ID]: { visible: true, enabled: websiteEnabled },
+    [CONTAINER_ALLOW_MENU_ID]: mute ? HIDDEN : { visible: true, enabled: containerEnabled },
+    [CONTAINER_MUTE_MENU_ID]: mute ? { visible: true, enabled: true } : HIDDEN,
+  };
 }
 
 export interface MenuTab {
@@ -72,14 +96,6 @@ export async function addTabSiteException(storage: StorageArea, tab: MenuTab): P
   if (pattern === null) return;
   // Taken from the address, not typed, so it is shown with its "xn--" labels decoded.
   await saveSettings(storage, { autoMuteExclusions: [...settings.autoMuteExclusions, { pattern, form: DomainForm.Unicode }] });
-}
-
-/** Which of the two container items to show for a container menu item, see containerMenuItem(). */
-export function containerMenuVisibility(item: ContainerMenuItem): Record<string, boolean> {
-  return {
-    [CONTAINER_ALLOW_MENU_ID]: item === ContainerMenuItem.Allow,
-    [CONTAINER_MUTE_MENU_ID]: item === ContainerMenuItem.Mute,
-  };
 }
 
 /** The container item the tab menu offers for a tab, read from storage. */

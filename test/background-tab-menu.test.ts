@@ -40,11 +40,20 @@ function visible(items: Record<string, FakeMenuItem>): Record<string, boolean | 
   return Object.fromEntries(Object.entries(items).map(([id, item]) => [id, item.visible]));
 }
 
-/** All three items created and shown, as a menu that later calls change. */
+/** Each item's visibility and whether it can be clicked, by id. */
+function state(items: Record<string, FakeMenuItem>): Record<string, Pick<FakeMenuItem, "visible" | "enabled">> {
+  return Object.fromEntries(Object.entries(items).map(([id, { visible, enabled }]) => [id, { visible, enabled }]));
+}
+
+const shown = { visible: true, enabled: true };
+const disabled = { visible: true, enabled: false };
+const hidden = { visible: false, enabled: false };
+
+/** All three items created, shown and enabled, as a menu that later calls change. */
 const allShown = {
-  [TAB_MENU_ID]: { visible: true },
-  [CONTAINER_ALLOW_MENU_ID]: { visible: true },
-  [CONTAINER_MUTE_MENU_ID]: { visible: true },
+  [TAB_MENU_ID]: { ...shown },
+  [CONTAINER_ALLOW_MENU_ID]: { ...shown },
+  [CONTAINER_MUTE_MENU_ID]: { ...shown },
 };
 
 describe("createTabMenu", () => {
@@ -52,9 +61,9 @@ describe("createTabMenu", () => {
     const { menus, deps } = setup({ tabs: [{ id: 1, muted: false, active: true, cookieStoreId: work }] });
     await createTabMenu(deps);
     assert.deepEqual(menus.items, {
-      [TAB_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuAllowSound, visible: true },
-      [CONTAINER_ALLOW_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuAllowContainer, visible: true },
-      [CONTAINER_MUTE_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuMuteContainer, visible: false },
+      [TAB_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuAllowSound, ...shown },
+      [CONTAINER_ALLOW_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuAllowContainer, ...shown },
+      [CONTAINER_MUTE_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuMuteContainer, ...hidden },
     });
   });
 
@@ -77,10 +86,34 @@ describe("createTabMenu", () => {
 });
 
 describe("updateTabMenu", () => {
-  it("hides the website item without the tabs permission", async () => {
-    const { menus, deps } = setup({ hasTabs: false, existing: allShown });
+  it("disables the website item without the tabs permission", async () => {
+    const { menus, deps } = setup({
+      hasTabs: false,
+      tabs: [{ id: 1, muted: false, active: true, cookieStoreId: work }],
+      existing: allShown,
+    });
     await updateTabMenu(deps);
-    assert.equal(menus.items[TAB_MENU_ID]?.visible, false);
+    assert.deepEqual(state(menus.items), {
+      [TAB_MENU_ID]: disabled,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
+  });
+
+  it("disables the container item outside containers, keeping two items for Firefox's submenu", async () => {
+    const { menus, deps } = setup({ tabs: [{ id: 1, muted: false, active: true }], existing: allShown });
+    await updateTabMenu(deps);
+    assert.deepEqual(state(menus.items), {
+      [TAB_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: disabled,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
+  });
+
+  it("hides every item when none could be clicked", async () => {
+    const { menus, deps } = setup({ hasTabs: false, tabs: [{ id: 1, muted: false, active: true }], existing: allShown });
+    await updateTabMenu(deps);
+    assert.deepEqual(state(menus.items), { [TAB_MENU_ID]: hidden, [CONTAINER_ALLOW_MENU_ID]: hidden, [CONTAINER_MUTE_MENU_ID]: hidden });
   });
 
   it("hides every item while the tab menu setting is off", async () => {
@@ -131,15 +164,28 @@ describe("showTabMenu", () => {
   ];
   const clicked = { cookieStoreId: shopping };
 
-  it("shows the container item for the right-clicked tab and redraws the menu", async () => {
+  it("sets the items for the right-clicked tab and redraws the menu", async () => {
     const { menus, deps } = setup({ hasTabs: false, tabs, existing: allShown });
     await showTabMenu(deps, ["tab"], clicked);
-    assert.deepEqual(visible(menus.items), {
-      [TAB_MENU_ID]: true,
-      [CONTAINER_ALLOW_MENU_ID]: true,
-      [CONTAINER_MUTE_MENU_ID]: false,
+    assert.deepEqual(state(menus.items), {
+      [TAB_MENU_ID]: disabled,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
     });
     assert.equal(menus.refreshes, 1);
+  });
+
+  it("disables the website item where there is nothing to add, and hides every item when nothing applies", async () => {
+    const settings = { [SettingKey.AutoMuteExclusions]: unicode("example.com") };
+    const { menus, deps } = setup({ settings, tabs, existing: allShown });
+    await showTabMenu(deps, ["tab"], { ...clicked, url: "https://example.com/" });
+    assert.deepEqual(state(menus.items), {
+      [TAB_MENU_ID]: disabled,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
+    await showTabMenu(deps, ["tab"], { url: "about:blank" });
+    assert.deepEqual(state(menus.items), { [TAB_MENU_ID]: hidden, [CONTAINER_ALLOW_MENU_ID]: hidden, [CONTAINER_MUTE_MENU_ID]: hidden });
   });
 
   it("changes nothing on macOS, where an open menu must not be redrawn", async () => {
@@ -161,13 +207,13 @@ describe("showTabMenu", () => {
 describe("followActiveTab", () => {
   const tabs: FakeTab[] = [{ id: 1, muted: false, active: true, cookieStoreId: work }];
 
-  it("sets the container items for the active tab on macOS, leaving the website item alone", async () => {
+  it("sets the items for the active tab on macOS", async () => {
     const { menus, deps } = setup({ os: "mac", settings: { [SettingKey.TabMenu]: true }, hasTabs: false, tabs, existing: allShown });
     await followActiveTab(deps);
-    assert.deepEqual(visible(menus.items), {
-      [TAB_MENU_ID]: true,
-      [CONTAINER_ALLOW_MENU_ID]: true,
-      [CONTAINER_MUTE_MENU_ID]: false,
+    assert.deepEqual(state(menus.items), {
+      [TAB_MENU_ID]: disabled,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
     });
   });
 

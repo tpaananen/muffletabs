@@ -1,18 +1,20 @@
 /**
  * The items this add-on puts in the tab context menu: "allow sound on this website", and "allow sound in
  * this container" or "mute again in this container". What each item does is in lib/tab-menu.ts; this file
- * creates the items and keeps their visibility up to date.
+ * creates the items and keeps their state up to date.
+ *
+ * Two items always show together, those that do not apply to the tab disabled, so that Firefox always groups
+ * them into a "Mute Tabs" submenu, see tabMenuState().
  *
  * On macOS the items never change while a menu is open: redrawing an open menu with menus.refresh() leaves a
- * second copy of an item in macOS's native menus. So there the website item shows on every tab and does
- * nothing where there is nothing to add, see addTabSiteException(), and the container items follow the active tab,
- * see followActiveTab(). Elsewhere the container items follow the right-clicked tab, see showTabMenu().
+ * second copy of an item in macOS's native menus. So there the items follow the active tab, see followActiveTab(),
+ * and the website item can be clicked on every tab, doing nothing where there is nothing to add, see
+ * addTabSiteException(). Elsewhere the items follow the right-clicked tab, see showTabMenu().
  *
  * The items are not removed and created again, to change the native menu as little as possible. Dead copies of
  * an item can still pile up in the tab menu: that is a Firefox bug in macOS's native context menus, which
  * does not happen with widget.macos.native-context-menus set to false.
  */
-import type { ContainerMenuItem } from "../lib/container-exclusions.ts";
 import type { MessageId } from "../lib/messages.ts";
 import { getSettings, platformDefaults, type StorageArea } from "../lib/settings.ts";
 import { type ActiveTabQuery, queryActiveTab } from "../lib/tab-events.ts";
@@ -20,19 +22,19 @@ import {
   addTabSiteException,
   CONTAINER_ALLOW_MENU_ID,
   CONTAINER_MUTE_MENU_ID,
-  containerMenuVisibility,
   handleContainerMenuClick,
+  type MenuItemState,
   type MenuTab,
   TAB_MENU_ID,
   TAB_MENU_TITLES,
   tabContainerMenuItem,
-  tabMenuVisibility,
+  tabMenuPattern,
+  tabMenuState,
 } from "../lib/tab-menu.ts";
 
-interface MenuItemProperties {
+interface MenuItemProperties extends MenuItemState {
   contexts: "tab"[];
   title: string;
-  visible: boolean;
 }
 
 export interface TabMenuDeps {
@@ -61,29 +63,23 @@ async function getMenuSettings(deps: TabMenuDeps) {
   return { settings: await getSettings(deps.settings, platformDefaults(os)), isMac: os === "mac" };
 }
 
-/** Which container item shows for a tab, by default the active one; neither while the tab menu setting is off. */
-async function containerItem(deps: TabMenuDeps, tab?: MenuTab): Promise<ContainerMenuItem> {
-  const [{ settings }, target] = await Promise.all([getMenuSettings(deps), tab ?? queryActiveTab(deps.tabs)]);
-  return tabContainerMenuItem(settings, deps.local, target ?? {});
-}
-
-/** The visibility of the two container items only, leaving the website item as it is. */
-async function containerItemsVisibility(deps: TabMenuDeps, tab?: MenuTab): Promise<Record<string, boolean>> {
-  return containerMenuVisibility(await containerItem(deps, tab));
-}
-
-/** Every item's visibility, see tabMenuVisibility(); between menus the container items follow the active tab. */
-async function menuVisibility(deps: TabMenuDeps): Promise<Record<string, boolean>> {
-  const [{ settings }, hasTabs, item] = await Promise.all([
+/**
+ * Every item's state for a tab, see tabMenuState(): the right-clicked one, or between menus the active one.
+ * Whether there is a website to add is known only for a right-clicked tab, and only used outside macOS.
+ */
+async function menuState(deps: TabMenuDeps, tab?: MenuTab): Promise<Record<string, MenuItemState>> {
+  const [{ settings, isMac }, hasTabs, target] = await Promise.all([
     getMenuSettings(deps),
     deps.permissions.contains({ permissions: ["tabs"] }),
-    containerItem(deps),
+    tab ?? queryActiveTab(deps.tabs),
   ]);
-  return tabMenuVisibility(settings, hasTabs, item);
+  const item = await tabContainerMenuItem(settings, deps.local, target ?? {});
+  const websiteAddable = isMac || !tab || tabMenuPattern(tab, settings) !== null;
+  return tabMenuState(settings, hasTabs, item, websiteAddable);
 }
 
-async function updateItems(deps: TabMenuDeps, visibility: Record<string, boolean>): Promise<void> {
-  await Promise.all(Object.entries(visibility).map(([id, visible]) => deps.menus.update(id, { visible })));
+async function updateItems(deps: TabMenuDeps, state: Record<string, MenuItemState>): Promise<void> {
+  await Promise.all(Object.entries(state).map(([id, { visible, enabled }]) => deps.menus.update(id, { visible, enabled })));
 }
 
 /** Creates one item, or updates it when Firefox kept it from before (menus.create() then reports an error). */
@@ -101,31 +97,36 @@ function createItem(deps: TabMenuDeps, id: string, properties: MenuItemPropertie
 
 /** Creates the items when Firefox starts or the add-on is installed or updated. */
 export async function createTabMenu(deps: TabMenuDeps): Promise<void> {
-  const visibility = await menuVisibility(deps);
+  const state = await menuState(deps);
   await Promise.all(
     Object.entries(TAB_MENU_TITLES).map(([id, name]) =>
-      createItem(deps, id, { contexts: ["tab"], title: deps.getMessage(name), visible: visibility[id] ?? false }),
+      createItem(deps, id, {
+        contexts: ["tab"],
+        title: deps.getMessage(name),
+        visible: state[id]?.visible ?? false,
+        enabled: state[id]?.enabled ?? false,
+      }),
     ),
   );
 }
 
-/** Shows or hides the items after a setting, the container exceptions or the permissions changed. */
+/** Updates the items after a setting, the container exceptions or the permissions changed. */
 export async function updateTabMenu(deps: TabMenuDeps): Promise<void> {
-  await updateItems(deps, await menuVisibility(deps));
+  await updateItems(deps, await menuState(deps));
 }
 
-/** macOS: sets the container items for the active tab ahead of time, as an open menu cannot change there. */
+/** macOS: sets the items for the active tab ahead of time, as an open menu cannot change there. */
 export async function followActiveTab(deps: TabMenuDeps): Promise<void> {
   const { isMac } = await getMenuSettings(deps);
-  if (isMac) await updateItems(deps, await containerItemsVisibility(deps));
+  if (isMac) await updateItems(deps, await menuState(deps));
 }
 
-/** Elsewhere than macOS, shows the container item for the right-clicked tab, which need not be the active one. */
+/** Elsewhere than macOS, sets the items for the right-clicked tab, which need not be the active one. */
 export async function showTabMenu(deps: TabMenuDeps, contexts: readonly string[], tab?: MenuTab): Promise<void> {
   if (!contexts.includes("tab") || !tab) return;
   const { isMac } = await getMenuSettings(deps);
   if (isMac) return;
-  await updateItems(deps, await containerItemsVisibility(deps, tab));
+  await updateItems(deps, await menuState(deps, tab));
   await deps.menus.refresh();
 }
 

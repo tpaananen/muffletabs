@@ -7,13 +7,12 @@ import {
   addTabSiteException,
   CONTAINER_ALLOW_MENU_ID,
   CONTAINER_MUTE_MENU_ID,
-  containerMenuVisibility,
   handleContainerMenuClick,
   TAB_MENU_ID,
   tabContainerMenuItem,
   tabMenuChanged,
   tabMenuPattern,
-  tabMenuVisibility,
+  tabMenuState,
 } from "../src/lib/tab-menu.ts";
 import { ascii, fakeStorage, unicode } from "./fakes.ts";
 
@@ -86,18 +85,6 @@ describe("container menu items", () => {
   const work = { cookieStoreId: "firefox-container-1" };
   const listed = () => fakeStorage({ [CONTAINER_EXCLUSIONS_KEY]: [work.cookieStoreId] });
 
-  it("shows only the item that applies, or neither", () => {
-    assert.deepEqual(containerMenuVisibility(ContainerMenuItem.Allow), {
-      [CONTAINER_ALLOW_MENU_ID]: true,
-      [CONTAINER_MUTE_MENU_ID]: false,
-    });
-    assert.deepEqual(containerMenuVisibility(ContainerMenuItem.Mute), { [CONTAINER_ALLOW_MENU_ID]: false, [CONTAINER_MUTE_MENU_ID]: true });
-    assert.deepEqual(containerMenuVisibility(ContainerMenuItem.None), {
-      [CONTAINER_ALLOW_MENU_ID]: false,
-      [CONTAINER_MUTE_MENU_ID]: false,
-    });
-  });
-
   it("reads the item for a tab from storage", async () => {
     assert.equal(await tabContainerMenuItem(none, fakeStorage(), work), ContainerMenuItem.Allow);
     assert.equal(await tabContainerMenuItem(none, listed(), work), ContainerMenuItem.Mute);
@@ -127,23 +114,48 @@ describe("container menu items", () => {
   });
 });
 
-describe("tabMenuVisibility", () => {
-  it("shows the website item while the setting is on and tab access is allowed", () => {
-    assert.deepEqual(tabMenuVisibility({ tabMenu: true }, true, ContainerMenuItem.Allow), {
-      [TAB_MENU_ID]: true,
-      [CONTAINER_ALLOW_MENU_ID]: true,
-      [CONTAINER_MUTE_MENU_ID]: false,
+describe("tabMenuState", () => {
+  const on = { tabMenu: true };
+  const shown = { visible: true, enabled: true };
+  const disabled = { visible: true, enabled: false };
+  const hidden = { visible: false, enabled: false };
+  const allHidden = { [TAB_MENU_ID]: hidden, [CONTAINER_ALLOW_MENU_ID]: hidden, [CONTAINER_MUTE_MENU_ID]: hidden };
+
+  it("shows two items, the one that does not apply disabled, so that Firefox groups them in a submenu", () => {
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, true), {
+      [TAB_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: disabled,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
     });
-    assert.equal(tabMenuVisibility({ tabMenu: true }, false, ContainerMenuItem.None)[TAB_MENU_ID], false);
-    assert.equal(tabMenuVisibility({ tabMenu: false }, true, ContainerMenuItem.None)[TAB_MENU_ID], false);
+    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.Allow, true), {
+      [TAB_MENU_ID]: disabled,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Allow, false), {
+      [TAB_MENU_ID]: disabled,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
   });
 
-  it("shows the container item it is given", () => {
-    assert.deepEqual(tabMenuVisibility({ tabMenu: true }, true, ContainerMenuItem.Mute), {
-      [TAB_MENU_ID]: true,
-      [CONTAINER_ALLOW_MENU_ID]: false,
-      [CONTAINER_MUTE_MENU_ID]: true,
+  it("shows both items enabled in a container, and the mute item for a listed one", () => {
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Allow, true), {
+      [TAB_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
     });
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Mute, true), {
+      [TAB_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: hidden,
+      [CONTAINER_MUTE_MENU_ID]: shown,
+    });
+  });
+
+  it("hides every item while the setting is off, or when none could be clicked", () => {
+    assert.deepEqual(tabMenuState({ tabMenu: false }, true, ContainerMenuItem.Allow, true), allHidden);
+    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.None, true), allHidden);
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, false), allHidden);
   });
 });
 

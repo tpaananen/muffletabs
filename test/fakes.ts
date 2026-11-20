@@ -96,6 +96,7 @@ export interface FakeMenuItem {
   contexts?: string[];
   title?: string;
   visible?: boolean;
+  enabled?: boolean;
 }
 
 /**
