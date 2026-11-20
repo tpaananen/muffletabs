@@ -1,4 +1,4 @@
-# MUTETABS
+# <img src="static/icons/icon.svg" width="32" height="32" alt=""> Mute Tabs
 
 A Firefox extension that keeps new tabs quiet until you want to hear them. New tabs are muted
 automatically, in normal and private windows as you choose, except on the websites you list: whole domains,
