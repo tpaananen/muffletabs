@@ -4,8 +4,8 @@ import { clickTabMenu, createTabMenu, followActiveTab, showTabMenu, type TabMenu
 import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
 import { MessageId } from "../src/lib/messages.ts";
 import { SettingKey } from "../src/lib/settings.ts";
-import { CONTAINER_ALLOW_MENU_ID, CONTAINER_MUTE_MENU_ID, TAB_MENU_ID } from "../src/lib/tab-menu.ts";
-import { type FakeMenuItem, type FakeTab, fakeMenus, fakeStorage, fakeTabs, unicode } from "./fakes.ts";
+import { CONTAINER_ALLOW_MENU_ID, CONTAINER_MUTE_MENU_ID, SITE_MUTE_MENU_ID, TAB_MENU_ID } from "../src/lib/tab-menu.ts";
+import { ascii, type FakeMenuItem, type FakeTab, fakeMenus, fakeStorage, fakeTabs, unicode } from "./fakes.ts";
 
 const work = "firefox-container-1";
 const shopping = "firefox-container-2";
@@ -49,11 +49,19 @@ const shown = { visible: true, enabled: true };
 const disabled = { visible: true, enabled: false };
 const hidden = { visible: false, enabled: false };
 
-/** All three items created, shown and enabled, as a menu that later calls change. */
+/** All four items created, shown and enabled, as a menu that later calls change. */
 const allShown = {
   [TAB_MENU_ID]: { ...shown },
+  [SITE_MUTE_MENU_ID]: { ...shown },
   [CONTAINER_ALLOW_MENU_ID]: { ...shown },
   [CONTAINER_MUTE_MENU_ID]: { ...shown },
+};
+
+const allHidden = {
+  [TAB_MENU_ID]: hidden,
+  [SITE_MUTE_MENU_ID]: hidden,
+  [CONTAINER_ALLOW_MENU_ID]: hidden,
+  [CONTAINER_MUTE_MENU_ID]: hidden,
 };
 
 describe("createTabMenu", () => {
@@ -62,6 +70,7 @@ describe("createTabMenu", () => {
     await createTabMenu(deps);
     assert.deepEqual(menus.items, {
       [TAB_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuAllowSound, ...shown },
+      [SITE_MUTE_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuMuteSite, ...hidden },
       [CONTAINER_ALLOW_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuAllowContainer, ...shown },
       [CONTAINER_MUTE_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuMuteContainer, ...hidden },
     });
@@ -72,6 +81,7 @@ describe("createTabMenu", () => {
     await createTabMenu(deps);
     assert.deepEqual(visible(menus.items), {
       [TAB_MENU_ID]: false,
+      [SITE_MUTE_MENU_ID]: false,
       [CONTAINER_ALLOW_MENU_ID]: false,
       [CONTAINER_MUTE_MENU_ID]: false,
     });
@@ -95,6 +105,7 @@ describe("updateTabMenu", () => {
     await updateTabMenu(deps);
     assert.deepEqual(state(menus.items), {
       [TAB_MENU_ID]: disabled,
+      [SITE_MUTE_MENU_ID]: hidden,
       [CONTAINER_ALLOW_MENU_ID]: shown,
       [CONTAINER_MUTE_MENU_ID]: hidden,
     });
@@ -105,6 +116,7 @@ describe("updateTabMenu", () => {
     await updateTabMenu(deps);
     assert.deepEqual(state(menus.items), {
       [TAB_MENU_ID]: shown,
+      [SITE_MUTE_MENU_ID]: hidden,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
       [CONTAINER_MUTE_MENU_ID]: hidden,
     });
@@ -113,7 +125,7 @@ describe("updateTabMenu", () => {
   it("hides every item when none could be clicked", async () => {
     const { menus, deps } = setup({ hasTabs: false, tabs: [{ id: 1, muted: false, active: true }], existing: allShown });
     await updateTabMenu(deps);
-    assert.deepEqual(state(menus.items), { [TAB_MENU_ID]: hidden, [CONTAINER_ALLOW_MENU_ID]: hidden, [CONTAINER_MUTE_MENU_ID]: hidden });
+    assert.deepEqual(state(menus.items), allHidden);
   });
 
   it("hides every item while the tab menu setting is off", async () => {
@@ -125,6 +137,7 @@ describe("updateTabMenu", () => {
     await updateTabMenu(deps);
     assert.deepEqual(visible(menus.items), {
       [TAB_MENU_ID]: false,
+      [SITE_MUTE_MENU_ID]: false,
       [CONTAINER_ALLOW_MENU_ID]: false,
       [CONTAINER_MUTE_MENU_ID]: false,
     });
@@ -151,6 +164,7 @@ describe("updateTabMenu", () => {
     await updateTabMenu(deps);
     assert.deepEqual(visible(menus.items), {
       [TAB_MENU_ID]: true,
+      [SITE_MUTE_MENU_ID]: false,
       [CONTAINER_ALLOW_MENU_ID]: false,
       [CONTAINER_MUTE_MENU_ID]: true,
     });
@@ -169,23 +183,44 @@ describe("showTabMenu", () => {
     await showTabMenu(deps, ["tab"], clicked);
     assert.deepEqual(state(menus.items), {
       [TAB_MENU_ID]: disabled,
+      [SITE_MUTE_MENU_ID]: hidden,
       [CONTAINER_ALLOW_MENU_ID]: shown,
       [CONTAINER_MUTE_MENU_ID]: hidden,
     });
     assert.equal(menus.refreshes, 1);
   });
 
-  it("disables the website item where there is nothing to add, and hides every item when nothing applies", async () => {
-    const settings = { [SettingKey.AutoMuteExclusions]: unicode("example.com") };
+  it("disables the website item where a wildcard exception covers the website, and hides every item when nothing applies", async () => {
+    const settings = { [SettingKey.AutoMuteExclusions]: unicode("*.example.com") };
     const { menus, deps } = setup({ settings, tabs, existing: allShown });
     await showTabMenu(deps, ["tab"], { ...clicked, url: "https://example.com/" });
     assert.deepEqual(state(menus.items), {
       [TAB_MENU_ID]: disabled,
+      [SITE_MUTE_MENU_ID]: hidden,
       [CONTAINER_ALLOW_MENU_ID]: shown,
       [CONTAINER_MUTE_MENU_ID]: hidden,
     });
     await showTabMenu(deps, ["tab"], { url: "about:blank" });
-    assert.deepEqual(state(menus.items), { [TAB_MENU_ID]: hidden, [CONTAINER_ALLOW_MENU_ID]: hidden, [CONTAINER_MUTE_MENU_ID]: hidden });
+    assert.deepEqual(state(menus.items), allHidden);
+  });
+
+  it("offers to mute again on the right-clicked tab's website when it is exactly an exception", async () => {
+    const settings = { [SettingKey.AutoMuteExclusions]: ascii("example.com", "*.wild.com") };
+    const { menus, deps } = setup({ settings, tabs, existing: allShown });
+    await showTabMenu(deps, ["tab"], { url: "https://www.example.com/" });
+    assert.deepEqual(state(menus.items), {
+      [TAB_MENU_ID]: hidden,
+      [SITE_MUTE_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: disabled,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
+    await showTabMenu(deps, ["tab"], { ...clicked, url: "https://a.wild.com/" });
+    assert.deepEqual(state(menus.items), {
+      [TAB_MENU_ID]: disabled,
+      [SITE_MUTE_MENU_ID]: hidden,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
   });
 
   it("changes nothing on macOS, where an open menu must not be redrawn", async () => {
@@ -212,9 +247,32 @@ describe("followActiveTab", () => {
     await followActiveTab(deps);
     assert.deepEqual(state(menus.items), {
       [TAB_MENU_ID]: disabled,
+      [SITE_MUTE_MENU_ID]: hidden,
       [CONTAINER_ALLOW_MENU_ID]: shown,
       [CONTAINER_MUTE_MENU_ID]: hidden,
     });
+  });
+
+  it("offers on macOS to mute again on the active tab's website when it is exactly an exception", async () => {
+    const settings = { [SettingKey.TabMenu]: true, [SettingKey.AutoMuteExclusions]: ascii("example.com") };
+    const active = [{ id: 1, muted: false, active: true, url: "https://example.com/" }];
+    const { menus, deps } = setup({ os: "mac", settings, tabs: active, existing: allShown });
+    await followActiveTab(deps);
+    assert.deepEqual(state(menus.items), {
+      [TAB_MENU_ID]: hidden,
+      [SITE_MUTE_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: disabled,
+      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
+  });
+
+  it("keeps allowing sound on macOS on any other active tab, as the menu may open on another one", async () => {
+    const settings = { [SettingKey.TabMenu]: true, [SettingKey.AutoMuteExclusions]: ascii("*.example.com") };
+    const active = [{ id: 1, muted: false, active: true, url: "https://example.com/" }];
+    const { menus, deps } = setup({ os: "mac", settings, tabs: active, existing: allShown });
+    await followActiveTab(deps);
+    assert.deepEqual(state(menus.items)[TAB_MENU_ID], shown);
+    assert.deepEqual(state(menus.items)[SITE_MUTE_MENU_ID], hidden);
   });
 
   it("does nothing elsewhere, where the menu follows the right-clicked tab", async () => {
@@ -230,6 +288,14 @@ describe("clickTabMenu", () => {
     const tab = { url: "https://www.example.com/page", incognito: false, mutedInfo: { muted: true } };
     await clickTabMenu(deps, TAB_MENU_ID, tab);
     assert.deepEqual(sync.data[SettingKey.AutoMuteExclusions], unicode("example.com"));
+  });
+
+  it("removes only the exception that is exactly the tab's website", async () => {
+    const { sync, deps } = setup({ settings: { [SettingKey.AutoMuteExclusions]: ascii("example.com", "*.example.com") } });
+    await clickTabMenu(deps, SITE_MUTE_MENU_ID, { url: "https://www.example.com/page" });
+    assert.deepEqual(sync.data[SettingKey.AutoMuteExclusions], ascii("*.example.com"));
+    await clickTabMenu(deps, SITE_MUTE_MENU_ID, { url: "https://news.example.com/" });
+    assert.deepEqual(sync.data[SettingKey.AutoMuteExclusions], ascii("*.example.com"));
   });
 
   it("allows sound in the tab's container, and mutes it again", async () => {

@@ -51,6 +51,10 @@
     "message": "Allow sound on this website in new tabs",
     "description": "Tab context menu item that adds the right-clicked tab's website to the exceptions"
   },
+  "tabMenuMuteSite": {
+    "message": "Mute new tabs on this website again",
+    "description": "Tab context menu item that removes the right-clicked tab's website from the exceptions; shown only when an exception is exactly that website, not a *.wildcard"
+  },
   "tabMenuAllowContainer": {
     "message": "Allow sound in this container in new tabs",
     "description": "Tab context menu item that adds the right-clicked tab's Firefox container to the exceptions"
@@ -124,6 +128,10 @@
   "exclusionsHelpTabMenu": {
     "message": "Or right-click a tab and choose “Allow sound on this website in new tabs”, while the tab context menu option below is on.",
     "description": "The quoted text is the tab context menu item (tabMenuAllowSound)"
+  },
+  "exclusionsHelpTabMenuRemove": {
+    "message": "To mute it again, choose “Mute new tabs on this website again”, or remove the website from the list. The menu removes only an exception for exactly that website: $1 stays.",
+    "description": "The quoted text is the tab context menu item (tabMenuMuteSite); $1 is shown as code: *.example.com"
   },
   "exclusionsHelpContainers": {
     "message": "Firefox containers, such as those of Multi-Account Containers: add them from the tab context menu."

@@ -26,7 +26,7 @@ Mute Tabs keeps new tabs quiet until you want to hear them. Every new tab starts
 <b>What it does</b>
 <ul>
 <li><b>Mutes new tabs automatically</b>, in normal and private windows. You can turn each one off separately.</li>
-<li><b>Lets sound play on websites you choose.</b> Add <code>example.com</code>, <code>*.example.com</code> to include all its subdomains, or <code>localhost</code> / <code>localhost:3000</code> for local development. You can also right-click a tab and choose "Allow sound on this website in new tabs".</li>
+<li><b>Lets sound play on websites you choose.</b> Add <code>example.com</code>, <code>*.example.com</code> to include all its subdomains, or <code>localhost</code> / <code>localhost:3000</code> for local development. You can also right-click a tab and choose "Allow sound on this website in new tabs", and later "Mute new tabs on this website again" to undo it.</li>
 <li><b>Works with containers.</b> Right-click a tab in a Firefox container and choose "Allow sound in this container in new tabs" to keep new tabs in that container unmuted. Choose "Mute new tabs in this container again" to undo it.</li>
 <li><b>Mutes every tab with one click</b> on the toolbar button. Clicking it again unmutes only the tabs it muted, so tabs you muted yourself stay muted. The button shows how many tabs it will restore. With tab access allowed, clicking it then lists those tabs, so you can switch to one, unmute some of them or unmute them all.</li>
 <li><b>Keyboard shortcuts:</b> Alt+K mutes or unmutes the active tab, and Alt+Shift+K mutes or restores all tabs. You can change both.</li>

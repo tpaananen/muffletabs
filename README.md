@@ -35,10 +35,15 @@ unmute the active tab.
   exceptions need no tab access, and like the website exceptions they wait while "mute all" is active.
 - **Tab menu**: right-click a tab and choose "Mute Tabs" › "Allow sound on this website in new tabs" to add its
   website to the exceptions. It adds the website whether or not the tab is muted and whatever the auto-mute
-  settings are. The website item and a container item always show together in the "Mute Tabs" submenu, the one
-  that does not apply greyed out: the website item needs tab access, and elsewhere than macOS it is greyed out
-  on a page that is not a website or on a website that already has an exception (on macOS it then does
-  nothing). When neither item applies, the submenu does not show. A switch in the
+  settings are. On a website that is itself an exception the item reads "Mute new tabs on this website again"
+  instead, and removes it. It removes only an exception that is exactly the website, as the add item would
+  have written it (`www.`, and ports other than a local host's, make no difference); a wildcard such as
+  `*.example.com` is never removed from the menu, nor is `localhost` for a tab on `localhost:3000`. The website
+  item and a container item always show together in the "Mute Tabs" submenu, the one that does not apply greyed
+  out: the website item needs tab access, and elsewhere than macOS it is greyed out on a page that is not a
+  website or on a website covered only by a broader exception. On macOS it follows the active tab, like the
+  container item, and on another tab it may show an item that does nothing there. When neither item applies,
+  the submenu does not show. A switch in the
   website exceptions on the options page hides it and the container items. On macOS that switch starts off, as
   Firefox's native context menus there can leave dead copies of the items in the tab menu.
 - **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.

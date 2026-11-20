@@ -8,6 +8,7 @@ export const MessageId = {
   ActionTitleRestore: "actionTitleRestore",
   ActionTitleList: "actionTitleList",
   TabMenuAllowSound: "tabMenuAllowSound",
+  TabMenuMuteSite: "tabMenuMuteSite",
   TabMenuAllowContainer: "tabMenuAllowContainer",
   TabMenuMuteContainer: "tabMenuMuteContainer",
 

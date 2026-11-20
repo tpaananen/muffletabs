@@ -1,14 +1,14 @@
 /**
- * The items this add-on puts in the tab context menu: "allow sound on this website", and "allow sound in
- * this container" or "mute again in this container". What each item does is in lib/tab-menu.ts; this file
- * creates the items and keeps their state up to date.
+ * The items this add-on puts in the tab context menu: "allow sound on this website" or "mute again on this
+ * website", and "allow sound in this container" or "mute again in this container". What each item does is in
+ * lib/tab-menu.ts; this file creates the items and keeps their state up to date.
  *
  * Two items always show together, those that do not apply to the tab disabled, so that Firefox always groups
  * them into a "Mute Tabs" submenu, see tabMenuState().
  *
  * On macOS the items never change while a menu is open: redrawing an open menu with menus.refresh() leaves a
  * second copy of an item in macOS's native menus. So there the items follow the active tab, see followActiveTab(),
- * and the website item can be clicked on every tab, doing nothing where there is nothing to add, see
+ * and "allow sound on this website" can be clicked on every tab, doing nothing where there is nothing to add, see
  * addTabSiteException(). Elsewhere the items follow the right-clicked tab, see showTabMenu().
  *
  * The items are not removed and created again, to change the native menu as little as possible. Dead copies of
@@ -25,11 +25,15 @@ import {
   handleContainerMenuClick,
   type MenuItemState,
   type MenuTab,
+  removeTabSiteException,
+  SITE_MUTE_MENU_ID,
   TAB_MENU_ID,
   TAB_MENU_TITLES,
   tabContainerMenuItem,
-  tabMenuPattern,
+  tabMenuRemovablePattern,
   tabMenuState,
+  tabWebsiteMenuItem,
+  WebsiteMenuItem,
 } from "../lib/tab-menu.ts";
 
 interface MenuItemProperties extends MenuItemState {
@@ -65,7 +69,9 @@ async function getMenuSettings(deps: TabMenuDeps) {
 
 /**
  * Every item's state for a tab, see tabMenuState(): the right-clicked one, or between menus the active one.
- * Whether there is a website to add is known only for a right-clicked tab, and only used outside macOS.
+ * Outside macOS, whether there is a website to add or remove is known only for a right-clicked tab, so between
+ * menus "allow sound on this website" shows. On macOS the website item follows the active tab like the container
+ * item, but "allow sound on this website" stays clickable, as the menu may open on another tab.
  */
 async function menuState(deps: TabMenuDeps, tab?: MenuTab): Promise<Record<string, MenuItemState>> {
   const [{ settings, isMac }, hasTabs, target] = await Promise.all([
@@ -74,8 +80,13 @@ async function menuState(deps: TabMenuDeps, tab?: MenuTab): Promise<Record<strin
     tab ?? queryActiveTab(deps.tabs),
   ]);
   const item = await tabContainerMenuItem(settings, deps.local, target ?? {});
-  const websiteAddable = isMac || !tab || tabMenuPattern(tab, settings) !== null;
-  return tabMenuState(settings, hasTabs, item, websiteAddable);
+  let website: WebsiteMenuItem = WebsiteMenuItem.Allow;
+  if (isMac) {
+    if (target && tabMenuRemovablePattern(target, settings) !== null) website = WebsiteMenuItem.Mute;
+  } else if (tab) {
+    website = tabWebsiteMenuItem(tab, settings);
+  }
+  return tabMenuState(settings, hasTabs, item, website);
 }
 
 async function updateItems(deps: TabMenuDeps, state: Record<string, MenuItemState>): Promise<void> {
@@ -135,6 +146,8 @@ export async function clickTabMenu(deps: TabMenuDeps, menuItemId: string | numbe
   if (!tab) return;
   if (menuItemId === TAB_MENU_ID) {
     await addTabSiteException(deps.settings, tab);
+  } else if (menuItemId === SITE_MUTE_MENU_ID) {
+    await removeTabSiteException(deps.settings, tab);
   } else if (menuItemId === CONTAINER_ALLOW_MENU_ID || menuItemId === CONTAINER_MUTE_MENU_ID) {
     const { settings } = await getMenuSettings(deps);
     await handleContainerMenuClick(settings, deps.local, menuItemId, tab);

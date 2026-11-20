@@ -109,11 +109,18 @@ browser.tabs.onCreated.addListener((tab) => {
   autoMuteNewTab(autoMuteDeps, tab).catch(logError(LogContext.AutoMute));
 });
 
+// macOS: the website and container items of the tab menu follow the active tab, see followActiveTab().
+const onActiveTabChanged = () => {
+  followActiveTab(tabMenuDeps).catch(logError(LogContext.UpdateContainerMenu));
+};
+
 browser.tabs.onUpdated.addListener(
   (tabId, changeInfo, tab) => {
     handleTabUpdated(autoMuteDeps, tabId, changeInfo, tab)
       .then(() => (changeInfo.mutedInfo ? refreshBadge(badgeDeps) : undefined))
       .catch(logError(LogContext.TabUpdate));
+    // macOS: the website item of the tab menu follows the active tab's address, see followActiveTab().
+    if (changeInfo.url && tab.active) onActiveTabChanged();
   },
   { properties: ["mutedInfo", "url"] },
 );
@@ -124,10 +131,6 @@ browser.tabs.onRemoved.addListener((tabId) => {
     .catch(logError(LogContext.ForgetClosedTab));
 });
 
-// macOS: the container items of the tab menu follow the active tab, see followActiveTab().
-const onActiveTabChanged = () => {
-  followActiveTab(tabMenuDeps).catch(logError(LogContext.UpdateContainerMenu));
-};
 browser.tabs.onActivated.addListener(onActiveTabChanged);
 browser.windows.onFocusChanged.addListener(onActiveTabChanged);
 
