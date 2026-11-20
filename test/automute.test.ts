@@ -13,7 +13,7 @@ import { toggleGlobalMute } from "../src/lib/global-mute.ts";
 import { DEFAULT_SETTINGS, getSettings, migrateSettings, platformDefaults, SettingKey } from "../src/lib/settings.ts";
 import { SYNC_KEY } from "../src/lib/settings-storage.ts";
 import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
-import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
+import { ascii, type FakeTab, fakeStorage, fakeTabs, mutedIds, unicode } from "./fakes.ts";
 
 describe("shouldAutoMute", () => {
   const unmuted = { muted: false };
@@ -52,11 +52,11 @@ describe("getSettings", () => {
   });
 
   it("uses stored values and ignores malformed ones", async () => {
-    const storage = fakeStorage({ autoMuteNormal: false, autoMutePrivate: "nope", autoMuteExclusions: ["a.com", 3] });
+    const storage = fakeStorage({ autoMuteNormal: false, autoMutePrivate: "nope", autoMuteExclusions: [...ascii("a.com"), "b.com", 3] });
     assert.deepEqual(await getSettings(storage), {
       autoMuteNormal: false,
       autoMutePrivate: true,
-      autoMuteExclusions: ["a.com"],
+      autoMuteExclusions: ascii("a.com"),
       autoMuteExclusionsPrivate: true,
       autoMuteExclusionsLocalhost: false,
       tabMenu: true,
@@ -69,9 +69,21 @@ describe("getSettings", () => {
   });
 
   it("drops stored exclusions that the options page would not have saved", async () => {
-    const stored = ["a.com", "*.com", "A.com", "www.b.com", "https://c.com/", "*.d.com", "a.com", ""];
+    const stored = [
+      ...ascii("a.com", "*.com", "A.com", "www.b.com", "https://c.com/", "*.d.com", ""),
+      { pattern: "e.com", form: "punycode" },
+      { pattern: "f.com" },
+      "g.com",
+      null,
+    ];
     const settings = await getSettings(fakeStorage({ autoMuteExclusions: stored }));
-    assert.deepEqual(settings.autoMuteExclusions, ["a.com", "*.d.com"]);
+    assert.deepEqual(settings.autoMuteExclusions, ascii("a.com", "*.d.com"));
+  });
+
+  it("keeps the first entry of a pattern stored twice, and only the known fields", async () => {
+    const stored = [{ pattern: "xn--bcher-kva.de", form: "ascii", extra: 1 }, ...unicode("xn--bcher-kva.de")];
+    const settings = await getSettings(fakeStorage({ autoMuteExclusions: stored }));
+    assert.deepEqual(settings.autoMuteExclusions, ascii("xn--bcher-kva.de"));
   });
 });
 
@@ -98,7 +110,7 @@ function setup(exclusions: string[] = ["*.video.test"], tabList?: FakeTab[]) {
       { id: 2, muted: false },
     ],
   );
-  const settings = fakeStorage({ autoMuteExclusions: exclusions });
+  const settings = fakeStorage({ autoMuteExclusions: ascii(...exclusions) });
   const local = fakeStorage();
   const session = fakeStorage();
   return { tabs, settings, local, session, deps: { tabs, settings, local, session } };
@@ -188,7 +200,7 @@ describe("autoMuteNewTab", () => {
 });
 
 describe("isAutoMuteLifted", () => {
-  const settings = { autoMuteExclusions: ["video.test"], autoMuteExclusionsPrivate: true, autoMuteExclusionsLocalhost: false };
+  const settings = { autoMuteExclusions: ascii("video.test"), autoMuteExclusionsPrivate: true, autoMuteExclusionsLocalhost: false };
 
   it("lifts auto-mute on excluded websites only", () => {
     assert.equal(isAutoMuteLifted({ url: "https://video.test/", incognito: false }, settings), true);
@@ -306,7 +318,7 @@ describe("recheckExclusions", () => {
     for (const id of [1, 2]) await autoMuteNewTab(deps, { id, incognito: false });
     tabs.tabs[2]!.muted = true; // muted by hand, not tracked
 
-    deps.settings.data.autoMuteExclusions = ["video.test"];
+    deps.settings.data.autoMuteExclusions = ascii("video.test");
     await recheckExclusions(deps);
     assert.deepEqual(mutedIds(tabs.tabs), [2, 3]);
     assert.deepEqual(session.data[TrackedList.AutoMuted], [2]);

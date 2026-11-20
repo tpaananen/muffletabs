@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
+import type { Exclusion } from "../src/lib/exclusions.ts";
 import { MessageId } from "../src/lib/messages.ts";
 import { ElementId, RowClass } from "../src/options/elements.ts";
 import { initExclusions } from "../src/options/exclusions.ts";
-import { fakeStorage } from "./fakes.ts";
+import { ascii, fakeStorage, unicode } from "./fakes.ts";
 import { byId, fakePermissions, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "./options-page.ts";
 
 let window: PageWindow;
@@ -13,7 +14,7 @@ beforeEach(() => {
   window = loadOptionsPage();
 });
 
-async function start(stored: string[] = [], permissionOptions?: Parameters<typeof fakePermissions>[0], containers?: string[]) {
+async function start(stored: Exclusion[] = [], permissionOptions?: Parameters<typeof fakePermissions>[0], containers?: string[]) {
   const settings = fakeStorage({ autoMuteExclusions: stored });
   const local = fakeStorage(containers ? { [CONTAINER_EXCLUSIONS_KEY]: containers } : {});
   const permissions = fakePermissions(permissionOptions);
@@ -41,7 +42,7 @@ const click = async (element: HTMLElement) => {
 
 describe("options page: exceptions", () => {
   it("lists the stored websites A to Z, each with a remove button named after it", async () => {
-    await start(["b.example", "a.example"]);
+    await start(ascii("b.example", "a.example"));
     assert.deepEqual(shownPatterns(), ["a.example", "b.example"]);
     assert.deepEqual(
       removeButtons().map((button) => button.getAttribute("aria-label")),
@@ -59,7 +60,7 @@ describe("options page: exceptions", () => {
   });
 
   it("shows an internationalised website in Unicode, with its stored form in a note", async () => {
-    await start(["xn--bcher-kva.example"]);
+    await start(unicode("xn--bcher-kva.example"));
     assert.deepEqual(shownPatterns(), ["bücher.example"]);
     const note = byId(ElementId.ExclusionList).querySelector<HTMLElement>(`.${RowClass.IdnNote}`);
     assert.equal(note?.hidden, false);
@@ -71,7 +72,7 @@ describe("options page: exceptions", () => {
     const removeLabels = () => removeButtons().map((button) => button.getAttribute("aria-label"));
 
     it("is offered only for internationalised domains", async () => {
-      await start(["a.example", "xn--bcher-kva.example"]);
+      await start(unicode("a.example", "xn--bcher-kva.example"));
       const [toggle, ...rest] = toggles();
       assert.equal(rest.length, 0);
       assert.equal(toggle?.hidden, false);
@@ -81,7 +82,7 @@ describe("options page: exceptions", () => {
     });
 
     it("switches between Unicode and the ASCII form on click", async () => {
-      await start(["xn--bcher-kva.example"]);
+      await start(unicode("xn--bcher-kva.example"));
       const [toggle] = toggles();
       assert.ok(toggle);
       await click(toggle);
@@ -94,7 +95,7 @@ describe("options page: exceptions", () => {
     });
 
     it("keeps each row in place, also after a re-render", async () => {
-      await start(["xn--bcher-kva.example", "c.example", "a.example"]);
+      await start(unicode("xn--bcher-kva.example", "c.example", "a.example"));
       const before = removeLabels();
       const [toggle] = toggles();
       assert.ok(toggle);
@@ -121,18 +122,55 @@ describe("options page: exceptions", () => {
   });
 
   it("adds a website in its normalised form and empties the field", async () => {
-    const { settings } = await start(["b.example"]);
+    const { settings } = await start(ascii("b.example"));
     await submit("https://WWW.Example.com/path");
-    assert.deepEqual(settings.data.autoMuteExclusions, ["b.example", "example.com"]);
+    assert.deepEqual(settings.data.autoMuteExclusions, ascii("b.example", "example.com"));
     assert.deepEqual(shownPatterns(), ["b.example", "example.com"]);
     assert.equal(byId<HTMLInputElement>(ElementId.ExclusionInput).value, "");
     assert.equal(byId(ElementId.ExclusionError).hidden, true);
   });
 
   it("does not add a website twice", async () => {
-    const { settings } = await start(["example.com"]);
+    const { settings } = await start(ascii("example.com"));
     await submit("www.example.com");
-    assert.deepEqual(settings.data.autoMuteExclusions, ["example.com"]);
+    assert.deepEqual(settings.data.autoMuteExclusions, ascii("example.com"));
+  });
+
+  describe("internationalised domain as typed", () => {
+    const rowNotes = () => {
+      const list = byId(ElementId.ExclusionList);
+      return {
+        ascii: list.querySelector<HTMLElement>(`.${RowClass.AsciiNote}`)?.hidden,
+        idn: list.querySelector<HTMLElement>(`.${RowClass.IdnNote}`)?.hidden,
+        toggle: list.querySelector(`.${RowClass.Pattern} .${RowClass.PatternToggle}`) !== null,
+      };
+    };
+
+    it("shows a domain typed in its ASCII form as typed, like any ASCII domain", async () => {
+      const { settings } = await start();
+      await submit("XN--BCHER-KVA.example");
+      assert.deepEqual(settings.data.autoMuteExclusions, ascii("xn--bcher-kva.example"));
+      assert.deepEqual(shownPatterns(), ["xn--bcher-kva.example"]);
+      assert.deepEqual(rowNotes(), { ascii: false, idn: true, toggle: false });
+    });
+
+    it("shows a domain typed in Unicode in Unicode, with the toggle", async () => {
+      const { settings } = await start();
+      await submit("bücher.example");
+      assert.deepEqual(settings.data.autoMuteExclusions, unicode("xn--bcher-kva.example"));
+      assert.deepEqual(shownPatterns(), ["bücher.example"]);
+      assert.deepEqual(rowNotes(), { ascii: true, idn: false, toggle: true });
+    });
+
+    it("follows the form typed last when the domain is added again, keeping its place", async () => {
+      const { settings } = await start([...unicode("xn--bcher-kva.example"), ...ascii("a.example")]);
+      await submit("xn--bcher-kva.example");
+      assert.deepEqual(settings.data.autoMuteExclusions, [...ascii("xn--bcher-kva.example"), ...ascii("a.example")]);
+      assert.deepEqual(shownPatterns(), ["a.example", "xn--bcher-kva.example"]);
+      await submit("bücher.example");
+      assert.deepEqual(settings.data.autoMuteExclusions, [...unicode("xn--bcher-kva.example"), ...ascii("a.example")]);
+      assert.deepEqual(shownPatterns(), ["a.example", "bücher.example"]);
+    });
   });
 
   it("explains invalid input without asking for the permission or saving", async () => {
@@ -152,16 +190,16 @@ describe("options page: exceptions", () => {
   });
 
   it("removes one website with its button", async () => {
-    const { settings } = await start(["a.example", "b.example"]);
+    const { settings } = await start(ascii("a.example", "b.example"));
     const [first] = removeButtons();
     assert.ok(first);
     await click(first);
-    assert.deepEqual(settings.data.autoMuteExclusions, ["b.example"]);
+    assert.deepEqual(settings.data.autoMuteExclusions, ascii("b.example"));
     assert.deepEqual(shownPatterns(), ["b.example"]);
   });
 
   it("toggles the order with the Website header", async () => {
-    await start(["a.example", "c.example", "b.example"]);
+    await start(ascii("a.example", "c.example", "b.example"));
     await click(byId(ElementId.ExclusionSort));
     assert.deepEqual(shownPatterns(), ["c.example", "b.example", "a.example"]);
     assert.equal(byId(ElementId.ExclusionSortHeader).getAttribute("aria-sort"), "descending");
@@ -172,7 +210,7 @@ describe("options page: exceptions", () => {
 
   describe("Remove all", () => {
     it("asks first, focusing the harmless answer, and No keeps the list", async () => {
-      const { settings } = await start(["a.example"]);
+      const { settings } = await start(ascii("a.example"));
       await click(byId(ElementId.ExclusionsRemoveAll));
       assert.equal(byId(ElementId.ExclusionsRemoveAllConfirm).hidden, false);
       assert.equal(byId(ElementId.ExclusionsRemoveAll).hidden, true);
@@ -181,11 +219,11 @@ describe("options page: exceptions", () => {
       await click(byId(ElementId.ExclusionsRemoveAllNo));
       assert.equal(byId(ElementId.ExclusionsRemoveAllConfirm).hidden, true);
       assert.equal(document.activeElement, byId(ElementId.ExclusionsRemoveAll));
-      assert.deepEqual(settings.data.autoMuteExclusions, ["a.example"]);
+      assert.deepEqual(settings.data.autoMuteExclusions, ascii("a.example"));
     });
 
     it("closes the question with Escape", async () => {
-      await start(["a.example"]);
+      await start(ascii("a.example"));
       await click(byId(ElementId.ExclusionsRemoveAll));
       byId(ElementId.ExclusionsRemoveAllConfirm).dispatchEvent(
         new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }) as unknown as Event,
@@ -195,7 +233,7 @@ describe("options page: exceptions", () => {
     });
 
     it("Yes empties the list and returns focus to the field", async () => {
-      const { settings } = await start(["a.example", "b.example"]);
+      const { settings } = await start(ascii("a.example", "b.example"));
       await click(byId(ElementId.ExclusionsRemoveAll));
       await click(byId(ElementId.ExclusionsRemoveAllYes));
       assert.deepEqual(settings.data.autoMuteExclusions, []);
@@ -206,18 +244,18 @@ describe("options page: exceptions", () => {
   });
 
   it("follows a change made in another options page", async () => {
-    const { settings, onStorageChanged } = await start(["a.example"]);
-    await settings.set({ autoMuteExclusions: ["a.example", "z.example"] });
-    onStorageChanged.emit({ autoMuteExclusions: { newValue: ["a.example", "z.example"] } }, "sync");
+    const { settings, onStorageChanged } = await start(ascii("a.example"));
+    await settings.set({ autoMuteExclusions: ascii("a.example", "z.example") });
+    onStorageChanged.emit({ autoMuteExclusions: { newValue: ascii("a.example", "z.example") } }, "sync");
     await settle();
     assert.deepEqual(shownPatterns(), ["a.example", "z.example"]);
   });
 
   it("ignores changes in storage areas that never hold settings", async () => {
-    const { settings, onStorageChanged } = await start(["a.example"]);
-    await settings.set({ autoMuteExclusions: ["z.example"] });
+    const { settings, onStorageChanged } = await start(ascii("a.example"));
+    await settings.set({ autoMuteExclusions: ascii("z.example") });
     // storage.local holds the settings only while sync is off, and the switch is checked on each read.
-    onStorageChanged.emit({ autoMuteExclusions: { newValue: ["z.example"] } }, "session");
+    onStorageChanged.emit({ autoMuteExclusions: { newValue: ascii("z.example") } }, "session");
     await settle();
     assert.deepEqual(shownPatterns(), ["a.example"]);
   });
@@ -226,7 +264,7 @@ describe("options page: exceptions", () => {
     const containerNotes = () => [...byId(ElementId.ExclusionList).querySelectorAll<HTMLElement>(`.${RowClass.ContainerNote}`)];
 
     it("lists containers by number after the websites, each with its id on a container icon", async () => {
-      await start(["a.example"], undefined, ["firefox-container-10", "firefox-container-2"]);
+      await start(ascii("a.example"), undefined, ["firefox-container-10", "firefox-container-2"]);
       assert.deepEqual(shownPatterns(), ["a.example", `${MessageId.ContainerLabel}(2)`, `${MessageId.ContainerLabel}(10)`]);
       assert.deepEqual(
         containerNotes().map((note) => note.getAttribute("aria-label")),
@@ -236,7 +274,7 @@ describe("options page: exceptions", () => {
     });
 
     it("explains the container numbers under the table only while a container is listed", async () => {
-      await start(["a.example"]);
+      await start(ascii("a.example"));
       assert.equal(byId(ElementId.ExclusionsContainerIdNote).hidden, true);
       loadOptionsPage();
       await start([], undefined, ["firefox-container-1"]);
@@ -250,14 +288,14 @@ describe("options page: exceptions", () => {
     });
 
     it("removes one container with its button", async () => {
-      const { local } = await start(["a.example"], undefined, ["firefox-container-1", "firefox-container-2"]);
+      const { local } = await start(ascii("a.example"), undefined, ["firefox-container-1", "firefox-container-2"]);
       await click(removeButtons()[1] as HTMLElement);
       assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], ["firefox-container-2"]);
       assert.deepEqual(shownPatterns(), ["a.example", `${MessageId.ContainerLabel}(2)`]);
     });
 
     it("Remove all clears websites and containers", async () => {
-      const { settings, local } = await start(["a.example"], undefined, ["firefox-container-1"]);
+      const { settings, local } = await start(ascii("a.example"), undefined, ["firefox-container-1"]);
       await click(byId(ElementId.ExclusionsRemoveAll));
       await click(byId(ElementId.ExclusionsRemoveAllYes));
       assert.deepEqual(settings.data.autoMuteExclusions, []);
@@ -281,13 +319,13 @@ describe("options page: exceptions", () => {
 
   describe("tab access", () => {
     it("points out missing tab access while there are exceptions", async () => {
-      await start(["a.example"], { has: false });
+      await start(ascii("a.example"), { has: false });
       assert.equal(byId(ElementId.ExclusionsAccessNote).hidden, false);
       assert.equal(byId(ElementId.TabAccess).hidden, false);
     });
 
     it("stays quiet with tab access, or without exceptions", async () => {
-      await start(["a.example"], { has: true });
+      await start(ascii("a.example"), { has: true });
       assert.equal(byId(ElementId.TabAccess).hidden, true);
       loadOptionsPage();
       await start([], { has: false });

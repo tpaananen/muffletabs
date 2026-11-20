@@ -34,9 +34,9 @@ unmute the active tab.
   `storage.local` and not synced. A container you delete stays in the table until you remove it. Container
   exceptions need no tab access, and like the website exceptions they wait while "mute all" is active.
 - **Tab menu**: right-click a tab and choose "Allow sound on this website in new tabs" to add its website
-  to the exceptions. The item shows once tab access is allowed. It does nothing on a muted tab, on a page
-  that is not a website, on a website that already has an exception, while auto-mute is off for the tab's
-  kind of window, and on private tabs while the exceptions are off in private windows. A switch in the
+  to the exceptions. The item shows once tab access is allowed, and it adds the website whether or not
+  the tab is muted and whatever the auto-mute settings are. It does nothing on a page that is not a website
+  or on a website that already has an exception. A switch in the
   website exceptions on the options page hides it and the container items. On macOS that switch starts off, as
   Firefox's native context menus there can leave dead copies of the items in the tab menu.
 - **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.

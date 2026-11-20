@@ -6,10 +6,9 @@ import {
   removeContainerExclusion,
   sortContainers,
 } from "../lib/container-exclusions.ts";
-import { ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
+import { displayPattern, type Exclusion, ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
 import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
-import { toUnicodeHost } from "../lib/punycode.ts";
 import { getSettings, SettingKey, saveSettings } from "../lib/settings.ts";
 import { settingsChanged } from "../lib/settings-storage.ts";
 import { shortenMiddle } from "../lib/shorten.ts";
@@ -124,7 +123,7 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
       await renderExclusions();
     });
 
-  const editExclusions = (change: (current: string[]) => string[]): Promise<void> =>
+  const editExclusions = (change: (current: Exclusion[]) => Exclusion[]): Promise<void> =>
     edit(async () => {
       const current = (await getSettings(storage)).autoMuteExclusions;
       const next = change(current);
@@ -137,7 +136,7 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
 
   const renderExclusions = async (): Promise<void> => {
     const [settings, containers] = await Promise.all([getSettings(storage), getContainerExclusions(deps.local)]);
-    const patterns = settings.autoMuteExclusions;
+    const exclusions = settings.autoMuteExclusions;
     const list = byId<HTMLTableSectionElement>(ElementId.ExclusionList);
     const template = byId<HTMLTemplateElement>(ElementId.ExclusionRow);
     const containerTemplate = byId<HTMLTemplateElement>(ElementId.ContainerRow);
@@ -145,11 +144,13 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
     byId(ElementId.ExclusionSortHeader).setAttribute("aria-sort", exclusionSort);
     list.replaceChildren();
     for (const shown of asciiShown) {
-      if (!patterns.includes(shown)) asciiShown.delete(shown);
+      if (!exclusions.some((e) => e.pattern === shown)) asciiShown.delete(shown);
     }
-    for (const pattern of sortExclusions(patterns, exclusionSort)) {
+    for (const exclusion of sortExclusions(exclusions, exclusionSort)) {
+      const { pattern } = exclusion;
       const row = template.content.cloneNode(true) as DocumentFragment;
-      const display = toUnicodeHost(pattern);
+      // A domain typed in its ASCII form is shown as typed, like any other ASCII domain.
+      const display = displayPattern(exclusion);
       showDomainNote(row, pattern, display, t);
       const cell = select<HTMLElement>(row, `.${RowClass.Pattern}`);
       if (display === pattern) {
@@ -158,7 +159,7 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
         showIdnToggle(cell, pattern, display, asciiShown, t);
       }
       bindRemove(row, display, t, () => {
-        editExclusions((current) => current.filter((p) => p !== pattern)).catch(showSaveError);
+        editExclusions((current) => current.filter((e) => e.pattern !== pattern)).catch(showSaveError);
       });
       list.append(row);
     }
@@ -170,7 +171,7 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
       });
       list.append(row);
     }
-    const empty = patterns.length === 0 && containers.length === 0;
+    const empty = exclusions.length === 0 && containers.length === 0;
     byId(ElementId.ExclusionsEmpty).hidden = !empty;
     byId(ElementId.ExclusionsContainerIdNote).hidden = containers.length === 0;
     byId<HTMLButtonElement>(ElementId.ExclusionsRemoveAll).disabled = empty;
@@ -226,7 +227,13 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
           showError(error, t(MessageId.PermissionDenied));
           return;
         }
-        await editExclusions((current) => (current.includes(result.pattern) ? current : [...current, result.pattern]));
+        const added: Exclusion = { pattern: result.pattern, form: result.form };
+        // Adding a listed domain again keeps its place; the form typed last decides how it is shown.
+        await editExclusions((current) => {
+          const index = current.findIndex((e) => e.pattern === added.pattern);
+          if (index === -1) return [...current, added];
+          return current[index]?.form === added.form ? current : current.with(index, added);
+        });
         input.value = "";
         error.hidden = true;
         updateAdd();

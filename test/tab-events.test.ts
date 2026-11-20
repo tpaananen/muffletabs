@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { autoMuteNewTab } from "../src/lib/automute.ts";
 import { handleTabUpdated, queryActiveTab, toggleActiveTab } from "../src/lib/tab-events.ts";
 import { TrackedList } from "../src/lib/tracked-tabs.ts";
-import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
+import { ascii, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
 
 describe("toggleActiveTab", () => {
   it("flips the given tab", async () => {
@@ -31,7 +31,7 @@ describe("toggleActiveTab", () => {
 describe("handleTabUpdated", () => {
   function setup() {
     const tabs = fakeTabs([{ id: 1, muted: false }]);
-    const settings = fakeStorage({ autoMuteExclusions: ["video.test"] });
+    const settings = fakeStorage({ autoMuteExclusions: ascii("video.test") });
     const local = fakeStorage();
     const session = fakeStorage();
     return { tabs, session, deps: { tabs, settings, local, session } };

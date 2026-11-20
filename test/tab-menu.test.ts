@@ -15,72 +15,56 @@ import {
   tabMenuPattern,
   tabMenuVisibility,
 } from "../src/lib/tab-menu.ts";
-import { fakeStorage } from "./fakes.ts";
+import { ascii, fakeStorage, unicode } from "./fakes.ts";
 
-const unmuted = { muted: false };
 const none = DEFAULT_SETTINGS;
 
 describe("tabMenuPattern", () => {
-  it("applies to the website of an unmuted tab", () => {
-    assert.equal(tabMenuPattern({ url: "https://www.example.com/page", mutedInfo: unmuted }, none), "example.com");
+  it("applies to the website of a tab", () => {
+    assert.equal(tabMenuPattern({ url: "https://www.example.com/page" }, none), "example.com");
   });
 
   it("keeps the port of a local address", () => {
-    assert.equal(tabMenuPattern({ url: "http://localhost:3000/", mutedInfo: unmuted }, none), "localhost:3000");
-  });
-
-  it("does nothing on muted tabs", () => {
-    assert.equal(tabMenuPattern({ url: "https://example.com/", mutedInfo: { muted: true } }, none), null);
+    assert.equal(tabMenuPattern({ url: "http://localhost:3000/" }, none), "localhost:3000");
   });
 
   it("does nothing when the address is unknown", () => {
-    assert.equal(tabMenuPattern({ mutedInfo: unmuted }, none), null);
+    assert.equal(tabMenuPattern({}, none), null);
   });
 
   it("does nothing on pages that are not websites", () => {
     for (const url of ["about:blank", "about:newtab", "file:///tmp/a.html", "moz-extension://abc/options.html"]) {
-      assert.equal(tabMenuPattern({ url, mutedInfo: unmuted }, none), null, url);
+      assert.equal(tabMenuPattern({ url }, none), null, url);
     }
   });
 
   it("does nothing when an exception already covers the website", () => {
-    const tab = { url: "https://news.example.com/", mutedInfo: unmuted };
-    assert.equal(tabMenuPattern(tab, { ...none, autoMuteExclusions: ["news.example.com"] }), null);
-    assert.equal(tabMenuPattern(tab, { ...none, autoMuteExclusions: ["*.example.com"] }), null);
-    assert.equal(tabMenuPattern(tab, { ...none, autoMuteExclusions: ["example.com"] }), "news.example.com");
+    const tab = { url: "https://news.example.com/" };
+    assert.equal(tabMenuPattern(tab, { ...none, autoMuteExclusions: ascii("news.example.com") }), null);
+    assert.equal(tabMenuPattern(tab, { ...none, autoMuteExclusions: ascii("*.example.com") }), null);
+    assert.equal(tabMenuPattern(tab, { ...none, autoMuteExclusions: ascii("example.com") }), "news.example.com");
   });
 
-  it("applies to private tabs only while auto-mute and the exceptions are on in private windows", () => {
-    const tab = { url: "https://example.com/", incognito: true, mutedInfo: unmuted };
-    assert.equal(tabMenuPattern(tab, { ...none, autoMutePrivate: true, autoMuteExclusionsPrivate: true }), "example.com");
-    assert.equal(tabMenuPattern(tab, { ...none, autoMutePrivate: true, autoMuteExclusionsPrivate: false }), null);
-    assert.equal(tabMenuPattern(tab, { ...none, autoMutePrivate: false, autoMuteExclusionsPrivate: true }), null);
-  });
-
-  it("applies to normal tabs only while auto-mute is on in normal windows", () => {
-    const tab = { url: "https://example.com/", incognito: false, mutedInfo: unmuted };
-    assert.equal(tabMenuPattern(tab, { ...none, autoMuteNormal: false }), null);
-    assert.equal(tabMenuPattern(tab, { ...none, autoMutePrivate: false, autoMuteExclusionsPrivate: false }), "example.com");
-  });
-
-  it("ignores the normal-window switch for private tabs", () => {
-    const tab = { url: "https://example.com/", incognito: true, mutedInfo: unmuted };
-    assert.equal(tabMenuPattern(tab, { ...none, autoMuteNormal: false }), "example.com");
+  it("applies whatever the auto-mute settings are, in normal and private windows", () => {
+    const off = { ...none, autoMuteNormal: false, autoMutePrivate: false, autoMuteExclusionsPrivate: false };
+    for (const incognito of [false, true]) {
+      assert.equal(tabMenuPattern({ url: "https://example.com/", incognito }, off), "example.com", String(incognito));
+    }
   });
 });
 
 describe("addTabSiteException", () => {
   it("appends the website to the exceptions", async () => {
-    const storage = fakeStorage({ autoMuteExclusions: ["a.com"] });
+    const storage = fakeStorage({ autoMuteExclusions: ascii("a.com") });
     await addTabSiteException(storage, { url: "https://www.example.com/page" });
-    assert.deepEqual(storage.data.autoMuteExclusions, ["a.com", "example.com"]);
+    assert.deepEqual(storage.data.autoMuteExclusions, [...ascii("a.com"), ...unicode("example.com")]);
   });
 
   it("stores a website only once", async () => {
     const storage = fakeStorage();
     await addTabSiteException(storage, { url: "https://example.com/" });
     await addTabSiteException(storage, { url: "https://example.com/other" });
-    assert.deepEqual(storage.data.autoMuteExclusions, ["example.com"]);
+    assert.deepEqual(storage.data.autoMuteExclusions, unicode("example.com"));
   });
 
   it("ignores tabs where the item does not apply", async () => {
@@ -90,10 +74,11 @@ describe("addTabSiteException", () => {
     assert.deepEqual(storage.data, {});
   });
 
-  it("ignores private tabs while the exceptions are off in private windows", async () => {
+  it("adds the website of a muted tab, also while the exceptions are off in private windows", async () => {
     const storage = fakeStorage({ autoMuteExclusionsPrivate: false });
-    await addTabSiteException(storage, { url: "https://example.com/", incognito: true });
-    assert.deepEqual(storage.data, { autoMuteExclusionsPrivate: false });
+    const tab = { url: "https://example.com/", incognito: true, mutedInfo: { muted: true } };
+    await addTabSiteException(storage, tab);
+    assert.deepEqual(storage.data.autoMuteExclusions, unicode("example.com"));
   });
 });
 

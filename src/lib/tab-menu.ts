@@ -6,7 +6,7 @@ import {
   getContainerExclusions,
   removeContainerExclusion,
 } from "./container-exclusions.ts";
-import { ExclusionKind, isExcluded, parseExclusion } from "./exclusions.ts";
+import { DomainForm, ExclusionKind, isExcluded, parseExclusion } from "./exclusions.ts";
 import { MessageId } from "./messages.ts";
 import { getSettings, SettingKey, type Settings, type StorageArea, saveSettings } from "./settings.ts";
 import { settingsChanged } from "./settings-storage.ts";
@@ -49,34 +49,29 @@ export function tabMenuVisibility(
 export interface MenuTab {
   url?: string;
   incognito?: boolean;
-  mutedInfo?: { muted: boolean };
   cookieStoreId?: string;
 }
 
 /**
- * The exception pattern the tab menu item adds for a tab, or null when the item does nothing there: the
- * tab is muted, its address is unknown (no "tabs" permission) or not a website, an exception already covers
- * it, auto-mute is off in the tab's kind of window, or it is a private tab while the exceptions are off there.
+ * The exception pattern the tab menu item adds for a tab, or null when there is nothing to add: the tab's
+ * address is unknown (no "tabs" permission) or not a website, or an exception already covers it. Whether the
+ * tab is muted, and the auto-mute settings, do not matter: the exception is for the website, not the tab.
  */
-export function tabMenuPattern(
-  tab: MenuTab,
-  settings: Pick<Settings, "autoMuteExclusions" | "autoMuteNormal" | "autoMutePrivate" | "autoMuteExclusionsPrivate">,
-): string | null {
-  if (tab.mutedInfo?.muted || !tab.url) return null;
-  const applies = tab.incognito ? settings.autoMutePrivate && settings.autoMuteExclusionsPrivate : settings.autoMuteNormal;
-  if (!applies) return null;
+export function tabMenuPattern(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): string | null {
+  if (!tab.url) return null;
   const result = parseExclusion(tab.url);
   if (result.kind !== ExclusionKind.Pattern) return null;
   if (isExcluded(tab.url, settings.autoMuteExclusions)) return null;
   return result.pattern;
 }
 
-/** Adds the website of a tab to the exceptions, unless tabMenuPattern() finds that it does not apply. */
+/** Adds the website of a tab to the exceptions, unless tabMenuPattern() finds nothing to add. */
 export async function addTabSiteException(storage: StorageArea, tab: MenuTab): Promise<void> {
   const settings = await getSettings(storage);
   const pattern = tabMenuPattern(tab, settings);
   if (pattern === null) return;
-  await saveSettings(storage, { autoMuteExclusions: [...settings.autoMuteExclusions, pattern] });
+  // Taken from the address, not typed, so it is shown with its "xn--" labels decoded.
+  await saveSettings(storage, { autoMuteExclusions: [...settings.autoMuteExclusions, { pattern, form: DomainForm.Unicode }] });
 }
 
 /** Which of the two container items to show for a container menu item, see containerMenuItem(). */

@@ -27,7 +27,11 @@
     storage: {
       // The example data every screenshot shows.
       sync: area({
-        autoMuteExclusions: ["xn--bcher-kva.example", "*.example.com", "localhost:3000"],
+        autoMuteExclusions: [
+          { pattern: "xn--bcher-kva.example", form: "unicode" },
+          { pattern: "*.example.com", form: "ascii" },
+          { pattern: "localhost:3000", form: "ascii" },
+        ],
         tabMenu: true,
         optionsLook: look,
         optionsTheme: theme,

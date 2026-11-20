@@ -5,7 +5,7 @@ import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
 import { MessageId } from "../src/lib/messages.ts";
 import { SettingKey } from "../src/lib/settings.ts";
 import { CONTAINER_ALLOW_MENU_ID, CONTAINER_MUTE_MENU_ID, TAB_MENU_ID } from "../src/lib/tab-menu.ts";
-import { type FakeMenuItem, type FakeTab, fakeMenus, fakeStorage, fakeTabs } from "./fakes.ts";
+import { type FakeMenuItem, type FakeTab, fakeMenus, fakeStorage, fakeTabs, unicode } from "./fakes.ts";
 
 const work = "firefox-container-1";
 const shopping = "firefox-container-2";
@@ -179,10 +179,11 @@ describe("followActiveTab", () => {
 });
 
 describe("clickTabMenu", () => {
-  it("adds the tab's website to the exceptions", async () => {
+  it("adds the tab's website to the exceptions, also when the tab is muted", async () => {
     const { sync, deps } = setup();
-    await clickTabMenu(deps, TAB_MENU_ID, { url: "https://www.example.com/page", incognito: false, mutedInfo: { muted: false } });
-    assert.deepEqual(sync.data[SettingKey.AutoMuteExclusions], ["example.com"]);
+    const tab = { url: "https://www.example.com/page", incognito: false, mutedInfo: { muted: true } };
+    await clickTabMenu(deps, TAB_MENU_ID, tab);
+    assert.deepEqual(sync.data[SettingKey.AutoMuteExclusions], unicode("example.com"));
   });
 
   it("allows sound in the tab's container, and mutes it again", async () => {

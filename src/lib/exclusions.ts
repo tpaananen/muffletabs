@@ -17,9 +17,25 @@ export const ExclusionKind = {
 
 export type ExclusionKind = (typeof ExclusionKind)[keyof typeof ExclusionKind];
 
+/** The form a website exception was entered in, which is also the form it is shown in. */
+export const DomainForm = {
+  /** Typed in plain ASCII, such as "xn--bcher-kva.example": shown exactly as stored. */
+  Ascii: "ascii",
+  /** Typed with non-ASCII letters, or taken from a tab's address: shown with its "xn--" labels decoded. */
+  Unicode: "unicode",
+} as const;
+
+export type DomainForm = (typeof DomainForm)[keyof typeof DomainForm];
+
+/** A stored website exception: the ASCII pattern used for matching, and the form the user entered it in. */
+export interface Exclusion {
+  pattern: string;
+  form: DomainForm;
+}
+
 /** `args` are the substitutions for the `messageId` text. */
 export type ExclusionResult =
-  | { kind: typeof ExclusionKind.Pattern; pattern: string }
+  | { kind: typeof ExclusionKind.Pattern; pattern: string; form: DomainForm }
   | { kind: typeof ExclusionKind.Invalid; messageId: MessageId; args?: string[] };
 
 const WILDCARD = "*.";
@@ -68,7 +84,10 @@ export function isLocalUrl(url: string | undefined): boolean {
   return isWebUrl(parsed) && isLocalHost(normaliseHost(parsed.hostname));
 }
 
-/** Validates user input and returns the pattern to store. Accepts pasted URLs. */
+/** Only ASCII characters. */
+const ASCII = /^\p{ASCII}*$/u;
+
+/** Validates user input and returns the pattern to store, with the form it was typed in. Accepts pasted URLs. */
 export function parseExclusion(input: string): ExclusionResult {
   const trimmed = input.trim();
   let text = trimmed.toLowerCase();
@@ -87,14 +106,24 @@ export function parseExclusion(input: string): ExclusionResult {
 
   // Only local hosts keep a port. The URL parser drops a scheme's default port, so "localhost:80" covers every port.
   const hostPort = isLocalHost(host) && url?.port ? `${host}:${url.port}` : host;
-  return { kind: ExclusionKind.Pattern, pattern: wildcard ? `${WILDCARD}${hostPort}` : hostPort };
+  const form = ASCII.test(trimmed) ? DomainForm.Ascii : DomainForm.Unicode;
+  return { kind: ExclusionKind.Pattern, pattern: wildcard ? `${WILDCARD}${hostPort}` : hostPort, form };
 }
 
-/** True for a pattern exactly as parseExclusion() stores it; used on values read from storage. */
-export function isCanonicalPattern(value: unknown): value is string {
-  if (typeof value !== "string") return false;
-  const result = parseExclusion(value);
-  return result.kind === ExclusionKind.Pattern && result.pattern === value;
+const DOMAIN_FORMS: readonly unknown[] = Object.values(DomainForm);
+
+/** True for an exception as the options page stores it, with its pattern exactly as parseExclusion() makes it; used on values read from storage. */
+export function isExclusion(value: unknown): value is Exclusion {
+  if (typeof value !== "object" || value === null) return false;
+  const { pattern, form } = value as Record<string, unknown>;
+  if (typeof pattern !== "string" || !DOMAIN_FORMS.includes(form)) return false;
+  const result = parseExclusion(pattern);
+  return result.kind === ExclusionKind.Pattern && result.pattern === pattern;
+}
+
+/** An exception as the table shows it: as typed for the ASCII form, with its "xn--" labels decoded for the Unicode one. */
+export function displayPattern(exclusion: Exclusion): string {
+  return exclusion.form === DomainForm.Ascii ? exclusion.pattern : toUnicodeHost(exclusion.pattern);
 }
 
 /** A port at the end of a pattern; "[::1]" ends in "]", so its colons never match. */
@@ -111,14 +140,14 @@ function matches(host: string, port: string, pattern: string): boolean {
   return host === hostPattern;
 }
 
-/** True when an http(s) address belongs to one of the patterns. */
-export function isExcluded(url: string | undefined, patterns: readonly string[]): boolean {
-  if (!url || patterns.length === 0) return false;
+/** True when an http(s) address belongs to one of the exceptions. */
+export function isExcluded(url: string | undefined, exclusions: readonly Exclusion[]): boolean {
+  if (!url || exclusions.length === 0) return false;
   const parsed = URL.parse(url);
   if (!isWebUrl(parsed)) return false;
   const host = normaliseHost(parsed.hostname);
   const port = effectivePort(parsed);
-  return patterns.some((pattern) => matches(host, port, pattern));
+  return exclusions.some(({ pattern }) => matches(host, port, pattern));
 }
 
 /** Order of the exceptions table; the values are those of aria-sort. */
@@ -132,13 +161,16 @@ export type SortDirection = (typeof SortDirection)[keyof typeof SortDirection];
 const collator = new Intl.Collator(undefined, { numeric: true });
 
 /**
- * Sorts patterns by their domain as shown, so "*.example.com" sits right after "example.com",
- * "xn--4caaa.com" sorts as "öäö.com", and ports go in numeric order. Returns a new array.
+ * Sorts exceptions by their domain as shown (see displayPattern), so "*.example.com" sits right after
+ * "example.com", "xn--4caaa.com" entered in Unicode sorts as "öäö.com", and ports go in numeric order.
+ * Returns a new array.
  */
-export function sortExclusions(patterns: readonly string[], direction: SortDirection): string[] {
-  const domain = (pattern: string) => toUnicodeHost(pattern.startsWith(WILDCARD) ? pattern.slice(WILDCARD.length) : pattern);
-  const sorted = [...patterns].sort(
-    (a, b) => collator.compare(domain(a), domain(b)) || Number(a.startsWith(WILDCARD)) - Number(b.startsWith(WILDCARD)),
-  );
+export function sortExclusions(exclusions: readonly Exclusion[], direction: SortDirection): Exclusion[] {
+  const domain = (exclusion: Exclusion) => {
+    const shown = displayPattern(exclusion);
+    return shown.startsWith(WILDCARD) ? shown.slice(WILDCARD.length) : shown;
+  };
+  const wildcard = (exclusion: Exclusion) => Number(exclusion.pattern.startsWith(WILDCARD));
+  const sorted = [...exclusions].sort((a, b) => collator.compare(domain(a), domain(b)) || wildcard(a) - wildcard(b));
   return direction === SortDirection.Descending ? sorted.reverse() : sorted;
 }

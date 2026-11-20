@@ -5,7 +5,7 @@ import { autoMuteNewTab } from "../src/lib/automute.ts";
 import { MUTED_TABS_POPUP } from "../src/lib/badge.ts";
 import { SettingKey } from "../src/lib/settings.ts";
 import { TrackedList } from "../src/lib/tracked-tabs.ts";
-import { type FakeTab, fakeAction, fakeStorage, fakeTabs, fakeTabsPermission, mutedIds } from "./fakes.ts";
+import { ascii, type FakeTab, fakeAction, fakeStorage, fakeTabs, fakeTabsPermission, mutedIds } from "./fakes.ts";
 
 function setup(tabList: FakeTab[], settings: Record<string, unknown> = {}, hasTabs = false) {
   const tabs = fakeTabs(tabList);
@@ -33,7 +33,7 @@ describe("toggleAllTabs", () => {
   });
 
   it("restores, clears the badge, and unmutes tabs that became exceptions meanwhile", async () => {
-    const { tabs, session, badges, deps } = setup([{ id: 1, muted: false }], { [SettingKey.AutoMuteExclusions]: ["example.com"] });
+    const { tabs, session, badges, deps } = setup([{ id: 1, muted: false }], { [SettingKey.AutoMuteExclusions]: ascii("example.com") });
     await toggleAllTabs(deps);
     // While "mute all" is active a new tab on an excepted website stays muted.
     tabs.tabs.push({ id: 2, muted: false, url: "https://example.com/" });

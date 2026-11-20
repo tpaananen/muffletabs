@@ -5,7 +5,7 @@
  *
  * On macOS the items never change while a menu is open: redrawing an open menu with menus.refresh() leaves a
  * second copy of an item in macOS's native menus. So there the website item shows on every tab and does
- * nothing where it does not apply, see addTabSiteException(), and the container items follow the active tab,
+ * nothing where there is nothing to add, see addTabSiteException(), and the container items follow the active tab,
  * see followActiveTab(). Elsewhere the container items follow the right-clicked tab, see showTabMenu().
  *
  * The items are not removed and created again, to change the native menu as little as possible. Dead copies of

@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  DomainForm,
+  displayPattern,
   ExclusionKind,
-  isCanonicalPattern,
   isExcluded,
+  isExclusion,
   isLocalUrl,
   parseExclusion,
   SortDirection,
   sortExclusions,
 } from "../src/lib/exclusions.ts";
+import { ascii, unicode } from "./fakes.ts";
 
 function pattern(input: string): string | undefined {
   const result = parseExclusion(input);
@@ -56,6 +59,18 @@ describe("parseExclusion", () => {
     assert.equal(pattern("bücher.example"), "xn--bcher-kva.example");
   });
 
+  it("tells whether the input was typed in ASCII or with non-ASCII letters", () => {
+    const form = (input: string) => {
+      const result = parseExclusion(input);
+      return result.kind === ExclusionKind.Pattern ? result.form : undefined;
+    };
+    assert.equal(form("xn--bcher-kva.example"), DomainForm.Ascii);
+    assert.equal(form("https://XN--BCHER-KVA.example/x"), DomainForm.Ascii);
+    assert.equal(form("example.com"), DomainForm.Ascii);
+    assert.equal(form("bücher.example"), DomainForm.Unicode);
+    assert.equal(form("*.bücher.example"), DomainForm.Unicode);
+  });
+
   it("rejects empty input, misplaced wildcards and non-web addresses", () => {
     for (const input of [
       "",
@@ -82,7 +97,7 @@ describe("parseExclusion", () => {
     assert.equal(pattern(longest), longest);
     assert.equal(parseExclusion(`a${longest.slice(2)}a.b`).kind, ExclusionKind.Invalid);
     assert.equal(parseExclusion(`*.${longest}`).kind, ExclusionKind.Pattern);
-    assert.equal(isCanonicalPattern(`x${longest}`), false);
+    assert.equal(isExclusion({ pattern: `x${longest}`, form: DomainForm.Ascii }), false);
   });
 
   it("checks the length of internationalised names in their punycode form", () => {
@@ -99,10 +114,11 @@ describe("parseExclusion", () => {
   });
 });
 
-describe("isCanonicalPattern", () => {
+describe("isExclusion", () => {
   it("accepts only patterns as parseExclusion stores them", () => {
     for (const value of ["example.com", "*.example.com", "xn--bcher-kva.example", "localhost:3000", "[::1]:8080"]) {
-      assert.equal(isCanonicalPattern(value), true, value);
+      assert.equal(isExclusion({ pattern: value, form: DomainForm.Ascii }), true, value);
+      assert.equal(isExclusion({ pattern: value, form: DomainForm.Unicode }), true, value);
     }
     for (const value of [
       "Example.com",
@@ -115,16 +131,31 @@ describe("isCanonicalPattern", () => {
       "example.com:8443",
       "localhost:03000",
       "localhost:80",
+      "bücher.example",
       3,
       null,
     ]) {
-      assert.equal(isCanonicalPattern(value), false, String(value));
+      assert.equal(isExclusion({ pattern: value, form: DomainForm.Ascii }), false, String(value));
+    }
+  });
+
+  it("needs an object with a known form", () => {
+    for (const value of ["example.com", null, 3, {}, { pattern: "example.com" }, { pattern: "example.com", form: "punycode" }]) {
+      assert.equal(isExclusion(value), false, JSON.stringify(value));
     }
   });
 });
 
+describe("displayPattern", () => {
+  it("shows an ASCII-typed domain as typed and decodes a Unicode-typed one", () => {
+    assert.equal(displayPattern({ pattern: "*.xn--bcher-kva.de", form: DomainForm.Ascii }), "*.xn--bcher-kva.de");
+    assert.equal(displayPattern({ pattern: "*.xn--bcher-kva.de", form: DomainForm.Unicode }), "*.bücher.de");
+    assert.equal(displayPattern({ pattern: "example.com", form: DomainForm.Unicode }), "example.com");
+  });
+});
+
 describe("isExcluded", () => {
-  const patterns = ["example.com", "*.video.test"];
+  const patterns = ascii("example.com", "*.video.test");
 
   it("matches the exact host, with or without www.", () => {
     assert.equal(isExcluded("https://example.com/", patterns), true);
@@ -157,7 +188,7 @@ describe("isExcluded", () => {
   });
 
   it("matches local patterns on every port, or only on the port they name", () => {
-    const local = ["localhost", "127.0.0.1:3000", "[::1]:8080"];
+    const local = ascii("localhost", "127.0.0.1:3000", "[::1]:8080");
     assert.equal(isExcluded("http://localhost/", local), true);
     assert.equal(isExcluded("http://localhost:5173/", local), true);
     assert.equal(isExcluded("http://127.0.0.1:3000/", local), true);
@@ -168,12 +199,12 @@ describe("isExcluded", () => {
   });
 
   it("compares a pattern's port with the scheme's default port", () => {
-    assert.equal(isExcluded("https://localhost/", ["localhost:443"]), true);
-    assert.equal(isExcluded("http://localhost/", ["localhost:443"]), false);
+    assert.equal(isExcluded("https://localhost/", ascii("localhost:443")), true);
+    assert.equal(isExcluded("http://localhost/", ascii("localhost:443")), false);
   });
 
   it("does not let a port pattern for one local host match another", () => {
-    assert.equal(isExcluded("http://localhost:3000/", ["127.0.0.1:3000"]), false);
+    assert.equal(isExcluded("http://localhost:3000/", ascii("127.0.0.1:3000")), false);
   });
 });
 
@@ -209,8 +240,11 @@ describe("isLocalUrl", () => {
 });
 
 describe("sortExclusions", () => {
+  /** The patterns of sortExclusions' result. */
+  const sorted = (...args: Parameters<typeof sortExclusions>) => sortExclusions(...args).map((e) => e.pattern);
+
   it("puts a wildcard right after its domain", () => {
-    assert.deepEqual(sortExclusions(["*.example.com", "music.example.org", "example.com", "b.com"], SortDirection.Ascending), [
+    assert.deepEqual(sorted(ascii("*.example.com", "music.example.org", "example.com", "b.com"), SortDirection.Ascending), [
       "b.com",
       "example.com",
       "*.example.com",
@@ -219,7 +253,7 @@ describe("sortExclusions", () => {
   });
 
   it("orders ports numerically", () => {
-    assert.deepEqual(sortExclusions(["localhost:10000", "localhost:8080", "localhost"], SortDirection.Ascending), [
+    assert.deepEqual(sorted(ascii("localhost:10000", "localhost:8080", "localhost"), SortDirection.Ascending), [
       "localhost",
       "localhost:8080",
       "localhost:10000",
@@ -228,16 +262,22 @@ describe("sortExclusions", () => {
 
   it("sorts internationalised domains by how they are shown", () => {
     // xn--bcher-kva.de is bücher.de.
-    assert.deepEqual(sortExclusions(["zoo.com", "xn--bcher-kva.de", "car.com"], SortDirection.Ascending), [
+    assert.deepEqual(sorted(unicode("zoo.com", "xn--bcher-kva.de", "car.com"), SortDirection.Ascending), [
       "xn--bcher-kva.de",
       "car.com",
+      "zoo.com",
+    ]);
+    // Typed in its ASCII form, it is shown and sorted as typed.
+    assert.deepEqual(sorted(ascii("zoo.com", "xn--bcher-kva.de", "car.com"), SortDirection.Ascending), [
+      "car.com",
+      "xn--bcher-kva.de",
       "zoo.com",
     ]);
   });
 
   it("reverses for descending and leaves the input as it was", () => {
-    const input = ["b.com", "a.com", "*.a.com"];
-    assert.deepEqual(sortExclusions(input, SortDirection.Descending), ["b.com", "*.a.com", "a.com"]);
-    assert.deepEqual(input, ["b.com", "a.com", "*.a.com"]);
+    const input = ascii("b.com", "a.com", "*.a.com");
+    assert.deepEqual(sorted(input, SortDirection.Descending), ["b.com", "*.a.com", "a.com"]);
+    assert.deepEqual(input, ascii("b.com", "a.com", "*.a.com"));
   });
 });

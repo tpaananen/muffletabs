@@ -1,4 +1,15 @@
+import { DomainForm, type Exclusion } from "../src/lib/exclusions.ts";
 import type { RemovableStorageArea } from "../src/lib/settings.ts";
+
+/** Website exceptions as stored, entered in their ASCII form. */
+export function ascii(...patterns: string[]): Exclusion[] {
+  return patterns.map((pattern) => ({ pattern, form: DomainForm.Ascii }));
+}
+
+/** Website exceptions as stored, entered in Unicode or taken from a tab's address. */
+export function unicode(...patterns: string[]): Exclusion[] {
+  return patterns.map((pattern) => ({ pattern, form: DomainForm.Unicode }));
+}
 
 export function fakeStorage(initial: Record<string, unknown> = {}): RemovableStorageArea & { data: Record<string, unknown> } {
   const data: Record<string, unknown> = structuredClone(initial);

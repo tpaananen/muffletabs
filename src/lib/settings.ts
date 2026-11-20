@@ -1,4 +1,4 @@
-import { isCanonicalPattern } from "./exclusions.ts";
+import { type Exclusion, isExclusion } from "./exclusions.ts";
 
 export interface Settings {
   /** Mute tabs created in normal windows. */
@@ -6,7 +6,7 @@ export interface Settings {
   /** Mute tabs created in private windows (needs "Run in Private Windows"). */
   autoMutePrivate: boolean;
   /** Host patterns where auto-mute is lifted, see exclusions.ts. */
-  autoMuteExclusions: string[];
+  autoMuteExclusions: Exclusion[];
   /** Apply the exclusions to tabs in private windows too. */
   autoMuteExclusionsPrivate: boolean;
   /** Treat local addresses (localhost, loopback IPs) on any port as an exclusion. */
@@ -70,7 +70,12 @@ export async function getSettings(storage: StorageArea, defaults: Readonly<Setti
   const exclusions = stored[SettingKey.AutoMuteExclusions];
   if (Array.isArray(exclusions)) {
     // Synced values come from other devices, so they get the same checks as typed input.
-    settings.autoMuteExclusions = [...new Set(exclusions.filter(isCanonicalPattern))];
+    // A pattern counts once; the first entry decides its form.
+    const byPattern = new Map<string, Exclusion>();
+    for (const exclusion of exclusions.filter(isExclusion)) {
+      if (!byPattern.has(exclusion.pattern)) byPattern.set(exclusion.pattern, { pattern: exclusion.pattern, form: exclusion.form });
+    }
+    settings.autoMuteExclusions = [...byPattern.values()];
   }
   return settings;
 }
