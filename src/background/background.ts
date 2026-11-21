@@ -21,7 +21,7 @@ import { Command } from "../lib/commands.ts";
 import type { GlobalMuteDeps } from "../lib/global-mute.ts";
 import { LogContext, logError } from "../lib/log.ts";
 import { isRuntimeMessage, RuntimeRequest } from "../lib/runtime-requests.ts";
-import { migrateSyncedSettings, settingsStorage } from "../lib/settings-storage.ts";
+import { settingsStorage } from "../lib/settings-storage.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
 import { handleTabUpdated, toggleActiveTab } from "../lib/tab-events.ts";
 import { tabMenuChanged } from "../lib/tab-menu.ts";
@@ -57,11 +57,8 @@ browser.runtime.onStartup.addListener(() => {
   createTabMenu(tabMenuDeps).catch(logError(LogContext.CreateTabMenu));
 });
 
-browser.runtime.onInstalled.addListener(({ reason }) => {
+browser.runtime.onInstalled.addListener(() => {
   createTabMenu(tabMenuDeps).catch(logError(LogContext.CreateTabMenu));
-  if (reason === "update") {
-    migrateSyncedSettings(local, sync).catch(logError(LogContext.MigrateSettings));
-  }
   // Shortcuts start off; the user turns them on after checking them on the options page.
   applyShortcutDefault(shortcutDeps).catch(logError(LogContext.ShortcutDefault));
 });
@@ -111,7 +108,7 @@ browser.tabs.onCreated.addListener((tab) => {
 
 // macOS: the website and container items of the tab menu follow the active tab, see followActiveTab().
 const onActiveTabChanged = () => {
-  followActiveTab(tabMenuDeps).catch(logError(LogContext.UpdateContainerMenu));
+  followActiveTab(tabMenuDeps).catch(logError(LogContext.FollowActiveTab));
 };
 
 browser.tabs.onUpdated.addListener(

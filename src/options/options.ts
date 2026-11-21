@@ -5,10 +5,10 @@
 import { LogContext, logError } from "../lib/log.ts";
 import { platformDefaults } from "../lib/settings.ts";
 import { settingsStorage } from "../lib/settings-storage.ts";
+import { createI18n } from "../ui/i18n.ts";
 import { initSettings } from "./auto-mute.ts";
 import type { AutoMuteDeps, ExclusionsDeps, LookCache, LookDeps, ShortcutsDeps, SyncDeps, TabAccessDeps } from "./deps.ts";
 import { initExclusions } from "./exclusions.ts";
-import { createI18n } from "./i18n.ts";
 import { initAppearance, showCachedAppearance } from "./look.ts";
 import { initShortcuts } from "./shortcuts.ts";
 import { initSync } from "./sync.ts";

@@ -1,7 +1,6 @@
 /** What the extension was doing when an error was logged. */
 export const LogContext = {
   CreateTabMenu: "create tab menu",
-  MigrateSettings: "migrate settings",
   ShortcutDefault: "shortcut default",
   ShortcutChanged: "shortcut changed",
   ToggleAllTabs: "toggle all tabs",
@@ -10,7 +9,7 @@ export const LogContext = {
   TabMenuClick: "tab menu click",
   ShowTabMenu: "show tab menu",
   UpdateTabMenu: "update tab menu",
-  UpdateContainerMenu: "update container menu",
+  FollowActiveTab: "follow active tab",
   AutoMute: "auto-mute",
   TabUpdate: "tab update",
   ForgetClosedTab: "forget closed tab",

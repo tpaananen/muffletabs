@@ -7,8 +7,9 @@ import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import type { StorageArea } from "../lib/settings.ts";
 import { TrackedList } from "../lib/tracked-tabs.ts";
-import type { StorageEvents, Translate } from "../options/deps.ts";
-import { byId, select } from "../options/dom.ts";
+import { byId, select } from "../ui/dom.ts";
+import type { StorageEvents } from "../ui/events.ts";
+import type { Translate } from "../ui/i18n.ts";
 import { PopupElementId, PopupRowClass } from "./elements.ts";
 
 /** What the popup reads of a tab; title and url need the "tabs" permission, which the popup is only shown with. */

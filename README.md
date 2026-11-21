@@ -11,16 +11,16 @@ unmute the active tab.
 
 - **Auto-mute new tabs**, with separate switches for normal and private windows (both on by default).
   Private tabs are only affected once the extension is allowed to run in private windows. With both off,
-  the options page warns that nothing is muted and "Except on localhost" cannot be changed.
+  the options page warns that nothing is muted and "Allow sound on new localhost tabs" cannot be changed.
 - **Auto-mute exceptions**: list websites on the options page where auto-mute does not apply. `example.com`
   matches that website with or without `www.`, `*.example.com` also matches every subdomain. Local addresses
   may name a port: `localhost` matches every port, `localhost:3000` only that one. A wildcard for a
-  whole top-level domain, such as `*.com`, is refused. "Except on localhost" (off by default) adds every
+  whole top-level domain, such as `*.com`, is refused. "Allow sound on new localhost tabs" (off by default) adds every
   local address at once: `localhost`, `*.localhost`, `127.0.0.0/8` and `[::1]`, on any port. A tab that
   auto-mute muted is unmuted when it opens or navigates to a listed website, and is not muted again when it
   leaves. Adding a website also unmutes auto-muted tabs that are already open on it. Tabs you muted yourself
   stay muted, and while "mute all" is active exceptions wait until it is restored. Exceptions also apply in
-  private windows unless you turn that off, "Except on localhost" included; the switch can be changed while
+  private windows unless you turn that off, "Allow sound on new localhost tabs" included; the switch can be changed while
   private tabs are auto-muted.
 - **Container exceptions**: right-click a tab in a Firefox container (such as one from Multi-Account
   Containers) and choose "Allow sound in this container in new tabs". New tabs in that container then stay
@@ -34,8 +34,8 @@ unmute the active tab.
   `storage.local` and not synced. A container you delete stays in the table until you remove it. Container
   exceptions need no tab access, and like the website exceptions they wait while "mute all" is active.
 - **Tab menu**: right-click a tab and choose "Mute Tabs" › "Allow sound on this website in new tabs" to add its
-  website to the exceptions. It adds the website whether or not the tab is muted and whatever the auto-mute
-  settings are. On a website that is itself an exception the item reads "Mute new tabs on this website again"
+  website to the exceptions. In normal windows it adds the website whether or not the tab is muted and whatever
+  the auto-mute settings are. On a website that is itself an exception the item reads "Mute new tabs on this website again"
   instead, and removes it. It removes only an exception that is exactly the website, as the add item would
   have written it (`www.`, and ports other than a local host's, make no difference); a wildcard such as
   `*.example.com` is never removed from the menu, nor is `localhost` for a tab on `localhost:3000`. The website
@@ -45,7 +45,9 @@ unmute the active tab.
   container item, and on another tab it may show an item that does nothing there. When neither item applies,
   the submenu does not show. A switch in the
   website exceptions on the options page hides it and the container items. On macOS that switch starts off, as
-  Firefox's native context menus there can leave dead copies of the items in the tab menu.
+  Firefox's native context menus there can leave dead copies of the items in the tab menu. The submenu does not
+  show in private windows, so nothing from private browsing is saved or synced (Firefox, too, keeps site
+  permissions set there for the session only); exceptions can still be typed on the options page.
 - **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.
 - **Toggle all tabs**: `Alt+Shift+K` once keyboard shortcuts are turned on, or the toolbar button. The first press mutes every
   unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
@@ -70,9 +72,10 @@ only, in `storage.local`. Turning it back on takes the synced settings; this dev
 nothing has been synced yet. Texts are in
 `static/_locales/`; English is the only translation so far.
 
-Supports Firefox 153 ESR and newer. The extension needs only the `storage` and `menus` permissions, neither of which shows a prompt. Adding the first
+Supports Firefox 153 ESR and newer on desktop (Windows, macOS, Linux). Firefox for Android is not supported: it
+has no tab context menu, keyboard shortcuts or window API, which the extension relies on. The extension needs only the `storage` and `menus` permissions, neither of which shows a prompt. Adding the first
 auto-mute exception asks for the optional `tabs` permission ("Access browser tabs"), which lets it read tab
-addresses; without it the exceptions do nothing. Turning on "Except on localhost" asks for the same permission. The extension collects no data, and its content security
+addresses; without it the exceptions do nothing. Turning on "Allow sound on new localhost tabs" asks for the same permission. The extension collects no data, and its content security
 policy blocks every network request from its own pages.
 
 ## Options page
@@ -189,13 +192,20 @@ It runs `npm ci` and `npm run package`: a type-check, the esbuild bundle (no min
 together with `static/` into `dist/`, and the zip in `web-ext-artifacts/`. `dist/` then holds exactly the
 files in the submitted package.
 
-**Making the uploads:** `npm run release` writes both files to `web-ext-artifacts/`:
+**Making the uploads:** from a clean, committed tree, run
 
-- `mute_tabs-<version>.zip`, the add-on (`npm run package`: `web-ext build` of `dist/`, manifest at the zip root)
+```sh
+./build_and_release.sh
+```
+
+It runs `npm ci` and `npm run release`, which writes both files to `web-ext-artifacts/`, then lists them:
+
 - `mutetabs-<version>-source.zip`, the source (`npm run package:source`: `git archive` of `HEAD`)
+- `mute_tabs-<version>.zip`, the add-on (`npm run package`: `web-ext build` of `dist/`, manifest at the zip root)
 
 It refuses to run with uncommitted changes, so the source always matches the package built from the same
-commit.
+commit. `npm run release` does the same without the fresh `npm ci`. What to fill in on AMO is in
+[docs/amo-listing.md](docs/amo-listing.md).
 
 ## Licence
 

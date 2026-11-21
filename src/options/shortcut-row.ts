@@ -8,8 +8,9 @@ import {
   keyEventToShortcut,
   normaliseShortcut,
 } from "../lib/shortcut.ts";
-import type { ShortcutsDeps, Translate } from "./deps.ts";
-import { errorMessage, select, showError } from "./dom.ts";
+import { errorMessage, select, showError } from "../ui/dom.ts";
+import type { Translate } from "../ui/i18n.ts";
+import type { ShortcutsDeps } from "./deps.ts";
 import { RECORDING_CLASS, RowClass } from "./elements.ts";
 
 export interface Platform {

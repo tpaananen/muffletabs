@@ -1,3 +1,4 @@
+import { createSerialTaskQueue } from "./serial-task-queue.ts";
 import type { StorageArea } from "./settings.ts";
 
 /**
@@ -16,25 +17,12 @@ export const TrackedList = {
 export type TrackedList = (typeof TrackedList)[keyof typeof TrackedList];
 
 /**
- * Returns a function that runs tasks one after another, so read-modify-write
- * cycles cannot interleave.
- */
-export function createQueue(): <T>(task: () => Promise<T>) => Promise<T> {
-  let queue: Promise<unknown> = Promise.resolve();
-  return (task) => {
-    const result = queue.then(task);
-    queue = result.catch(() => undefined);
-    return result;
-  };
-}
-
-/**
  * One queue for every change to the tracked lists. Creation, navigation,
  * toggle and forget events then run in the order they arrived, and a task may
  * read both lists consistently. A queued task must not wait for another
  * queued task, or both stop.
  */
-export const enqueue = createQueue();
+export const enqueue = createSerialTaskQueue();
 
 export async function readTabIds(session: StorageArea, key: TrackedList): Promise<number[]> {
   const stored = await session.get(key);

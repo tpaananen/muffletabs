@@ -126,7 +126,7 @@
     "description": "$1 is shown as code: *.com"
   },
   "exclusionsHelpTabMenu": {
-    "message": "Or right-click a tab and choose “Allow sound on this website in new tabs”, while the tab context menu option below is on.",
+    "message": "Or right-click a tab and choose “Allow sound on this website in new tabs”, while the tab context menu option below is on. Not available in private windows.",
     "description": "The quoted text is the tab context menu item (tabMenuAllowSound)"
   },
   "exclusionsHelpTabMenuRemove": {

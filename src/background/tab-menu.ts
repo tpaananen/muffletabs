@@ -11,6 +11,9 @@
  * and "allow sound on this website" can be clicked on every tab, doing nothing where there is nothing to add, see
  * addTabSiteException(). Elsewhere the items follow the right-clicked tab, see showTabMenu().
  *
+ * In private windows nothing can be clicked, so the submenu does not show: nothing from private browsing is
+ * saved, see tabMenuPattern(), and containers do not exist there.
+ *
  * The items are not removed and created again, to change the native menu as little as possible. Dead copies of
  * an item can still pile up in the tab menu: that is a Firefox bug in macOS's native context menus, which
  * does not happen with widget.macos.native-context-menus set to false.
@@ -71,7 +74,8 @@ async function getMenuSettings(deps: TabMenuDeps) {
  * Every item's state for a tab, see tabMenuState(): the right-clicked one, or between menus the active one.
  * Outside macOS, whether there is a website to add or remove is known only for a right-clicked tab, so between
  * menus "allow sound on this website" shows. On macOS the website item follows the active tab like the container
- * item, but "allow sound on this website" stays clickable, as the menu may open on another tab.
+ * item, but "allow sound on this website" stays clickable, as the menu may open on another tab. On a private tab
+ * no website item can be clicked on any platform.
  */
 async function menuState(deps: TabMenuDeps, tab?: MenuTab): Promise<Record<string, MenuItemState>> {
   const [{ settings, isMac }, hasTabs, target] = await Promise.all([
@@ -81,7 +85,9 @@ async function menuState(deps: TabMenuDeps, tab?: MenuTab): Promise<Record<strin
   ]);
   const item = await tabContainerMenuItem(settings, deps.local, target ?? {});
   let website: WebsiteMenuItem = WebsiteMenuItem.Allow;
-  if (isMac) {
+  if (target?.incognito) {
+    website = WebsiteMenuItem.None;
+  } else if (isMac) {
     if (target && tabMenuRemovablePattern(target, settings) !== null) website = WebsiteMenuItem.Mute;
   } else if (tab) {
     website = tabWebsiteMenuItem(tab, settings);

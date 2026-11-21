@@ -100,8 +100,8 @@ export function parseExclusion(input: string): ExclusionResult {
   const url = URL.parse(text.includes("://") ? text : `http://${text}`);
   const host = isWebUrl(url) ? normaliseHost(url.hostname) : "";
   if (!host) return invalid(MessageId.ExclusionInvalidDomain, [trimmed]);
-  // "*.com" would lift auto-mute on most of the web.
   if (!fitsDns(host)) return invalid(MessageId.ExclusionTooLong);
+  // "*.com" would lift auto-mute on most of the web.
   if (wildcard && !host.includes(".")) return invalid(MessageId.ExclusionWildcardTooBroad, [`${WILDCARD}${host}`]);
 
   // Only local hosts keep a port. The URL parser drops a scheme's default port, so "localhost:80" covers every port.

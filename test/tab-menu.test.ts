@@ -49,11 +49,13 @@ describe("tabMenuPattern", () => {
     assert.equal(tabMenuPattern(tab, { ...none, autoMuteExclusions: ascii("example.com") }), "news.example.com");
   });
 
-  it("applies whatever the auto-mute settings are, in normal and private windows", () => {
+  it("applies whatever the auto-mute settings are", () => {
     const off = { ...none, autoMuteNormal: false, autoMutePrivate: false, autoMuteExclusionsPrivate: false };
-    for (const incognito of [false, true]) {
-      assert.equal(tabMenuPattern({ url: "https://example.com/", incognito }, off), "example.com", String(incognito));
-    }
+    assert.equal(tabMenuPattern({ url: "https://example.com/", incognito: false }, off), "example.com");
+  });
+
+  it("does nothing in private windows, so nothing from private browsing is saved", () => {
+    assert.equal(tabMenuPattern({ url: "https://example.com/", incognito: true }, none), null);
   });
 });
 
@@ -78,11 +80,17 @@ describe("addTabSiteException", () => {
     assert.deepEqual(storage.data, {});
   });
 
-  it("adds the website of a muted tab, also while the exceptions are off in private windows", async () => {
-    const storage = fakeStorage({ autoMuteExclusionsPrivate: false });
-    const tab = { url: "https://example.com/", incognito: true, mutedInfo: { muted: true } };
+  it("adds the website of a muted tab", async () => {
+    const storage = fakeStorage();
+    const tab = { url: "https://example.com/", incognito: false, mutedInfo: { muted: true } };
     await addTabSiteException(storage, tab);
     assert.deepEqual(storage.data.autoMuteExclusions, unicode("example.com"));
+  });
+
+  it("adds nothing from a private window", async () => {
+    const storage = fakeStorage();
+    await addTabSiteException(storage, { url: "https://example.com/", incognito: true });
+    assert.deepEqual(storage.data, {});
   });
 });
 
@@ -118,6 +126,11 @@ describe("tabMenuRemovablePattern", () => {
     assert.equal(removable("about:blank", "example.com"), null);
     assert.equal(tabMenuRemovablePattern({}, { autoMuteExclusions: ascii("example.com") }), null);
   });
+
+  it("finds nothing in a private window", () => {
+    const tab = { url: "https://example.com/", incognito: true };
+    assert.equal(tabMenuRemovablePattern(tab, { autoMuteExclusions: ascii("example.com") }), null);
+  });
 });
 
 describe("tabWebsiteMenuItem", () => {
@@ -127,6 +140,8 @@ describe("tabWebsiteMenuItem", () => {
     assert.equal(tabWebsiteMenuItem({ url: "https://other.com/" }, settings), WebsiteMenuItem.Allow);
     assert.equal(tabWebsiteMenuItem({ url: "https://a.wild.com/" }, settings), WebsiteMenuItem.None);
     assert.equal(tabWebsiteMenuItem({ url: "about:blank" }, settings), WebsiteMenuItem.None);
+    assert.equal(tabWebsiteMenuItem({ url: "https://example.com/", incognito: true }, settings), WebsiteMenuItem.None);
+    assert.equal(tabWebsiteMenuItem({ url: "https://other.com/", incognito: true }, settings), WebsiteMenuItem.None);
   });
 });
 
@@ -144,6 +159,13 @@ describe("removeTabSiteException", () => {
     await removeTabSiteException(storage, { url: "http://localhost:3000/" });
     await removeTabSiteException(storage, { url: "about:blank" });
     await removeTabSiteException(storage, {});
+    assert.deepEqual(storage.data, initial);
+  });
+
+  it("does nothing from a private window", async () => {
+    const initial = { autoMuteExclusions: ascii("example.com") };
+    const storage = fakeStorage(initial);
+    await removeTabSiteException(storage, { url: "https://example.com/", incognito: true });
     assert.deepEqual(storage.data, initial);
   });
 });

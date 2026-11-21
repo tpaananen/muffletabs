@@ -10,7 +10,7 @@ import {
 } from "../src/lib/automute.ts";
 import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
 import { toggleGlobalMute } from "../src/lib/global-mute.ts";
-import { DEFAULT_SETTINGS, getSettings, migrateSettings, platformDefaults, SettingKey } from "../src/lib/settings.ts";
+import { DEFAULT_SETTINGS, getSettings, platformDefaults, SettingKey } from "../src/lib/settings.ts";
 import { SYNC_KEY } from "../src/lib/settings-storage.ts";
 import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
 import { ascii, type FakeTab, fakeStorage, fakeTabs, mutedIds, unicode } from "./fakes.ts";
@@ -84,22 +84,6 @@ describe("getSettings", () => {
     const stored = [{ pattern: "xn--bcher-kva.de", form: "ascii", extra: 1 }, ...unicode("xn--bcher-kva.de")];
     const settings = await getSettings(fakeStorage({ autoMuteExclusions: stored }));
     assert.deepEqual(settings.autoMuteExclusions, ascii("xn--bcher-kva.de"));
-  });
-});
-
-describe("migrateSettings", () => {
-  it("moves settings to the new area without overwriting values already there", async () => {
-    const local = fakeStorage({ autoMuteNormal: false, autoMuteExclusions: ["a.com"], unrelated: 1 });
-    const sync = fakeStorage({ autoMuteExclusions: ["b.com"] });
-    await migrateSettings(local, sync);
-    assert.deepEqual(sync.data, { autoMuteNormal: false, autoMuteExclusions: ["b.com"] });
-    assert.deepEqual(local.data, { unrelated: 1 });
-  });
-
-  it("does nothing when there is nothing to move", async () => {
-    const sync = fakeStorage({ autoMuteNormal: true });
-    await migrateSettings(fakeStorage(), sync);
-    assert.deepEqual(sync.data, { autoMuteNormal: true });
   });
 });
 

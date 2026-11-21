@@ -3,20 +3,10 @@
  * fakes. Each interface is the small part of a browser API a section uses, shaped so the real API fits it;
  * options.ts builds the real ones.
  */
-import type { MessageId } from "../lib/messages.ts";
 import type { RemovableStorageArea, StorageArea } from "../lib/settings.ts";
 import type { ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
-
-/** The addListener() half of a browser event. */
-export interface EventSource<Listener> {
-  addListener(listener: Listener): void;
-}
-
-export type StorageChangeListener = (changes: Record<string, browser.storage.StorageChange>, areaName: string) => void;
-export type StorageEvents = EventSource<StorageChangeListener>;
-
-/** Translates a text the code names; see i18n.ts. */
-export type Translate = (name: MessageId, substitutions?: string | string[]) => string;
+import type { EventSource, StorageEvents } from "../ui/events.ts";
+import type { Translate } from "../ui/i18n.ts";
 
 export interface PermissionsApi {
   request(permissions: browser.permissions.Permissions): Promise<boolean>;

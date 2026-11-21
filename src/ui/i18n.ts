@@ -1,4 +1,7 @@
-import type { Translate } from "./deps.ts";
+import type { MessageId } from "../lib/messages.ts";
+
+/** Translates a text the code names. */
+export type Translate = (name: MessageId, substitutions?: string | string[]) => string;
 
 /** browser.i18n.getMessage, or a fake of it. */
 export type GetMessage = (name: string, substitutions?: string | string[]) => string;

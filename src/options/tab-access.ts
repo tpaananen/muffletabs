@@ -1,7 +1,7 @@
 import { LogContext, logError } from "../lib/log.ts";
 import { getSettings, type Settings } from "../lib/settings.ts";
+import { byId } from "../ui/dom.ts";
 import type { TabAccessDeps } from "./deps.ts";
-import { byId } from "./dom.ts";
 import { ElementId } from "./elements.ts";
 
 /** Exclusions need tab addresses, which only this optional permission reports. */

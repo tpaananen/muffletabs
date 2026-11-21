@@ -4,7 +4,7 @@
  * switch are always per device and do not follow it.
  */
 import { LOOK_KEY, THEME_KEY } from "./appearance.ts";
-import { migrateSettings, type RemovableStorageArea, SETTING_KEYS, type StorageArea } from "./settings.ts";
+import { type RemovableStorageArea, SETTING_KEYS, type StorageArea } from "./settings.ts";
 
 /** storage.local key of the switch; unset means on. */
 export const SYNC_KEY = "syncSettings";
@@ -32,14 +32,6 @@ export function settingsStorage(local: StorageArea, sync: StorageArea): StorageA
     get: async (keys) => (await area()).get(keys),
     set: async (items) => (await area()).set(items),
   };
-}
-
-/**
- * After an update, moves settings that earlier versions kept in storage.local to storage.sync. With the
- * switch off the settings are meant to stay in storage.local, so there is nothing to move.
- */
-export async function migrateSyncedSettings(local: RemovableStorageArea, sync: StorageArea): Promise<void> {
-  if (await readSyncEnabled(local)) await migrateSettings(local, sync);
 }
 
 /**

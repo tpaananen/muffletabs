@@ -35,12 +35,14 @@ Mute Tabs keeps new tabs quiet until you want to hear them. Every new tab starts
 <b>Good to know</b>
 <ul>
 <li>Keyboard shortcuts are <b>off after install</b>, so they do not take over keys you already use. Turn them on in the add-on's Preferences.</li>
-<li>Website exceptions need the "Access browser tabs" permission so the add-on can see tab addresses. Firefox asks for it the first time you add a website. Without it, every new tab stays muted.</li>
+<li>Website exceptions need the "Access browser tabs" permission so the add-on can see tab addresses. Firefox asks for it the first time you add a website. Without it, website exceptions have no effect; container exceptions still work.</li>
 <li>Container exceptions are listed by the number in the container's cookie store ID, such as <code>firefox-container-3</code>, not by name. Showing a container's name, colour and icon needs the <code>contextualIdentities</code> permission. Firefox does not let add-ons ask for it as an optional permission, and having it turns containers on in Firefox for everyone, so Mute Tabs does without it. Container exceptions are kept on each device and do not sync, because the same container can have a different ID on another device.</li>
 <li>To mute private tabs, allow the add-on in private windows (about:addons → Mute Tabs → Run in Private Windows).</li>
+<li>The tab menu items do not show in private windows, so nothing from private browsing is saved or synced. You can still type exceptions in the Preferences.</li>
 <li>On macOS, the tab menu item starts off, because Firefox's native menus there can leave duplicate copies of it. You can turn it on under Website and container exceptions.</li>
 <li>The toolbar button's list of tabs to restore is cleared when Firefox restarts.</li>
 <li>Preferences come in Firefox's Classic or Nova look, in a light or dark theme or following Firefox's website appearance.</li>
+<li>Desktop Firefox only; Firefox for Android is not supported.</li>
 </ul>
 
 <b>Privacy</b>
@@ -48,3 +50,55 @@ Mute Tabs collects no data and makes no network requests. Settings stay in Firef
 
 Open source (GPL-3.0): <a href="https://github.com/tpaananen/mutetabs">github.com/tpaananen/mutetabs</a>
 ```
+
+## Release notes (1.0.0)
+
+```text
+First release.
+```
+
+## Notes to Reviewer
+
+Paste into the version's *Notes to Reviewer* field, next to the source code upload.
+
+```text
+The package is built from the attached source with esbuild (bundled, not minified). To build it:
+
+  ./build.sh
+
+Needs Node 22.18 or newer and npm; AMO's default environment (Ubuntu 24.04, Node 24, npm 11) works. It runs
+npm ci and npm run package; dist/ then holds exactly the files of the package. README.md, "Building from
+source", has the details.
+
+Permissions:
+- storage: the settings (storage.sync, or storage.local if the user turns sync off) and the tabs it muted
+  (storage.session).
+- menus: the "Mute Tabs" submenu in the tab context menu, to add or remove a website or container exception.
+- tabs (optional): reads tab addresses so website exceptions can apply. Requested on the options page when
+  the first website exception is added, or the localhost option is turned on.
+
+No network requests (the CSP is default-src 'none' plus 'self' for scripts, styles and images), no remote
+code, and no data collection.
+
+To test:
+- Keyboard shortcuts (Alt+K, Alt+Shift+K) are off after install; turn on "Use keyboard shortcuts" in the
+  add-on's Preferences.
+- The container items need a tab in a Firefox container (Multi-Account Containers, or
+  privacy.userContext.enabled in about:config).
+- The toolbar button opens a list of tabs only with tab access granted, while "mute all" is active (the badge
+  shows a number). Without tab access, a second click unmutes them all.
+- The tab menu items do not show in private windows.
+```
+
+## Submission checklist
+
+- Commit everything, then run `./build_and_release.sh`. Upload `web-ext-artifacts/mute_tabs-<version>.zip`
+  as the add-on and `web-ext-artifacts/mutetabs-<version>-source.zip` as the source code, both from that same
+  run.
+- Platforms: desktop Firefox only; leave Firefox for Android unticked. The `menus`, `commands` and `windows`
+  APIs do not exist on Android, and the background script's top-level `browser.menus` listeners would throw
+  there.
+- Licence: GNU General Public License v3.0.
+- Check that the listing shows the SVG icon; if it does not, upload a 128×128 PNG on *Edit Product Page*.
+- Screenshots: pick from [screenshots/](screenshots/), see its README.
+- Paste the Summary, Description, Release notes and Notes to Reviewer above.

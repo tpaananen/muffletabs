@@ -2,8 +2,8 @@ import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { BOOLEAN_SETTING_KEYS, type BooleanSettingKey, getSettings, SettingKey, type Settings, saveSettings } from "../lib/settings.ts";
 import { settingsChanged } from "../lib/settings-storage.ts";
+import { byId, errorMessage, showError } from "../ui/dom.ts";
 import type { AutoMuteDeps } from "./deps.ts";
-import { byId, errorMessage, showError } from "./dom.ts";
 import { ElementId } from "./elements.ts";
 import { TABS_PERMISSION } from "./tab-access.ts";
 

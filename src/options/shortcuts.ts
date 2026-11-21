@@ -1,8 +1,8 @@
 import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { areShortcutsEnabled, readSavedShortcuts, setShortcutsEnabled, shortcutStorageChanged } from "../lib/shortcut-toggle.ts";
+import { byId, errorMessage, showError } from "../ui/dom.ts";
 import type { ShortcutsDeps } from "./deps.ts";
-import { byId, errorMessage, showError } from "./dom.ts";
 import { ElementId } from "./elements.ts";
 import { bindShortcutRow, type Platform } from "./shortcut-row.ts";
 

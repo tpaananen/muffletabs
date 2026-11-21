@@ -4,7 +4,6 @@ import { LOOK_KEY, THEME_KEY } from "../src/lib/appearance.ts";
 import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
 import { getSettings, SettingKey, saveSettings } from "../src/lib/settings.ts";
 import {
-  migrateSyncedSettings,
   readSyncEnabled,
   SYNC_KEY,
   SYNCED_KEYS,
@@ -135,23 +134,5 @@ describe("syncSwitchChanged", () => {
     assert.equal(syncSwitchChanged({ [SYNC_KEY]: {} }, "local"), true);
     assert.equal(syncSwitchChanged({ [SYNC_KEY]: {} }, "sync"), false);
     assert.equal(syncSwitchChanged({ other: {} }, "local"), false);
-  });
-});
-
-describe("migrateSyncedSettings", () => {
-  it("moves settings left in storage.local to storage.sync", async () => {
-    const local = fakeStorage({ [SettingKey.TabMenu]: false });
-    const sync = fakeStorage();
-    await migrateSyncedSettings(local, sync);
-    assert.deepEqual(sync.data, { [SettingKey.TabMenu]: false });
-    assert.deepEqual(local.data, {});
-  });
-
-  it("leaves them in storage.local while sync is off", async () => {
-    const local = fakeStorage({ [SYNC_KEY]: false, [SettingKey.TabMenu]: false });
-    const sync = fakeStorage();
-    await migrateSyncedSettings(local, sync);
-    assert.deepEqual(sync.data, {});
-    assert.deepEqual(local.data, { [SYNC_KEY]: false, [SettingKey.TabMenu]: false });
   });
 });

@@ -62,6 +62,7 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
         .map((t) => ({
           id: t.id,
           mutedInfo: { muted: t.muted },
+          incognito: t.incognito ?? false,
           ...(t.url === undefined ? {} : { url: t.url }),
           ...(t.cookieStoreId === undefined ? {} : { cookieStoreId: t.cookieStoreId }),
         }));

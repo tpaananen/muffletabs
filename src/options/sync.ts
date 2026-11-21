@@ -1,8 +1,8 @@
 import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { readSyncEnabled, setSyncEnabled, syncSwitchChanged } from "../lib/settings-storage.ts";
+import { byId, errorMessage, showError } from "../ui/dom.ts";
 import type { SyncDeps } from "./deps.ts";
-import { byId, errorMessage, showError } from "./dom.ts";
 import { ElementId } from "./elements.ts";
 
 /** The "Sync settings" switch. The other sections re-read their settings when it turns, see settingsChanged(). */

@@ -11,7 +11,7 @@ export interface Settings {
   autoMuteExclusionsPrivate: boolean;
   /** Treat local addresses (localhost, loopback IPs) on any port as an exclusion. */
   autoMuteExclusionsLocalhost: boolean;
-  /** Show "Allow sound on this website in new tabs" in the tab context menu. */
+  /** Show the "Mute Tabs" submenu in the tab context menu: the website and container exception items. */
   tabMenu: boolean;
 }
 
@@ -82,20 +82,4 @@ export async function getSettings(storage: StorageArea, defaults: Readonly<Setti
 
 export async function saveSettings(storage: StorageArea, changes: Partial<Settings>): Promise<void> {
   await storage.set(changes);
-}
-
-/**
- * Moves settings saved by earlier versions in storage.local to storage.sync.
- * Values already in `to` win, so running it again changes nothing.
- */
-export async function migrateSettings(from: RemovableStorageArea, to: StorageArea): Promise<void> {
-  const old = await from.get([...SETTING_KEYS]);
-  const keys = Object.keys(old);
-  if (keys.length === 0) return;
-  const current = await to.get(keys);
-  const missing = Object.fromEntries(Object.entries(old).filter(([key]) => !(key in current)));
-  if (Object.keys(missing).length > 0) {
-    await to.set(missing);
-  }
-  await from.remove(keys);
 }

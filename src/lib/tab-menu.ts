@@ -98,12 +98,14 @@ export interface MenuTab {
 }
 
 /**
- * The exception pattern the tab menu item adds for a tab, or null when there is nothing to add: the tab's
- * address is unknown (no "tabs" permission) or not a website, or an exception already covers it. Whether the
- * tab is muted, and the auto-mute settings, do not matter: the exception is for the website, not the tab.
+ * The exception pattern the tab menu item adds for a tab, or null when there is nothing to add: the tab is in a
+ * private window, its address is unknown (no "tabs" permission) or not a website, or an exception already covers
+ * it. Nothing from private browsing is saved, as Firefox keeps site permissions set there for the session only.
+ * Otherwise whether the tab is muted, and the auto-mute settings, do not matter: the exception is for the website,
+ * not the tab.
  */
 export function tabMenuPattern(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): string | null {
-  if (!tab.url) return null;
+  if (tab.incognito || !tab.url) return null;
   const result = parseExclusion(tab.url);
   if (result.kind !== ExclusionKind.Pattern) return null;
   if (isExcluded(tab.url, settings.autoMuteExclusions)) return null;
@@ -124,10 +126,11 @@ export async function addTabSiteException(storage: StorageArea, tab: MenuTab): P
  * exception equal to the pattern tabMenuPattern() would add, so the "www." prefix, default ports and ports of
  * non-local hosts make no difference. Only that exact exception goes: "*.example.com" stays even though it covers
  * "example.com", as does "localhost" for a tab on "localhost:3000". Patterns are compared in their stored ASCII
- * form, which is also the host of a tab's address, whatever form the exception was typed in.
+ * form, which is also the host of a tab's address, whatever form the exception was typed in. Like adding, removing
+ * does nothing for a tab in a private window.
  */
 export function tabMenuRemovablePattern(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): string | null {
-  if (!tab.url) return null;
+  if (tab.incognito || !tab.url) return null;
   const result = parseExclusion(tab.url);
   if (result.kind !== ExclusionKind.Pattern) return null;
   const { pattern } = result;

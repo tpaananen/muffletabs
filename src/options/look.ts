@@ -15,8 +15,8 @@ import {
 import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import { settingsChanged } from "../lib/settings-storage.ts";
+import { byId, errorMessage, showError } from "../ui/dom.ts";
 import type { LookCache, LookDeps } from "./deps.ts";
-import { byId, errorMessage, showError } from "./dom.ts";
 import { ElementId } from "./elements.ts";
 
 /**

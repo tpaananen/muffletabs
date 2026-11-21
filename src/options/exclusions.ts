@@ -9,12 +9,13 @@ import {
 import { displayPattern, type Exclusion, ExclusionKind, parseExclusion, SortDirection, sortExclusions } from "../lib/exclusions.ts";
 import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
+import { createSerialTaskQueue } from "../lib/serial-task-queue.ts";
 import { getSettings, SettingKey, saveSettings } from "../lib/settings.ts";
 import { settingsChanged } from "../lib/settings-storage.ts";
 import { shortenMiddle } from "../lib/shorten.ts";
-import { createQueue } from "../lib/tracked-tabs.ts";
-import type { ExclusionsDeps, Translate } from "./deps.ts";
-import { byId, errorMessage, select, showError } from "./dom.ts";
+import { byId, errorMessage, select, showError } from "../ui/dom.ts";
+import type { Translate } from "../ui/i18n.ts";
+import type { ExclusionsDeps } from "./deps.ts";
 import { ElementId, RowClass, VISUALLY_HIDDEN_CLASS } from "./elements.ts";
 import { renderTabAccess, TABS_PERMISSION } from "./tab-access.ts";
 
@@ -112,7 +113,7 @@ export function initExclusions(deps: ExclusionsDeps): Promise<void> {
   let exclusionSort: SortDirection = SortDirection.Ascending;
   // Edits run one at a time, so two quick clicks cannot both start from the same
   // list and the second write cannot bring back what the first removed.
-  const enqueueEdit = createQueue();
+  const enqueueEdit = createSerialTaskQueue();
   /** Internationalised domains the user switched to their ASCII form, by stored pattern. */
   const asciiShown = new Set<string>();
 

@@ -3,7 +3,9 @@
 import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
 import type { MessageId } from "../src/lib/messages.ts";
-import type { EventSource, PermissionsApi, StorageChangeListener, StorageEvents, Translate } from "../src/options/deps.ts";
+import type { PermissionsApi } from "../src/options/deps.ts";
+import type { EventSource, StorageChangeListener, StorageEvents } from "../src/ui/events.ts";
+import type { Translate } from "../src/ui/i18n.ts";
 
 const html = readFileSync(new URL("../static/options/options.html", import.meta.url), "utf8");
 /** The page's markup, without the script tag: the tests start the sections themselves. */

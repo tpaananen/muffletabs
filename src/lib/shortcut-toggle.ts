@@ -5,9 +5,9 @@
  * Shortcuts are per device, and so is this switch.
  */
 
+import { createSerialTaskQueue } from "./serial-task-queue.ts";
 import type { StorageArea } from "./settings.ts";
 import type { CommandShortcut } from "./shortcut.ts";
-import { createQueue } from "./tracked-tabs.ts";
 
 /** storage.local keys. */
 export const ShortcutStorageKey = {
@@ -34,7 +34,7 @@ export interface ShortcutToggleDeps {
 }
 
 // Turning on and off one at a time, so a quick double click cannot save already cleared shortcuts.
-const enqueue = createQueue();
+const enqueue = createSerialTaskQueue();
 
 export async function areShortcutsEnabled(local: StorageArea): Promise<boolean> {
   const stored = await local.get(ShortcutStorageKey.Enabled);

@@ -223,6 +223,15 @@ describe("showTabMenu", () => {
     });
   });
 
+  it("hides every item for a tab in a private window, also on an exception", async () => {
+    const settings = { [SettingKey.AutoMuteExclusions]: ascii("example.com") };
+    const { menus, deps } = setup({ settings, tabs, existing: allShown });
+    await showTabMenu(deps, ["tab"], { url: "https://example.com/", incognito: true, cookieStoreId: "firefox-private" });
+    assert.deepEqual(state(menus.items), allHidden);
+    await showTabMenu(deps, ["tab"], { url: "https://other.com/", incognito: true, cookieStoreId: "firefox-private" });
+    assert.deepEqual(state(menus.items), allHidden);
+  });
+
   it("changes nothing on macOS, where an open menu must not be redrawn", async () => {
     const { menus, deps } = setup({ os: "mac", settings: { [SettingKey.TabMenu]: true }, tabs, existing: allShown });
     await showTabMenu(deps, ["tab"], clicked);
@@ -275,6 +284,14 @@ describe("followActiveTab", () => {
     assert.deepEqual(state(menus.items)[SITE_MUTE_MENU_ID], hidden);
   });
 
+  it("hides every item on macOS while the active tab is in a private window", async () => {
+    const settings = { [SettingKey.TabMenu]: true };
+    const active = [{ id: 1, muted: false, active: true, incognito: true, url: "https://example.com/", cookieStoreId: "firefox-private" }];
+    const { menus, deps } = setup({ os: "mac", settings, tabs: active, existing: allShown });
+    await followActiveTab(deps);
+    assert.deepEqual(state(menus.items), allHidden);
+  });
+
   it("does nothing elsewhere, where the menu follows the right-clicked tab", async () => {
     const { menus, deps } = setup({ tabs, existing: allShown });
     await followActiveTab(deps);
@@ -296,6 +313,18 @@ describe("clickTabMenu", () => {
     assert.deepEqual(sync.data[SettingKey.AutoMuteExclusions], ascii("*.example.com"));
     await clickTabMenu(deps, SITE_MUTE_MENU_ID, { url: "https://news.example.com/" });
     assert.deepEqual(sync.data[SettingKey.AutoMuteExclusions], ascii("*.example.com"));
+  });
+
+  it("saves nothing for a tab in a private window, as on macOS an item set for another tab may be clicked", async () => {
+    const initial = { [SettingKey.AutoMuteExclusions]: ascii("example.com") };
+    const { sync, local, deps } = setup({ os: "mac", settings: { ...initial, [SettingKey.TabMenu]: true } });
+    const tab = { url: "https://example.com/", incognito: true, cookieStoreId: "firefox-private" };
+    for (const id of [TAB_MENU_ID, SITE_MUTE_MENU_ID, CONTAINER_ALLOW_MENU_ID, CONTAINER_MUTE_MENU_ID]) {
+      await clickTabMenu(deps, id, tab);
+    }
+    await clickTabMenu(deps, TAB_MENU_ID, { ...tab, url: "https://other.com/" });
+    assert.deepEqual(sync.data[SettingKey.AutoMuteExclusions], initial[SettingKey.AutoMuteExclusions]);
+    assert.deepEqual(local.data, {});
   });
 
   it("allows sound in the tab's container, and mutes it again", async () => {
