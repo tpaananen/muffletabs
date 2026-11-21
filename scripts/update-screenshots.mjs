@@ -1,4 +1,4 @@
-// Rebuilds the screenshots in docs/screenshots/ from dist/, see docs/screenshots/README.md.
+// Rebuilds the screenshots in docs/screenshots/ from dist/, including the AMO listing images; see docs/screenshots/README.md.
 // Needs Firefox, and Python 3 with Pillow to trim the images and make the animated one.
 // Usage: npm run screenshots (builds first), or node scripts/update-screenshots.mjs after a build.
 import { execFileSync, spawn } from "node:child_process";
@@ -84,6 +84,79 @@ const HEADER_BOX = `(() => {
   const m = ${HEADER_MARGIN};
   return JSON.stringify({ x: c.left - m, y: c.top - m, width: c.width + 2 * m, height: t.bottom - c.top + m });
 })()`;
+
+/**
+ * The 1280×800 images for the addons.mozilla.org listing, in upload order. Each places cards of the options page
+ * in columns, side by side; a card is named by a CSS selector.
+ */
+const LISTING_SHOTS = [
+  {
+    hash: "classic-access-light",
+    file: "amo-1-overview-light.png",
+    columns: [[".auto-mute-card", 'section[aria-labelledby="shortcutsHeading"]', ".sync-card"], [".exclusions-card"]],
+  },
+  { hash: "classic-access-light", file: "amo-2-exceptions-light.png", columns: [[".exclusions-card"]] },
+  {
+    hash: "classic-noaccess-light",
+    file: "amo-3-no-tab-access-light.png",
+    columns: [["#tabAccess", ".auto-mute-card"], [".exclusions-card"]],
+  },
+  {
+    hash: "classic-access-dark",
+    file: "amo-4-dark.png",
+    columns: [[".auto-mute-card", 'section[aria-labelledby="lookHeading"]'], [".exclusions-card"]],
+  },
+];
+const LISTING_SIZE = { width: 1280, height: 800 };
+/** Space kept free around the cards in a listing image, and page background kept around each card. */
+const LISTING_PADDING = 24;
+const CARD_MARGIN = 12;
+/** Cards are captured at this pixel density, so text stays sharp when they are scaled down to fit. */
+const LISTING_DPR = 2;
+
+/**
+ * In the options page, once it has filled in its example data: each selector's box with CARD_MARGIN around it,
+ * in page coordinates, or null before that.
+ */
+const cardBoxes = (selectors) => `(() => {
+  if (!document.querySelector("#exclusions")?.children.length) return null;
+  const m = ${CARD_MARGIN};
+  return JSON.stringify(${JSON.stringify(selectors)}.map((selector) => {
+    const element = document.querySelector(selector);
+    if (!element || element.hidden) throw new Error("No visible " + selector);
+    const r = element.getBoundingClientRect();
+    return { x: r.left + scrollX - m, y: r.top + scrollY - m, width: r.width + 2 * m, height: r.height + 2 * m };
+  }));
+})()`;
+
+/**
+ * Places card images on a canvas of the given size, in the page's background colour: each column's cards stacked from
+ * the top, columns side by side, the whole centred, and scaled down only as far as needed to fit within the padding.
+ */
+const COMPOSE = `
+import json, sys
+from PIL import Image
+
+spec = json.loads(sys.argv[1])
+columns = [[Image.open(path).convert("RGB") for path in column] for column in spec["columns"]]
+widths = [max(image.width for image in column) for column in columns]
+heights = [sum(image.height for image in column) for column in columns]
+dpr, pad = spec["dpr"], spec["padding"]
+scale = min(1 / dpr, (spec["width"] - 2 * pad) / sum(widths), (spec["height"] - 2 * pad) / max(heights))
+group = Image.new("RGB", (sum(widths), max(heights)), columns[0][0].getpixel((2, 2)))
+x = 0
+for column, width, height in zip(columns, widths, heights):
+    y = 0
+    for image in column:
+        group.paste(image, (x + (width - image.width) // 2, y))
+        y += image.height
+    x += width
+group = group.resize((round(group.width * scale), round(group.height * scale)), Image.LANCZOS)
+canvas = Image.new("RGB", (spec["width"], spec["height"]), group.getpixel((2, 2)))
+canvas.paste(group, ((canvas.width - group.width) // 2, (canvas.height - group.height) // 2))
+canvas.save(spec["out"], optimize=True)
+print(spec["out"].rsplit("/", 1)[1], canvas.width, "x", canvas.height, "scale", round(scale * dpr, 2))
+`;
 
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 
@@ -175,6 +248,59 @@ const shootAddonHeader = async (profile, theme, file) => {
   }
 };
 
+/** Captures the cards of each LISTING_SHOTS entry from the options page at pageUrl and composes its image in out. */
+const shootListing = async (profile, pageUrl, out) => {
+  await mkdir(profile);
+  const { send, stop } = await startFirefox(profile);
+  try {
+    await send("session.new", { capabilities: {} });
+    const { contexts } = await send("browsingContext.getTree");
+    const context = contexts[0].context;
+    const evaluate = async (expression) => {
+      const { result, exceptionDetails } = await send("script.evaluate", { target: { context }, expression, awaitPromise: true });
+      if (exceptionDetails) throw new Error(`options page: ${exceptionDetails.text}`);
+      return result.value;
+    };
+    for (const { hash, file, columns } of LISTING_SHOTS) {
+      // The stub reads the hash only when the page loads, so leave the page before loading it with another hash.
+      await send("browsingContext.navigate", { context, url: "about:blank", wait: "complete" });
+      await send("browsingContext.navigate", { context, url: `${pageUrl}#${hash}`, wait: "complete" });
+      // Only a web page takes a viewport, not the privileged blank page the session starts on.
+      await send("browsingContext.setViewport", {
+        context,
+        viewport: { width: WIDTH, height: WINDOW_HEIGHT },
+        devicePixelRatio: LISTING_DPR,
+      });
+      const selectors = columns.flat();
+      let boxes = null;
+      for (let tries = 0; !boxes; tries++) {
+        if (tries === 100) throw new Error(`The options page (#${hash}) did not finish loading`);
+        await new Promise((wait) => setTimeout(wait, 100));
+        boxes = await evaluate(cardBoxes(selectors));
+      }
+      await evaluate("document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))");
+      const cards = [];
+      for (const [index, box] of JSON.parse(boxes).entries()) {
+        const { data } = await send("browsingContext.captureScreenshot", { context, origin: "document", clip: { type: "box", ...box } });
+        const card = join(out, `card-${index}-${file}`);
+        await writeFile(card, Buffer.from(data, "base64"));
+        cards.push(card);
+      }
+      let next = 0;
+      const spec = {
+        out: join(out, file),
+        columns: columns.map((column) => column.map(() => cards[next++])),
+        ...LISTING_SIZE,
+        padding: LISTING_PADDING,
+        dpr: LISTING_DPR,
+      };
+      execFileSync("python3", ["-c", COMPOSE, JSON.stringify(spec)], { stdio: "inherit" });
+    }
+  } finally {
+    await stop();
+  }
+};
+
 const work = await mkdtemp(join(tmpdir(), "muffletabs-screenshots-"));
 try {
   // The built page, with the browser API stand-in loaded before options.js.
@@ -226,7 +352,9 @@ try {
     console.log(file);
   }
 
-  const files = [...SHOTS, ...HEADER_SHOTS].map(({ file }) => file);
+  await shootListing(join(work, "profile-listing"), pageUrl, out);
+
+  const files = [...SHOTS, ...HEADER_SHOTS, ...LISTING_SHOTS].map(({ file }) => file);
   for (const file of [...files, ANIMATION]) await cp(join(out, file), join(OUT_DIR, file));
   console.log(`Wrote ${files.length} screenshots and ${ANIMATION} to ${OUT_DIR}/`);
 } finally {

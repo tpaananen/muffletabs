@@ -68,6 +68,9 @@ npm test
 npm start    # opens Firefox with the add-on loaded
 ```
 
+To build the submitted package from source (AMO review): `./build.sh`, see
+[docs/DEVELOPING.md](docs/DEVELOPING.md#building-from-source-for-amo-review).
+
 Setup for Linux, macOS and Windows, all scripts, local testing and the AMO build are in the
 [developer guide](docs/DEVELOPING.md).
 

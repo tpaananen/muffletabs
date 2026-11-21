@@ -1,7 +1,7 @@
 # Screenshots
 
 Screenshots of the options page, and of the extension's header in Firefox's add-ons manager, used by the README
-and the add-on listing.
+and the add-on listing on addons.mozilla.org (AMO).
 
 | File | Style | Tab access | Theme |
 | --- | --- | --- | --- |
@@ -21,6 +21,17 @@ four seconds: first the four with tab access (Classic light and dark, then Nova 
 | --- | --- | --- |
 | `addon-header-light.png` | Icon, name, description and tabs in `about:addons` | Light |
 | `addon-header-dark.png` | Icon, name, description and tabs in `about:addons` | Dark |
+
+The `amo-*.png` images are for the AMO listing, uploaded in the order of their numbers (captions are in
+[amo-listing.md](../amo-listing.md)). Each is 1280×800, the size AMO recommends, with cards of the Classic
+options page side by side:
+
+| File | Shows | Tab access | Theme |
+| --- | --- | --- | --- |
+| `amo-1-overview-light.png` | Auto-mute, keyboard shortcuts and sync cards; exceptions card | yes | Light |
+| `amo-2-exceptions-light.png` | Exceptions card alone, at full size | yes | Light |
+| `amo-3-no-tab-access-light.png` | "Tab access needed" notice and auto-mute card; exceptions card | no | Light |
+| `amo-4-dark.png` | Auto-mute and appearance cards; exceptions card | yes | Dark |
 
 ## How they are made
 
@@ -57,11 +68,19 @@ drives it over WebDriver BiDi. It installs `dist/` as a temporary add-on, opens 
 on the desktop's colour scheme either. Firefox's own look, Nova or Classic, is whatever the installed Firefox uses
 by default; the header looks the same in both apart from the accent colour.
 
+### AMO listing images
+
+The script opens the same stubbed options page over WebDriver BiDi, at the same width but twice the pixel density,
+and captures each card with 12 pixels of the page around it. Pillow stacks each column's cards from the top, puts
+the columns side by side, and scales the result down only as far as it needs to fit 1280×800 with 24 pixels to
+spare, centred on the page's background colour. The double density keeps the text sharp when it is scaled down.
+`LISTING_SHOTS` in the script lists the cards in each image.
+
 ## Requirements
 
 - Firefox, run as `firefox`
 - Python 3 with Pillow (`pip install pillow`, or your distribution's `python-pillow` package), which trims the
-  images and makes the animated one
+  images, makes the animated one and lays out the AMO images
 - The project's Node dependencies (`npm install`)
 
 ## Updating them

@@ -134,10 +134,11 @@ To use an existing profile instead, close Firefox first, then:
 
 The submitted package is generated code, so AMO reviewers need the source and these steps.
 
-**Environment:** AMO's default build environment works (Ubuntu 24.04, Node 24, npm 11). Any OS with
-Node 22.18 or newer, npm and Bash does; development uses Node 26 (`.node-version`). No other tools are
-needed, and all build tools are open source npm packages pinned in `package-lock.json`. On Windows, see
-the note at the end of this section.
+**Environment:** AMO's default build environment works (Ubuntu 24.04 on ARM64, Node 24.14, npm 11.9). Any
+OS with Node 22.18 or newer, npm and Bash does; development uses Node 26 (`.node-version`). No other tools are
+needed, and all build tools are open source npm packages pinned in `package-lock.json`. It builds on x64 and
+ARM64: the native esbuild and TypeScript binaries for both come from the lockfile, and no install scripts
+run. On Windows, see the note at the end of this section.
 
 **Build:** from the source root, run
 
