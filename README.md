@@ -38,11 +38,20 @@ unmute the active tab.
   the auto-mute settings are. On a website that is itself an exception the item reads "Mute new tabs on this website again"
   instead, and removes it. It removes only an exception that is exactly the website, as the add item would
   have written it (`www.`, and ports other than a local host's, make no difference); a wildcard such as
-  `*.example.com` is never removed from the menu, nor is `localhost` for a tab on `localhost:3000`. The website
-  item and a container item always show together in the "Mute Tabs" submenu, the one that does not apply greyed
-  out: the website item needs tab access, and elsewhere than macOS it is greyed out on a page that is not a
-  website or on a website covered only by a broader exception. On macOS it follows the active tab, like the
-  container item, and on another tab it may show an item that does nothing there. When neither item applies,
+  `*.example.com` is never removed from the menu, nor is `localhost` for a tab on `localhost:3000`. Below it,
+  "Allow sound on this website and all subdomains in new tabs" adds a wildcard for the tab's website, such as
+  `*.news.example.com` for a tab on `news.example.com`; exceptions it covers, such as `finance.news.example.com`
+  added before, stay in the list. Where exactly that wildcard is an exception the item reads "Mute new tabs on this website
+  and all subdomains again", and removes the wildcard together with every exception for the website or its
+  subdomains (a local wildcard with a port, such as `*.app.localhost:3000`, only those on that port). A broader
+  wildcard such as `*.example.com` stays. The item is greyed out for IP addresses and for single-label hosts such
+  as `localhost`. A separator sets the container items apart. One item of each pair always shows in the
+  "Mute Tabs" submenu, those that do not apply greyed out. The website items need tab access: without it they
+  read "… (needs tab access)", and clicking one asks Firefox for that access first, then adds the website once
+  it is granted; the items return to their usual titles as soon as access is granted, wherever that happens.
+  With tab access, elsewhere than macOS a website item is greyed out on a page that is not a website or on a
+  website covered only by a broader exception. On macOS it follows the active tab, like the
+  container item, and on another tab it may show an item that does nothing there. When no item applies,
   the submenu does not show. A switch in the
   website exceptions on the options page hides it and the container items. On macOS that switch starts off, as
   Firefox's native context menus there can leave dead copies of the items in the tab menu. The submenu does not

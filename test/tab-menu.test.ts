@@ -1,22 +1,35 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CONTAINER_EXCLUSIONS_KEY, ContainerMenuItem } from "../src/lib/container-exclusions.ts";
+import { MessageId } from "../src/lib/messages.ts";
 import { DEFAULT_SETTINGS, SettingKey } from "../src/lib/settings.ts";
 import { SYNC_KEY } from "../src/lib/settings-storage.ts";
 import {
   addTabSiteException,
+  addTabSubdomainsException,
   CONTAINER_ALLOW_MENU_ID,
   CONTAINER_MUTE_MENU_ID,
   handleContainerMenuClick,
+  handleTabMenuClick,
   removeTabSiteException,
+  removeTabSubdomainsException,
+  SEPARATOR_MENU_ID,
   SITE_MUTE_MENU_ID,
+  SUBDOMAINS_ALLOW_MENU_ID,
+  SUBDOMAINS_MUTE_MENU_ID,
   TAB_MENU_ID,
+  TAB_MENU_ITEMS,
   tabContainerMenuItem,
   tabMenuChanged,
   tabMenuPattern,
   tabMenuRemovablePattern,
   tabMenuState,
+  tabMenuTitle,
+  tabSubdomainsMenuItem,
+  tabSubdomainsPattern,
+  tabSubdomainsRemovablePattern,
   tabWebsiteMenuItem,
+  tabWebsiteMenuItems,
   WebsiteMenuItem,
 } from "../src/lib/tab-menu.ts";
 import { ascii, fakeStorage, unicode } from "./fakes.ts";
@@ -203,73 +216,310 @@ describe("container menu items", () => {
   });
 });
 
+describe("tabSubdomainsPattern", () => {
+  const pattern = (url: string, ...patterns: string[]) => tabSubdomainsPattern({ url }, { autoMuteExclusions: ascii(...patterns) });
+
+  it("applies to the website of a tab and all its subdomains", () => {
+    assert.equal(pattern("https://www.example.com/page"), "*.example.com");
+    assert.equal(pattern("https://news.example.com/"), "*.news.example.com");
+  });
+
+  it("keeps the port of a local address", () => {
+    assert.equal(pattern("http://app.localhost:3000/"), "*.app.localhost:3000");
+  });
+
+  it("does nothing for IP addresses, single-label hosts and pages that are not websites", () => {
+    for (const url of ["http://127.0.0.1/", "http://192.168.1.1:8080/", "http://[::1]:3000/", "http://localhost/", "about:blank"]) {
+      assert.equal(pattern(url), null, url);
+    }
+    assert.equal(tabSubdomainsPattern({}, none), null);
+  });
+
+  it("does nothing when a wildcard exception already covers it, but does where only the website is an exception", () => {
+    assert.equal(pattern("https://example.com/", "*.example.com"), null);
+    assert.equal(pattern("https://news.example.com/", "*.example.com"), null);
+    assert.equal(pattern("https://example.com/", "example.com", "news.example.com"), "*.example.com");
+  });
+
+  it("does nothing in private windows", () => {
+    assert.equal(tabSubdomainsPattern({ url: "https://example.com/", incognito: true }, none), null);
+  });
+});
+
+describe("addTabSubdomainsException", () => {
+  it("appends the wildcard, keeping the exceptions it covers", async () => {
+    const existing = ascii("a.com", "example.com", "news.example.com", "*.a.example.com", "notexample.com");
+    const storage = fakeStorage({ autoMuteExclusions: existing });
+    await addTabSubdomainsException(storage, { url: "https://www.example.com/page" });
+    assert.deepEqual(storage.data.autoMuteExclusions, [...existing, ...unicode("*.example.com")]);
+  });
+
+  it("keeps a subdomain added before, which removing the wildcard takes with it", async () => {
+    const storage = fakeStorage();
+    await addTabSiteException(storage, { url: "https://finance.yahoo.com/" });
+    await addTabSubdomainsException(storage, { url: "https://yahoo.com/" });
+    assert.deepEqual(storage.data.autoMuteExclusions, unicode("finance.yahoo.com", "*.yahoo.com"));
+    await removeTabSubdomainsException(storage, { url: "https://yahoo.com/" });
+    assert.deepEqual(storage.data.autoMuteExclusions, []);
+  });
+
+  it("adds nothing where tabSubdomainsPattern() finds nothing", async () => {
+    const initial = { autoMuteExclusions: ascii("*.example.com") };
+    const storage = fakeStorage(initial);
+    await addTabSubdomainsException(storage, { url: "https://news.example.com/" });
+    await addTabSubdomainsException(storage, { url: "http://localhost:3000/" });
+    await addTabSubdomainsException(storage, { url: "https://other.com/", incognito: true });
+    assert.deepEqual(storage.data, initial);
+  });
+});
+
+describe("tabSubdomainsRemovablePattern", () => {
+  const removable = (url: string, ...patterns: string[]) =>
+    tabSubdomainsRemovablePattern({ url }, { autoMuteExclusions: ascii(...patterns) });
+
+  it("finds the wildcard that is exactly the tab's website and its subdomains", () => {
+    assert.equal(removable("https://www.example.com/", "*.example.com"), "*.example.com");
+    assert.equal(removable("http://app.localhost:3000/", "*.app.localhost:3000"), "*.app.localhost:3000");
+  });
+
+  it("never finds a wider wildcard, or the website alone", () => {
+    assert.equal(removable("https://news.example.com/", "*.example.com"), null);
+    assert.equal(removable("https://example.com/", "example.com"), null);
+    assert.equal(removable("http://app.localhost:3000/", "*.app.localhost"), null);
+  });
+
+  it("finds nothing in a private window", () => {
+    const tab = { url: "https://example.com/", incognito: true };
+    assert.equal(tabSubdomainsRemovablePattern(tab, { autoMuteExclusions: ascii("*.example.com") }), null);
+  });
+});
+
+describe("removeTabSubdomainsException", () => {
+  it("removes the wildcard and every exception for the website or its subdomains", async () => {
+    const storage = fakeStorage({
+      autoMuteExclusions: ascii("a.com", "*.example.com", "example.com", "news.example.com", "*.a.example.com", "notexample.com"),
+    });
+    await removeTabSubdomainsException(storage, { url: "https://example.com/" });
+    assert.deepEqual(storage.data.autoMuteExclusions, ascii("a.com", "notexample.com"));
+  });
+
+  it("keeps the exceptions for other ports of a local wildcard with a port", async () => {
+    const storage = fakeStorage({
+      autoMuteExclusions: ascii("*.app.localhost:3000", "x.app.localhost:3000", "x.app.localhost:4000", "app.localhost"),
+    });
+    await removeTabSubdomainsException(storage, { url: "http://app.localhost:3000/" });
+    assert.deepEqual(storage.data.autoMuteExclusions, ascii("x.app.localhost:4000", "app.localhost"));
+  });
+
+  it("does nothing where the wildcard is not exactly an exception", async () => {
+    const initial = { autoMuteExclusions: ascii("*.example.com", "news.example.com") };
+    const storage = fakeStorage(initial);
+    await removeTabSubdomainsException(storage, { url: "https://news.example.com/" });
+    await removeTabSubdomainsException(storage, { url: "https://example.com/", incognito: true });
+    await removeTabSubdomainsException(storage, {});
+    assert.deepEqual(storage.data, initial);
+  });
+});
+
+describe("tabSubdomainsMenuItem", () => {
+  it("offers to mute again, to allow sound, or nothing", () => {
+    const settings = { autoMuteExclusions: ascii("*.example.com") };
+    assert.equal(tabSubdomainsMenuItem({ url: "https://example.com/" }, settings), WebsiteMenuItem.Mute);
+    assert.equal(tabSubdomainsMenuItem({ url: "https://other.com/" }, settings), WebsiteMenuItem.Allow);
+    assert.equal(tabSubdomainsMenuItem({ url: "https://news.example.com/" }, settings), WebsiteMenuItem.None);
+    assert.equal(tabSubdomainsMenuItem({ url: "http://127.0.0.1/" }, settings), WebsiteMenuItem.None);
+  });
+});
+
+describe("tabWebsiteMenuItems", () => {
+  const { Allow, Mute, None } = WebsiteMenuItem;
+  const settings = { autoMuteExclusions: ascii("example.com", "*.wild.com") };
+  const linux = { isMac: false, hasTabsPermission: true, rightClicked: true };
+  const mac = { isMac: true, hasTabsPermission: true, rightClicked: false };
+
+  it("follows a right-clicked tab outside macOS", () => {
+    assert.deepEqual(tabWebsiteMenuItems({ url: "https://example.com/" }, settings, linux), { website: Mute, subdomains: Allow });
+    assert.deepEqual(tabWebsiteMenuItems({ url: "https://a.wild.com/" }, settings, linux), { website: None, subdomains: None });
+  });
+
+  it("offers to allow sound between menus outside macOS, whatever the active tab", () => {
+    const between = { isMac: false, hasTabsPermission: true, rightClicked: false };
+    assert.deepEqual(tabWebsiteMenuItems({ url: "https://example.com/" }, settings, between), { website: Allow, subdomains: Allow });
+    assert.deepEqual(tabWebsiteMenuItems(undefined, settings, between), { website: Allow, subdomains: Allow });
+  });
+
+  it("on macOS offers to mute again where there is something to remove, and to allow sound everywhere else", () => {
+    assert.deepEqual(tabWebsiteMenuItems({ url: "https://example.com/" }, settings, mac), { website: Mute, subdomains: Allow });
+    assert.deepEqual(tabWebsiteMenuItems({ url: "https://wild.com/" }, settings, mac), { website: Allow, subdomains: Mute });
+    assert.deepEqual(tabWebsiteMenuItems({ url: "about:blank" }, settings, mac), { website: Allow, subdomains: Allow });
+  });
+
+  it("offers to allow sound without tab access, as a tab's address is unknown then", () => {
+    for (const context of [linux, mac]) {
+      const noAccess = { ...context, hasTabsPermission: false };
+      assert.deepEqual(tabWebsiteMenuItems({}, settings, noAccess), { website: Allow, subdomains: Allow });
+    }
+  });
+
+  it("offers nothing on a private tab on any platform", () => {
+    const tab = { url: "https://example.com/", incognito: true };
+    for (const context of [linux, mac, { isMac: false, hasTabsPermission: false, rightClicked: true }]) {
+      assert.deepEqual(tabWebsiteMenuItems(tab, settings, context), { website: None, subdomains: None });
+    }
+  });
+});
+
+describe("handleTabMenuClick", () => {
+  const work = { cookieStoreId: "firefox-container-1" };
+
+  it("does what each item says", async () => {
+    const storage = fakeStorage();
+    const local = fakeStorage();
+    const tab = { url: "https://example.com/", ...work };
+    await handleTabMenuClick(storage, local, none, TAB_MENU_ID, tab);
+    assert.deepEqual(storage.data.autoMuteExclusions, unicode("example.com"));
+    await handleTabMenuClick(storage, local, none, SITE_MUTE_MENU_ID, tab);
+    await handleTabMenuClick(storage, local, none, SUBDOMAINS_ALLOW_MENU_ID, tab);
+    assert.deepEqual(storage.data.autoMuteExclusions, unicode("*.example.com"));
+    await handleTabMenuClick(storage, local, none, SUBDOMAINS_MUTE_MENU_ID, tab);
+    assert.deepEqual(storage.data.autoMuteExclusions, []);
+    await handleTabMenuClick(storage, local, none, CONTAINER_ALLOW_MENU_ID, tab);
+    assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], [work.cookieStoreId]);
+    await handleTabMenuClick(storage, local, none, CONTAINER_MUTE_MENU_ID, tab);
+    assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], []);
+  });
+
+  it("does nothing for other ids, also those of the object prototype", async () => {
+    const storage = fakeStorage();
+    const local = fakeStorage();
+    const tab = { url: "https://example.com/", ...work };
+    for (const id of [SEPARATOR_MENU_ID, "something-else", "toString", "constructor", 7]) {
+      await handleTabMenuClick(storage, local, none, id, tab);
+    }
+    assert.deepEqual(storage.data, {});
+    assert.deepEqual(local.data, {});
+  });
+});
+
 describe("tabMenuState", () => {
   const on = { tabMenu: true };
   const shown = { visible: true, enabled: true };
   const disabled = { visible: true, enabled: false };
   const hidden = { visible: false, enabled: false };
+  const noAccess = { visible: true, enabled: true, needsTabAccess: true };
+  const { Allow, Mute, None } = WebsiteMenuItem;
   const allHidden = {
     [TAB_MENU_ID]: hidden,
     [SITE_MUTE_MENU_ID]: hidden,
+    [SUBDOMAINS_ALLOW_MENU_ID]: hidden,
+    [SUBDOMAINS_MUTE_MENU_ID]: hidden,
+    [SEPARATOR_MENU_ID]: hidden,
     [CONTAINER_ALLOW_MENU_ID]: hidden,
     [CONTAINER_MUTE_MENU_ID]: hidden,
   };
 
-  it("shows two items, the one that does not apply disabled, so that Firefox groups them in a submenu", () => {
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, WebsiteMenuItem.Allow), {
+  it("shows one item of each pair and the separator, those that do not apply disabled, so that Firefox groups them in a submenu", () => {
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, Allow, Allow), {
+      ...allHidden,
       [TAB_MENU_ID]: shown,
-      [SITE_MUTE_MENU_ID]: hidden,
+      [SUBDOMAINS_ALLOW_MENU_ID]: shown,
+      [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
-      [CONTAINER_MUTE_MENU_ID]: hidden,
     });
-    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.Allow, WebsiteMenuItem.Allow), {
-      [TAB_MENU_ID]: disabled,
-      [SITE_MUTE_MENU_ID]: hidden,
+    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.Allow, Allow, Allow), {
+      ...allHidden,
+      [TAB_MENU_ID]: noAccess,
+      [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
+      [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: shown,
-      [CONTAINER_MUTE_MENU_ID]: hidden,
     });
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Allow, WebsiteMenuItem.None), {
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Allow, None, None), {
+      ...allHidden,
       [TAB_MENU_ID]: disabled,
-      [SITE_MUTE_MENU_ID]: hidden,
+      [SUBDOMAINS_ALLOW_MENU_ID]: disabled,
+      [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: shown,
-      [CONTAINER_MUTE_MENU_ID]: hidden,
     });
   });
 
-  it("shows both items enabled in a container, and the mute item for a listed one", () => {
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Allow, WebsiteMenuItem.Allow), {
-      [TAB_MENU_ID]: shown,
-      [SITE_MUTE_MENU_ID]: hidden,
-      [CONTAINER_ALLOW_MENU_ID]: shown,
-      [CONTAINER_MUTE_MENU_ID]: hidden,
+  it("shows the subdomains items when only they apply", () => {
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, None, Mute), {
+      ...allHidden,
+      [TAB_MENU_ID]: disabled,
+      [SUBDOMAINS_MUTE_MENU_ID]: shown,
+      [SEPARATOR_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: disabled,
     });
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Mute, WebsiteMenuItem.Allow), {
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, None, Allow), {
+      ...allHidden,
+      [TAB_MENU_ID]: disabled,
+      [SUBDOMAINS_ALLOW_MENU_ID]: shown,
+      [SEPARATOR_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: disabled,
+    });
+  });
+
+  it("shows the container's mute item for a listed one", () => {
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Mute, Allow, Allow), {
+      ...allHidden,
       [TAB_MENU_ID]: shown,
-      [SITE_MUTE_MENU_ID]: hidden,
-      [CONTAINER_ALLOW_MENU_ID]: hidden,
+      [SUBDOMAINS_ALLOW_MENU_ID]: shown,
+      [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_MUTE_MENU_ID]: shown,
     });
   });
 
   it("shows the website's mute item instead of its allow item for a website that is an exception", () => {
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, WebsiteMenuItem.Mute), {
-      [TAB_MENU_ID]: hidden,
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, Mute, Allow), {
+      ...allHidden,
       [SITE_MUTE_MENU_ID]: shown,
+      [SUBDOMAINS_ALLOW_MENU_ID]: shown,
+      [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
-      [CONTAINER_MUTE_MENU_ID]: hidden,
     });
-    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.Allow, WebsiteMenuItem.Mute), {
-      [TAB_MENU_ID]: disabled,
-      [SITE_MUTE_MENU_ID]: hidden,
+    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.Allow, Mute, Mute), {
+      ...allHidden,
+      [TAB_MENU_ID]: noAccess,
+      [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
+      [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: shown,
-      [CONTAINER_MUTE_MENU_ID]: hidden,
+    });
+  });
+
+  it("offers the allow items without tab access, never the mute items, as nothing to remove can be known", () => {
+    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.None, Allow, Allow), {
+      ...allHidden,
+      [TAB_MENU_ID]: noAccess,
+      [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
+      [SEPARATOR_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: disabled,
     });
   });
 
   it("hides every item while the setting is off, or when none could be clicked", () => {
-    assert.deepEqual(tabMenuState({ tabMenu: false }, true, ContainerMenuItem.Allow, WebsiteMenuItem.Allow), allHidden);
-    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.None, WebsiteMenuItem.Allow), allHidden);
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, WebsiteMenuItem.None), allHidden);
+    assert.deepEqual(tabMenuState({ tabMenu: false }, true, ContainerMenuItem.Allow, Allow, Allow), allHidden);
+    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, None, None), allHidden);
+  });
+});
+
+describe("tabMenuTitle", () => {
+  const item = (id: string) => {
+    const entry = TAB_MENU_ITEMS.find((candidate) => candidate.id === id);
+    assert.ok(entry && "title" in entry, id);
+    return entry;
+  };
+
+  it("says when a website item needs tab access", () => {
+    const noAccess = { visible: true, enabled: false, needsTabAccess: true } as const;
+    assert.equal(tabMenuTitle(item(TAB_MENU_ID), noAccess), MessageId.TabMenuAllowSoundNoAccess);
+    assert.equal(tabMenuTitle(item(SUBDOMAINS_ALLOW_MENU_ID), noAccess), MessageId.TabMenuAllowSubdomainsNoAccess);
+  });
+
+  it("keeps the plain title otherwise", () => {
+    const disabled = { visible: true, enabled: false };
+    assert.equal(tabMenuTitle(item(TAB_MENU_ID), disabled), MessageId.TabMenuAllowSound);
+    assert.equal(tabMenuTitle(item(TAB_MENU_ID), undefined), MessageId.TabMenuAllowSound);
+    assert.equal(tabMenuTitle(item(CONTAINER_ALLOW_MENU_ID), disabled), MessageId.TabMenuAllowContainer);
   });
 });
 

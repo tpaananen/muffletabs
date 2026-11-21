@@ -9,6 +9,10 @@ export const MessageId = {
   ActionTitleList: "actionTitleList",
   TabMenuAllowSound: "tabMenuAllowSound",
   TabMenuMuteSite: "tabMenuMuteSite",
+  TabMenuAllowSubdomains: "tabMenuAllowSubdomains",
+  TabMenuMuteSubdomains: "tabMenuMuteSubdomains",
+  TabMenuAllowSoundNoAccess: "tabMenuAllowSoundNoAccess",
+  TabMenuAllowSubdomainsNoAccess: "tabMenuAllowSubdomainsNoAccess",
   TabMenuAllowContainer: "tabMenuAllowContainer",
   TabMenuMuteContainer: "tabMenuMuteContainer",
 

@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  coversPattern,
   DomainForm,
   displayPattern,
   ExclusionKind,
   isExcluded,
   isExclusion,
+  isIpHost,
   isLocalUrl,
   parseExclusion,
   SortDirection,
@@ -236,6 +238,39 @@ describe("isLocalUrl", () => {
       assert.equal(isLocalUrl(url), false, url);
     }
     assert.equal(isLocalUrl(undefined), false);
+  });
+});
+
+describe("isIpHost", () => {
+  it("is true for IPv4 and IPv6 addresses only", () => {
+    for (const host of ["127.0.0.1", "192.168.1.1", "[::1]", "[2001:db8::1]"]) assert.equal(isIpHost(host), true, host);
+    for (const host of ["example.com", "localhost", "1.example.com", "1.2.3.com"]) assert.equal(isIpHost(host), false, host);
+  });
+});
+
+describe("coversPattern", () => {
+  it("covers the base domain, its subdomains and the wildcards under it", () => {
+    for (const pattern of ["example.com", "news.example.com", "*.example.com", "*.a.news.example.com", "example.com:3000"]) {
+      assert.equal(coversPattern("*.example.com", pattern), true, pattern);
+    }
+  });
+
+  it("does not cover look-alike suffixes, parent domains or other websites", () => {
+    for (const pattern of ["notexample.com", "com", "*.com", "other.com"]) {
+      assert.equal(coversPattern("*.news.example.com", pattern) || coversPattern("*.example.com", pattern), false, pattern);
+    }
+    assert.equal(coversPattern("*.news.example.com", "example.com"), false);
+  });
+
+  it("with a port, covers only patterns with that port", () => {
+    assert.equal(coversPattern("*.app.localhost:3000", "x.app.localhost:3000"), true);
+    assert.equal(coversPattern("*.app.localhost:3000", "x.app.localhost:4000"), false);
+    assert.equal(coversPattern("*.app.localhost:3000", "app.localhost"), false);
+    assert.equal(coversPattern("*.app.localhost", "x.app.localhost:4000"), true);
+  });
+
+  it("is false for a pattern that is not a wildcard", () => {
+    assert.equal(coversPattern("example.com", "example.com"), false);
   });
 });
 

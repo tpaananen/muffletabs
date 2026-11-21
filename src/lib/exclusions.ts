@@ -129,15 +129,41 @@ export function displayPattern(exclusion: Exclusion): string {
 /** A port at the end of a pattern; "[::1]" ends in "]", so its colons never match. */
 const PATTERN_PORT = /:(\d+)$/;
 
+/** A pattern's host part, and its port if it has one. */
+function splitPort(pattern: string): { hostPattern: string; port: string | undefined } {
+  const port = PATTERN_PORT.exec(pattern)?.[1];
+  return { hostPattern: port === undefined ? pattern : pattern.slice(0, -(port.length + 1)), port };
+}
+
+/** True when a host is the base domain or one of its subdomains. */
+function isSameOrSubdomain(host: string, base: string): boolean {
+  return host === base || host.endsWith(`.${base}`);
+}
+
 function matches(host: string, port: string, pattern: string): boolean {
-  const patternPort = PATTERN_PORT.exec(pattern)?.[1];
+  const { hostPattern, port: patternPort } = splitPort(pattern);
   if (patternPort !== undefined && patternPort !== port) return false;
-  const hostPattern = patternPort === undefined ? pattern : pattern.slice(0, -(patternPort.length + 1));
-  if (hostPattern.startsWith(WILDCARD)) {
-    const base = hostPattern.slice(WILDCARD.length);
-    return host === base || host.endsWith(`.${base}`);
-  }
+  if (hostPattern.startsWith(WILDCARD)) return isSameOrSubdomain(host, hostPattern.slice(WILDCARD.length));
   return host === hostPattern;
+}
+
+/** True for an IPv4 address or a bracketed IPv6 address, as the URL parser writes them. */
+export function isIpHost(host: string): boolean {
+  return host.startsWith("[") || /^\d+\.\d+\.\d+\.\d+$/.test(host);
+}
+
+/**
+ * True when every address `pattern` matches is also matched by the wildcard `wildcard`, such as "a.example.com",
+ * "*.a.example.com" and "example.com:3000" for "*.example.com". A wildcard with a port covers only patterns with
+ * that same port. False when `wildcard` is not a wildcard.
+ */
+export function coversPattern(wildcard: string, pattern: string): boolean {
+  const outer = splitPort(wildcard);
+  if (!outer.hostPattern.startsWith(WILDCARD)) return false;
+  const inner = splitPort(pattern);
+  if (outer.port !== undefined && outer.port !== inner.port) return false;
+  const host = inner.hostPattern.startsWith(WILDCARD) ? inner.hostPattern.slice(WILDCARD.length) : inner.hostPattern;
+  return isSameOrSubdomain(host, outer.hostPattern.slice(WILDCARD.length));
 }
 
 /** True when an http(s) address belongs to one of the exceptions. */

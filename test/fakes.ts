@@ -97,6 +97,7 @@ export function mutedIds(tabs: FakeTab[]): number[] {
 export interface FakeMenuItem {
   contexts?: string[];
   title?: string;
+  type?: string;
   visible?: boolean;
   enabled?: boolean;
 }
@@ -131,6 +132,9 @@ export function fakeMenus(os = "linux", existing: Record<string, FakeMenuItem> =
     },
     async refresh() {
       menus.refreshes++;
+    },
+    async removeAll() {
+      for (const id of Object.keys(items)) delete items[id];
     },
   };
   return { menus, runtime };

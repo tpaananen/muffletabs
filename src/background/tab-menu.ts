@@ -1,9 +1,10 @@
 /**
  * The items this add-on puts in the tab context menu: "allow sound on this website" or "mute again on this
- * website", and "allow sound in this container" or "mute again in this container". What each item does is in
- * lib/tab-menu.ts; this file creates the items and keeps their state up to date.
+ * website", the same for the website and all its subdomains, then after a separator "allow sound in this
+ * container" or "mute again in this container". What each item does is in lib/tab-menu.ts; this file creates the
+ * items and keeps their state up to date.
  *
- * Two items always show together, those that do not apply to the tab disabled, so that Firefox always groups
+ * One item of each pair always shows, those that do not apply to the tab disabled, so that Firefox always groups
  * them into a "Mute Tabs" submenu, see tabMenuState().
  *
  * On macOS the items never change while a menu is open: redrawing an open menu with menus.refresh() leaves a
@@ -14,34 +15,34 @@
  * In private windows nothing can be clicked, so the submenu does not show: nothing from private browsing is
  * saved, see tabMenuPattern(), and containers do not exist there.
  *
- * The items are not removed and created again, to change the native menu as little as possible. Dead copies of
+ * After they are created, the items are only updated, never removed and created again, to change the native menu
+ * as little as possible; createTabMenu() recreates them only when no menu is open. Dead copies of
  * an item can still pile up in the tab menu: that is a Firefox bug in macOS's native context menus, which
  * does not happen with widget.macos.native-context-menus set to false.
  */
 import type { MessageId } from "../lib/messages.ts";
+import { createSerialTaskQueue } from "../lib/serial-task-queue.ts";
 import { getSettings, platformDefaults, type StorageArea } from "../lib/settings.ts";
 import { type ActiveTabQuery, queryActiveTab } from "../lib/tab-events.ts";
 import {
-  addTabSiteException,
-  CONTAINER_ALLOW_MENU_ID,
-  CONTAINER_MUTE_MENU_ID,
-  handleContainerMenuClick,
+  handleTabMenuClick,
   type MenuItemState,
   type MenuTab,
-  removeTabSiteException,
-  SITE_MUTE_MENU_ID,
-  TAB_MENU_ID,
-  TAB_MENU_TITLES,
-  tabContainerMenuItem,
-  tabMenuRemovablePattern,
-  tabMenuState,
-  tabWebsiteMenuItem,
-  WebsiteMenuItem,
+  TAB_MENU_ITEMS,
+  type TabMenuEntry,
+  tabMenuItemNeedsTabAccess,
+  tabMenuStateFor,
+  tabMenuTitle,
 } from "../lib/tab-menu.ts";
 
-interface MenuItemProperties extends MenuItemState {
+/** Tab access: without it Firefox leaves out a tab's address. */
+const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
+
+interface MenuItemProperties extends Pick<MenuItemState, "visible" | "enabled"> {
   contexts: "tab"[];
-  title: string;
+  /** Every item has a title; a separator has none. */
+  title?: string;
+  type?: "separator";
 }
 
 export interface TabMenuDeps {
@@ -49,14 +50,18 @@ export interface TabMenuDeps {
     create(createProperties: MenuItemProperties & { id: string }, callback: () => void): unknown;
     update(id: string, updateProperties: Partial<MenuItemProperties>): Promise<void>;
     refresh(): Promise<void>;
+    removeAll(): Promise<void>;
   };
   /** browser.runtime itself: lastError is only set while a menus.create() callback runs. */
   runtime: {
     getPlatformInfo(): Promise<{ os: string }>;
     readonly lastError?: unknown;
   };
-  permissions: { contains(permissions: { permissions: string[] }): Promise<boolean> };
-  tabs: ActiveTabQuery<MenuTab>;
+  permissions: {
+    contains(permissions: browser.permissions.Permissions): Promise<boolean>;
+    request(permissions: browser.permissions.Permissions): Promise<boolean>;
+  };
+  tabs: ActiveTabQuery<MenuTab> & { get(tabId: number): Promise<MenuTab> };
   getMessage(name: MessageId): string;
   /** Where settings live, see settings-storage.ts. */
   settings: StorageArea;
@@ -70,60 +75,62 @@ async function getMenuSettings(deps: TabMenuDeps) {
   return { settings: await getSettings(deps.settings, platformDefaults(os)), isMac: os === "mac" };
 }
 
-/**
- * Every item's state for a tab, see tabMenuState(): the right-clicked one, or between menus the active one.
- * Outside macOS, whether there is a website to add or remove is known only for a right-clicked tab, so between
- * menus "allow sound on this website" shows. On macOS the website item follows the active tab like the container
- * item, but "allow sound on this website" stays clickable, as the menu may open on another tab. On a private tab
- * no website item can be clicked on any platform.
- */
+/** Every item's state for a tab, see tabMenuStateFor(): the right-clicked one, or between menus the active one. */
 async function menuState(deps: TabMenuDeps, tab?: MenuTab): Promise<Record<string, MenuItemState>> {
-  const [{ settings, isMac }, hasTabs, target] = await Promise.all([
+  const [{ settings, isMac }, hasTabsPermission, target] = await Promise.all([
     getMenuSettings(deps),
-    deps.permissions.contains({ permissions: ["tabs"] }),
+    deps.permissions.contains(TABS_PERMISSION),
     tab ?? queryActiveTab(deps.tabs),
   ]);
-  const item = await tabContainerMenuItem(settings, deps.local, target ?? {});
-  let website: WebsiteMenuItem = WebsiteMenuItem.Allow;
-  if (target?.incognito) {
-    website = WebsiteMenuItem.None;
-  } else if (isMac) {
-    if (target && tabMenuRemovablePattern(target, settings) !== null) website = WebsiteMenuItem.Mute;
-  } else if (tab) {
-    website = tabWebsiteMenuItem(tab, settings);
-  }
-  return tabMenuState(settings, hasTabs, item, website);
+  return tabMenuStateFor(settings, deps.local, target, { isMac, hasTabsPermission, rightClicked: tab !== undefined });
+}
+
+/**
+ * What an entry shows in a state: an item's title, which changes with it (see tabMenuTitle()), or a separator's
+ * type, and whether it shows and can be clicked.
+ */
+function entryProperties(deps: TabMenuDeps, entry: TabMenuEntry, state: MenuItemState | undefined): Omit<MenuItemProperties, "contexts"> {
+  return {
+    ...("title" in entry ? { title: deps.getMessage(tabMenuTitle(entry, state)) } : { type: "separator" }),
+    visible: state?.visible ?? false,
+    enabled: state?.enabled ?? false,
+  };
 }
 
 async function updateItems(deps: TabMenuDeps, state: Record<string, MenuItemState>): Promise<void> {
-  await Promise.all(Object.entries(state).map(([id, { visible, enabled }]) => deps.menus.update(id, { visible, enabled })));
+  await Promise.all(TAB_MENU_ITEMS.map((entry) => deps.menus.update(entry.id, entryProperties(deps, entry, state[entry.id]))));
 }
 
-/** Creates one item, or updates it when Firefox kept it from before (menus.create() then reports an error). */
+/** Creates one item; fails with the error menus.create() reports. */
 function createItem(deps: TabMenuDeps, id: string, properties: MenuItemProperties): Promise<void> {
   return new Promise((resolve, reject) => {
     deps.menus.create({ id, ...properties }, () => {
-      if (!deps.runtime.lastError) {
-        resolve();
-        return;
-      }
-      deps.menus.update(id, properties).then(resolve, reject);
+      const error = deps.runtime.lastError;
+      if (error) reject(error);
+      else resolve();
     });
   });
 }
 
-/** Creates the items when Firefox starts or the add-on is installed or updated. */
-export async function createTabMenu(deps: TabMenuDeps): Promise<void> {
+/** onStartup and onInstalled can both fire as Firefox starts: one creation must not remove the other's items halfway. */
+const serialCreate = createSerialTaskQueue();
+
+/**
+ * Creates the items when Firefox starts or the add-on is installed or updated. Firefox keeps an add-on's items
+ * across updates and restarts of its background page, in the order they were first created, so an item new in an
+ * update would show after the old ones, and a separator last, where Firefox does not draw it. So every item is
+ * removed and all are created again, in order. No menu is open then, so this does not redraw one.
+ */
+export function createTabMenu(deps: TabMenuDeps): Promise<void> {
+  return serialCreate(() => recreateTabMenu(deps));
+}
+
+async function recreateTabMenu(deps: TabMenuDeps): Promise<void> {
   const state = await menuState(deps);
+  await deps.menus.removeAll();
+  // Firefox shows the items in the order menus.create() is called, which map() keeps.
   await Promise.all(
-    Object.entries(TAB_MENU_TITLES).map(([id, name]) =>
-      createItem(deps, id, {
-        contexts: ["tab"],
-        title: deps.getMessage(name),
-        visible: state[id]?.visible ?? false,
-        enabled: state[id]?.enabled ?? false,
-      }),
-    ),
+    TAB_MENU_ITEMS.map((entry) => createItem(deps, entry.id, { contexts: ["tab"], ...entryProperties(deps, entry, state[entry.id]) })),
   );
 }
 
@@ -147,15 +154,20 @@ export async function showTabMenu(deps: TabMenuDeps, contexts: readonly string[]
   await deps.menus.refresh();
 }
 
-/** Does what the clicked item says for the right-clicked tab. */
+/**
+ * Does what the clicked item says for the right-clicked tab. The website "allow sound" items first ask for tab
+ * access, which Firefox allows only while it handles the click, so before anything is awaited; with access
+ * already granted, the request resolves to true without asking. Once access is granted the tab is read again, as
+ * Firefox left out its address. Granting access updates the items through permissions.onAdded, see updateTabMenu().
+ * Nothing is asked for a private tab, where the items do nothing, as on macOS one may be clicked there.
+ */
 export async function clickTabMenu(deps: TabMenuDeps, menuItemId: string | number, tab?: MenuTab): Promise<void> {
   if (!tab) return;
-  if (menuItemId === TAB_MENU_ID) {
-    await addTabSiteException(deps.settings, tab);
-  } else if (menuItemId === SITE_MUTE_MENU_ID) {
-    await removeTabSiteException(deps.settings, tab);
-  } else if (menuItemId === CONTAINER_ALLOW_MENU_ID || menuItemId === CONTAINER_MUTE_MENU_ID) {
-    const { settings } = await getMenuSettings(deps);
-    await handleContainerMenuClick(settings, deps.local, menuItemId, tab);
+  let target = tab;
+  if (tabMenuItemNeedsTabAccess(menuItemId) && !tab.incognito) {
+    if (!(await deps.permissions.request(TABS_PERMISSION))) return;
+    if (target.url === undefined && target.id !== undefined) target = await deps.tabs.get(target.id);
   }
+  const { settings } = await getMenuSettings(deps);
+  await handleTabMenuClick(deps.settings, deps.local, settings, menuItemId, target);
 }
