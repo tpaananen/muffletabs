@@ -14,6 +14,9 @@ and the add-on listing.
 | `options-nova-no-tab-access-light.png` | Nova | no | Light |
 | `options-nova-no-tab-access-dark.png` | Nova | no | Dark |
 
+`options.webp`, shown in the main README, is an animation of all eight options page screenshots, each shown for
+four seconds: first the four with tab access (Classic light and dark, then Nova light and dark), then the same four without it.
+
 | File | Shows | Theme |
 | --- | --- | --- |
 | `addon-header-light.png` | Icon, name, description and tabs in `about:addons` | Light |
@@ -40,6 +43,10 @@ Firefox's `--screenshot` captures only the window, so each shot is taken in a 76
 keeps the scrollbar away. The empty space below the content is then trimmed, leaving 23 pixels under the
 last card.
 
+The trimmed screenshots are then joined into the looping, lossless `options.webp`. The frames in an animation must
+all be the same size, so each image is extended at the bottom with its own background colour to the height of the
+tallest.
+
 ### Add-ons manager header
 
 This part is the real Firefox page, not a copy of it. The script starts headless Firefox with a fresh profile and
@@ -54,7 +61,7 @@ by default; the header looks the same in both apart from the accent colour.
 
 - Firefox, run as `firefox`
 - Python 3 with Pillow (`pip install pillow`, or your distribution's `python-pillow` package), which trims the
-  images
+  images and makes the animated one
 - The project's Node dependencies (`npm install`)
 
 ## Updating them
@@ -63,11 +70,11 @@ by default; the header looks the same in both apart from the accent colour.
 npm run screenshots
 ```
 
-This builds the extension and replaces the PNG files in this folder. Everything else goes into a temporary
+This builds the extension and replaces the PNG files and `options.webp` in this folder. Everything else goes into a temporary
 folder, which is removed afterwards. After a build, `node scripts/update-screenshots.mjs` takes the screenshots
 alone.
 
 Look at the new images before committing them. The header shots change when Firefox changes `about:addons`, so
 expect differences after a Firefox update even when the extension has not changed. When the page changes, update the example data in
 `scripts/screenshot-stub.js` if the change needs data to show, and the README's description of
-`options-light.png` if the page gains or loses a section.
+`options.webp` if the page gains or loses a section.

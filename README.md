@@ -9,83 +9,33 @@ unmute the active tab.
 
 ## Features
 
-- **Auto-mute new tabs**, with separate switches for normal and private windows (both on by default).
-  Private tabs are only affected once the extension is allowed to run in private windows. With both off,
-  the options page warns that nothing is muted and "Allow sound on new localhost tabs" cannot be changed.
-- **Auto-mute exceptions**: list websites on the options page where auto-mute does not apply. `example.com`
-  matches that website with or without `www.`, `*.example.com` also matches every subdomain. Local addresses
-  may name a port: `localhost` matches every port, `localhost:3000` only that one. A wildcard for a
-  whole top-level domain, such as `*.com`, is refused. "Allow sound on new localhost tabs" (off by default) adds every
-  local address at once: `localhost`, `*.localhost`, `127.0.0.0/8` and `[::1]`, on any port. A tab that
-  auto-mute muted is unmuted when it opens or navigates to a listed website, and is not muted again when it
-  leaves. Adding a website also unmutes auto-muted tabs that are already open on it. Tabs you muted yourself
-  stay muted, and while "mute all" is active exceptions wait until it is restored. Exceptions also apply in
-  private windows unless you turn that off, "Allow sound on new localhost tabs" included; the switch can be changed while
-  private tabs are auto-muted.
-- **Container exceptions**: right-click a tab in a Firefox container (such as one from Multi-Account
-  Containers) and choose "Allow sound in this container in new tabs". New tabs in that container then stay
-  unmuted, whatever their address, and auto-muted tabs already open in it are unmuted. "Mute new tabs in this
-  container again" takes it back. Only the item that applies shows: elsewhere than macOS it follows the tab you
-  right-click, and on macOS, where Firefox cannot change a menu while it is open, it follows the active tab, so
-  on another tab it may show the item that does nothing there. Containers are listed in the exceptions table with
-  a container icon, by number ("Container 3"): their names need the `contextualIdentities` permission, which
-  Firefox does not allow as optional and which switches containers on for everyone, so the extension does not ask
-  for it. Container ids differ between Firefox profiles, so container exceptions are kept per device in
-  `storage.local` and not synced. A container you delete stays in the table until you remove it. Container
-  exceptions need no tab access, and like the website exceptions they wait while "mute all" is active.
-- **Tab menu**: right-click a tab and choose "Mute Tabs" › "Allow sound on this website in new tabs" to add its
-  website to the exceptions. In normal windows it adds the website whether or not the tab is muted and whatever
-  the auto-mute settings are. On a website that is itself an exception the item reads "Mute new tabs on this website again"
-  instead, and removes it. It removes only an exception that is exactly the website, as the add item would
-  have written it (`www.`, and ports other than a local host's, make no difference); a wildcard such as
-  `*.example.com` is never removed from the menu, nor is `localhost` for a tab on `localhost:3000`. Below it,
-  "Allow sound on this website and all subdomains in new tabs" adds a wildcard for the tab's website, such as
-  `*.news.example.com` for a tab on `news.example.com`; exceptions it covers, such as `finance.news.example.com`
-  added before, stay in the list. Where exactly that wildcard is an exception the item reads "Mute new tabs on this website
-  and all subdomains again", and removes the wildcard together with every exception for the website or its
-  subdomains (a local wildcard with a port, such as `*.app.localhost:3000`, only those on that port). A broader
-  wildcard such as `*.example.com` stays. The item is greyed out for IP addresses and for single-label hosts such
-  as `localhost`. A separator sets the container items apart. One item of each pair always shows in the
-  "Mute Tabs" submenu, those that do not apply greyed out. The website items need tab access: without it they
-  read "… (needs tab access)", and clicking one asks Firefox for that access first, then adds the website once
-  it is granted; the items return to their usual titles as soon as access is granted, wherever that happens.
-  With tab access, elsewhere than macOS a website item is greyed out on a page that is not a website or on a
-  website covered only by a broader exception. On macOS it follows the active tab, like the
-  container item, and on another tab it may show an item that does nothing there. When no item applies,
-  the submenu does not show. A switch in the
-  website exceptions on the options page hides it and the container items. On macOS that switch starts off, as
-  Firefox's native context menus there can leave dead copies of the items in the tab menu. The submenu does not
-  show in private windows, so nothing from private browsing is saved or synced (Firefox, too, keeps site
-  permissions set there for the session only); exceptions can still be typed on the options page.
-- **Toggle the active tab**: `Alt+K` once keyboard shortcuts are turned on.
-- **Toggle all tabs**: `Alt+Shift+K` once keyboard shortcuts are turned on, or the toolbar button. The first press mutes every
-  unmuted tab and remembers which ones it muted. The second press unmutes only those, so tabs you had muted
-  yourself stay muted. Closed tabs and tabs you unmute by hand are dropped from the list, and the list is
-  cleared when Firefox restarts. While active, the toolbar button shows how many tabs it will restore; it
-  briefly shows 0 when there was nothing to mute. With tab access granted (see the options page), clicking
-  the button while it shows a number opens a list of those tabs instead: click a tab to switch to it, unmute
-  tabs one by one, or choose "Unmute all". Without tab access, and with the shortcut, it unmutes them all at once.
+- **Auto-mute new tabs**: new tabs are muted automatically, with separate switches for normal and private
+  windows (both on by default). Private windows require the extension to be allowed to run in them.
+- **Website exceptions**: websites listed on the options page are not auto-muted. `example.com` matches the
+  website with or without `www.`, `*.example.com` also matches its subdomains, and local addresses may include
+  a port, such as `localhost:3000`. "Allow sound on new localhost tabs" adds every local address at once. An
+  auto-muted tab is unmuted when it opens a listed website; tabs muted manually stay muted.
+- **Container exceptions**: new tabs in a chosen Firefox container stay unmuted. Containers are added and
+  removed from the tab context menu and are stored per device, as container ids differ between profiles.
+- **Tab menu**: the "Mute Tabs" submenu in the tab context menu adds or removes the tab's website, or the
+  website with all its subdomains, as an exception. It is not shown in private windows and can be hidden on the
+  options page (hidden by default on macOS).
+- **Mute or unmute the active tab**: `Alt+K`.
+- **Mute or unmute all tabs**: `Alt+Shift+K` or the toolbar button. The first press mutes every unmuted tab;
+  the second unmutes only the tabs it muted. While active, the button shows how many tabs will be restored and,
+  with tab access, opens a list of them.
 
-Keyboard shortcuts are off after install: check them on the options page and turn on "Use keyboard
-shortcuts"; they can be changed once they are on. Turning them off again keeps them, so they come back as they were, but Firefox
-stops reserving their keys meanwhile. The switch is per device, like the shortcuts themselves, and setting a
-shortcut in Firefox's own shortcut page turns it on.
+Keyboard shortcuts are off after install. They can be turned on and changed on the options page, or under
+*about:addons → ⚙ → Manage Extension Shortcuts*.
 
-Shortcuts can be changed on the extension's options page, or under
-*about:addons → ⚙ → Manage Extension Shortcuts*. The options page records the key as your keyboard layout
-types it, and refuses a shortcut the other command already uses.
+Settings are stored in `storage.sync` and follow Firefox Sync; syncing can be turned off on the options page.
+Container exceptions are always stored locally. Translations are in `static/_locales/`; English is currently
+the only language.
 
-Settings are kept in `storage.sync`, so they follow Firefox Sync when it is on; container exceptions are the
-exception, see above. Turn off *Sync settings across devices* on the options page to keep them on this device
-only, in `storage.local`. Turning it back on takes the synced settings; this device's are uploaded only if
-nothing has been synced yet. Texts are in
-`static/_locales/`; English is the only translation so far.
-
-Supports Firefox 153 ESR and newer on desktop (Windows, macOS, Linux). Firefox for Android is not supported: it
-has no tab context menu, keyboard shortcuts or window API, which the extension relies on. The extension needs only the `storage` and `menus` permissions, neither of which shows a prompt. Adding the first
-auto-mute exception asks for the optional `tabs` permission ("Access browser tabs"), which lets it read tab
-addresses; without it the exceptions do nothing. Turning on "Allow sound on new localhost tabs" asks for the same permission. The extension collects no data, and its content security
-policy blocks every network request from its own pages.
+Supports Firefox 153 ESR and newer on desktop (Windows, macOS, Linux). Firefox for Android is not supported.
+The extension requires only the `storage` and `menus` permissions. Exceptions require the optional `tabs`
+permission to read tab addresses, which is requested when first needed. The extension collects no data, and
+its content security policy blocks all network requests from its own pages.
 
 ## Options page
 
@@ -102,13 +52,9 @@ of two looks:
 Both choices sync with the other settings. Automatic is worked out on each device from its own Firefox
 version and appearance setting.
 
-Classic:
+The image below cycles through the Classic and Nova looks in light and dark, with and without tab access:
 
-![Mute Tabs options page in the Classic look: auto-mute switches for normal and private windows, the website and container exceptions with folded instructions, the localhost and tab menu options, and a table of websites and containers whose icons tell a container from a website and whether an address is plain ASCII or has letters from other alphabets, the keyboard shortcuts with their on/off switch, the Appearance choices of theme and style as cards with a small picture of each, and the Sync settings switch](docs/screenshots/options-light.png)
-
-Nova:
-
-![Mute Tabs options page in the Nova look: the same settings on white cards with violet checkboxes and rounded, outlined buttons](docs/screenshots/options-nova-light.png)
+![Mute Tabs options page, cycling through the Classic and Nova looks in light and dark themes, then the same without tab access: auto-mute switches for normal and private windows, the website and container exceptions with a table of websites and containers, the localhost and tab menu options, the keyboard shortcuts with their on/off switch, the Appearance choices of theme and style, and the Sync settings switch](docs/screenshots/options.webp)
 
 Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"
 section with a button to allow it, and a note in the exceptions.

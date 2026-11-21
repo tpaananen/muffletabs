@@ -1,5 +1,5 @@
 // Rebuilds the screenshots in docs/screenshots/ from dist/, see docs/screenshots/README.md.
-// Needs Firefox, and Python 3 with Pillow to trim the images.
+// Needs Firefox, and Python 3 with Pillow to trim the images and make the animated one.
 // Usage: npm run screenshots (builds first), or node scripts/update-screenshots.mjs after a build.
 import { execFileSync, spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -35,6 +35,32 @@ for path in sys.argv[2:]:
     height = min(image.height, ImageChops.difference(image, background).getbbox()[3] + margin)
     image.crop((0, 0, image.width, height)).save(path, optimize=True)
     print(path.rsplit("/", 1)[1], image.width, "x", height)
+`;
+
+/** The animated image in the README: every options page shot in turn, those with tab access first. */
+const ANIMATION = "options.webp";
+const ANIMATION_FRAMES = [...SHOTS].sort((a, b) => Number(a.file.includes("no-tab-access")) - Number(b.file.includes("no-tab-access")));
+/** How long each frame shows, in milliseconds. */
+const FRAME_DURATION = 4000;
+
+/**
+ * Joins the images into a looping, lossless animated WebP. Frames must be the same size, so shorter images are
+ * extended at the bottom with their own background colour.
+ */
+const ANIMATE = `
+import sys
+from PIL import Image
+
+duration, out = int(sys.argv[1]), sys.argv[2]
+images = [Image.open(path).convert("RGB") for path in sys.argv[3:]]
+height = max(image.height for image in images)
+frames = []
+for image in images:
+    frame = Image.new("RGB", (image.width, height), image.getpixel((2, image.height - 2)))
+    frame.paste(image)
+    frames.append(frame)
+frames[0].save(out, save_all=True, append_images=frames[1:], duration=duration, loop=0, lossless=True, method=6)
+print(out.rsplit("/", 1)[1], frames[0].width, "x", height, len(frames), "frames")
 `;
 
 /** The extension's header in Firefox's own add-ons manager, in each theme. */
@@ -189,6 +215,11 @@ try {
 
   const shots = SHOTS.map(({ file }) => join(out, file));
   execFileSync("python3", ["-c", TRIM, String(BOTTOM_MARGIN), ...shots], { stdio: "inherit" });
+  execFileSync(
+    "python3",
+    ["-c", ANIMATE, String(FRAME_DURATION), join(out, ANIMATION), ...ANIMATION_FRAMES.map(({ file }) => join(out, file))],
+    { stdio: "inherit" },
+  );
 
   for (const { theme, file } of HEADER_SHOTS) {
     await shootAddonHeader(join(work, `profile-${theme}`), theme, join(out, file));
@@ -196,8 +227,8 @@ try {
   }
 
   const files = [...SHOTS, ...HEADER_SHOTS].map(({ file }) => file);
-  for (const file of files) await cp(join(out, file), join(OUT_DIR, file));
-  console.log(`Wrote ${files.length} screenshots to ${OUT_DIR}/`);
+  for (const file of [...files, ANIMATION]) await cp(join(out, file), join(OUT_DIR, file));
+  console.log(`Wrote ${files.length} screenshots and ${ANIMATION} to ${OUT_DIR}/`);
 } finally {
   await rm(work, { recursive: true, force: true });
 }
