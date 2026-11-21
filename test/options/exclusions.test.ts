@@ -3,7 +3,8 @@ import { beforeEach, describe, it } from "node:test";
 import { CONTAINER_EXCLUSIONS_KEY } from "../../src/lib/container-exclusions.ts";
 import type { Exclusion } from "../../src/lib/exclusions.ts";
 import { MessageId } from "../../src/lib/messages.ts";
-import { ElementId, RowClass } from "../../src/options/elements.ts";
+import { SettingKey } from "../../src/lib/settings.ts";
+import { ElementId, RowClass, VISUALLY_HIDDEN_CLASS } from "../../src/options/elements.ts";
 import { initExclusions } from "../../src/options/exclusions.ts";
 import { ascii, fakeStorage, unicode } from "../fakes.ts";
 import { byId, fakePermissions, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "../options-page.ts";
@@ -94,6 +95,12 @@ describe("options page: exceptions", () => {
       assert.equal(toggle.getAttribute("aria-pressed"), "false");
     });
 
+    it("puts the full name of a long domain in the toggle's tooltip, above the hint", async () => {
+      const long = `bücher.${"a".repeat(60)}.example`;
+      await start(unicode(`xn--bcher-kva.${"a".repeat(60)}.example`));
+      assert.equal(toggles()[0]?.title, `${long}\n${MessageId.ExclusionShowAscii}`);
+    });
+
     it("keeps each row in place, also after a re-render", async () => {
       await start(unicode("xn--bcher-kva.example", "c.example", "a.example"));
       const before = removeLabels();
@@ -171,6 +178,29 @@ describe("options page: exceptions", () => {
       assert.deepEqual(settings.data.autoMuteExclusions, [...unicode("xn--bcher-kva.example"), ...ascii("a.example")]);
       assert.deepEqual(shownPatterns(), ["a.example", "bücher.example"]);
     });
+  });
+
+  it("shortens a long website in the middle, keeping the full name for screen readers and the tooltip", async () => {
+    const long = `${"a".repeat(60)}.example`;
+    await start(ascii(long));
+    const cell = byId(ElementId.ExclusionList).querySelector<HTMLElement>(`.${RowClass.Pattern}`);
+    const [visible, full] = [...(cell?.children ?? [])] as HTMLElement[];
+    assert.equal(cell?.title, long);
+    assert.equal(visible?.getAttribute("aria-hidden"), "true");
+    assert.ok(visible && visible.textContent.length < long.length);
+    assert.equal(full?.textContent, long);
+    assert.equal(full?.className, VISUALLY_HIDDEN_CLASS);
+  });
+
+  it("explains when saving fails, keeping the typed website", async () => {
+    const { settings } = await start();
+    settings.set = async () => {
+      throw new Error("quota");
+    };
+    await submit("example.com");
+    assert.equal(byId(ElementId.ExclusionError).hidden, false);
+    assert.equal(byId(ElementId.ExclusionError).textContent, `${MessageId.SaveFailed}(quota)`);
+    assert.equal(byId<HTMLInputElement>(ElementId.ExclusionInput).value, "example.com");
   });
 
   it("explains invalid input without asking for the permission or saving", async () => {
@@ -330,6 +360,14 @@ describe("options page: exceptions", () => {
       loadOptionsPage();
       await start([], { has: false });
       assert.equal(byId(ElementId.TabAccess).hidden, true);
+    });
+
+    it("follows the localhost exception changed in another options page", async () => {
+      const { settings, onStorageChanged } = await start([], { has: false });
+      await settings.set({ [SettingKey.AutoMuteExclusionsLocalhost]: true });
+      onStorageChanged.emit({ [SettingKey.AutoMuteExclusionsLocalhost]: { newValue: true } }, "sync");
+      await settle();
+      assert.equal(byId(ElementId.TabAccess).hidden, false);
     });
   });
 });

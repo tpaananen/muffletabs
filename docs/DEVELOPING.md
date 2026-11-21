@@ -77,18 +77,19 @@ npm ci
 
 ## Scripts
 
-| Command                  | Does                                                                     |
-| ------------------------ | ------------------------------------------------------------------------ |
-| `npm run build`          | Type-check, then bundle into `dist/`                                     |
-| `npm run watch`          | Rebuild `dist/` and type-check on every change                           |
-| `npm test`               | Unit tests (Node's built-in test runner, run straight from `.ts`)        |
-| `npm run format`         | Format and apply safe lint fixes with Biome                              |
-| `npm run lint`           | Biome check, build, then `web-ext lint`                                  |
-| `npm start`              | Build, then open Firefox with a temporary profile and the extension      |
-| `npm run package`        | Build, then create the AMO upload zip in `web-ext-artifacts/`            |
-| `npm run package:source` | Zip the committed source for AMO into `web-ext-artifacts/`               |
-| `npm run release`        | Both AMO uploads: source zip and add-on zip (needs a clean working tree) |
-| `npm run screenshots`    | Build, then retake the screenshots in `docs/screenshots/`                |
+| Command                    | Does                                                                     |
+| -------------------------- | ------------------------------------------------------------------------ |
+| `npm run build`            | Type-check, then bundle into `dist/`                                     |
+| `npm run watch`            | Rebuild `dist/` and type-check on every change                           |
+| `npm test`                 | Unit tests (Node's test runner, from `.ts`) with a coverage report       |
+| `npm run test:no-coverage` | Unit tests without the coverage report                                   |
+| `npm run format`           | Format and apply safe lint fixes with Biome                              |
+| `npm run lint`             | Biome check, build, then `web-ext lint`                                  |
+| `npm start`                | Build, then open Firefox with a temporary profile and the extension      |
+| `npm run package`          | Build, then create the AMO upload zip in `web-ext-artifacts/`            |
+| `npm run package:source`   | Zip the committed source for AMO into `web-ext-artifacts/`               |
+| `npm run release`          | Both AMO uploads: source zip and add-on zip (needs a clean working tree) |
+| `npm run screenshots`      | Build, then retake the screenshots in `docs/screenshots/`                |
 
 Run `npm run watch` in one terminal and `npm start` in another for live reloading. How the screenshots
 are made, and what `npm run screenshots` needs (Firefox as `firefox`, Python 3 with Pillow), is in

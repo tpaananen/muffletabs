@@ -25,9 +25,8 @@ function fakeCache(initial: Record<string, string> = {}) {
   };
 }
 
-async function start(stored: Record<string, unknown> = {}, version = NOVA_VERSION) {
+async function start(stored: Record<string, unknown> = {}, version = NOVA_VERSION, cache = fakeCache()) {
   const look = fakeStorage(stored);
-  const cache = fakeCache();
   const onStorageChanged = fakeStorageEvents();
   await initAppearance({
     look,
@@ -82,6 +81,17 @@ describe("options page: look", () => {
 
   it("saves and shows a picked look", async () => {
     const { look } = await start({ [LOOK_KEY]: Look.Classic });
+    await change(radio(ElementId.LookNova), true);
+    assert.equal(look.data[LOOK_KEY], Look.Nova);
+    assert.equal(shownLook(), Look.Nova);
+  });
+
+  it("still saves and shows a picked look when the cache cannot be written", async () => {
+    const cache = fakeCache();
+    cache.setItem = () => {
+      throw new Error("site data blocked");
+    };
+    const { look } = await start({ [LOOK_KEY]: Look.Classic }, NOVA_VERSION, cache);
     await change(radio(ElementId.LookNova), true);
     assert.equal(look.data[LOOK_KEY], Look.Nova);
     assert.equal(shownLook(), Look.Nova);

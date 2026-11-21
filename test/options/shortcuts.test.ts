@@ -288,6 +288,15 @@ describe("options page: shortcuts", () => {
       assert.equal(input(ACTIVE).value, "");
     });
 
+    it("explains when Firefox refuses to clear a shortcut", async () => {
+      await start({ [ACTIVE]: "Alt+K" }, { rejects: new Set([""]) });
+      button(ACTIVE, RowClass.Clear).click();
+      await settle();
+      assert.equal(error(ACTIVE).hidden, false);
+      assert.equal(error(ACTIVE).textContent, "Invalid shortcut");
+      assert.equal(input(ACTIVE).value, "Alt+K");
+    });
+
     it("resets a changed shortcut to the suggested one", async () => {
       await start({ [ACTIVE]: "Ctrl+Shift+M" });
       button(ACTIVE, RowClass.Reset).click();

@@ -91,6 +91,52 @@ describe("muted tabs popup", () => {
     assert.equal(document.activeElement, rowButton(0, PopupRowClass.Unmute));
   });
 
+  it("moves focus to the previous row after unmuting the last one, and to Unmute all after the only one", async () => {
+    const { deps } = setup(structuredClone(TABS), [1, 2]);
+    await initMutedList(deps);
+    rowButton(1, PopupRowClass.Unmute)?.click();
+    await settle();
+    assert.equal(document.activeElement, rowButton(0, PopupRowClass.Unmute));
+    rowButton(0, PopupRowClass.Unmute)?.click();
+    await settle();
+    assert.equal(document.activeElement, byId(PopupElementId.UnmuteAll));
+  });
+
+  it("shows the address of a tab without a title", async () => {
+    const { deps } = setup([{ id: 5, muted: true, url: "https://untitled.example/page", windowId: 1 }], [5]);
+    await initMutedList(deps);
+    assert.deepEqual(rowTitles(), ["https://untitled.example/page"]);
+  });
+
+  it("ignores a render that finishes after a newer one", async () => {
+    const { tabs, deps, setTracked } = setup(structuredClone(TABS), [1]);
+    let hold: Promise<void> | undefined;
+    let release = () => {};
+    deps.tabs = {
+      ...tabs,
+      async get(tabId) {
+        const gate = hold;
+        if (gate) await gate;
+        return tabs.get(tabId);
+      },
+    };
+    await initMutedList(deps);
+
+    hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    setTracked([1, 2]);
+    await settle();
+    hold = undefined;
+    setTracked([2]);
+    await settle();
+    assert.deepEqual(rowTitles(), ["News"]);
+
+    release();
+    await settle();
+    assert.deepEqual(rowTitles(), ["News"]);
+  });
+
   it("follows the list as the background script changes it, keeping focus on the same tab", async () => {
     const { state, deps, setTracked } = setup(structuredClone(TABS), [1, 2]);
     await initMutedList(deps);

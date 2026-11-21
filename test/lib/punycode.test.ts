@@ -15,6 +15,19 @@ describe("decodePunycode", () => {
     assert.equal(decodePunycode("abc!"), undefined);
     assert.equal(decodePunycode("99999999999"), undefined);
   });
+
+  it("reads upper-case digits like lower-case ones", () => {
+    assert.equal(decodePunycode("bcher-KVA"), "bücher");
+  });
+
+  it("rejects input that ends inside a number", () => {
+    assert.equal(decodePunycode("z"), undefined);
+  });
+
+  it("decodes up to the last code point, and rejects one past it", () => {
+    assert.equal(decodePunycode("dn32g"), String.fromCodePoint(0x10ffff));
+    assert.equal(decodePunycode("en32g"), undefined);
+  });
 });
 
 describe("toUnicodeHost", () => {

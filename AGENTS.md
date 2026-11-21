@@ -5,7 +5,7 @@ together with `static/` (manifest, HTML, CSS, `_locales/`, icons). Setup and scr
 
 ## Commands
 
-- `npm test`: unit tests (node:test, runs `.ts` directly)
+- `npm test`: unit tests (node:test, runs `.ts` directly) with a coverage report; `npm run test:no-coverage` skips it
 - `npm run lint`: Biome, type-check (src and test), build, `web-ext lint`. Same as CI.
 - `npm run format`: Biome format and safe fixes
 

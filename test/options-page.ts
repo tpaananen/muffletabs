@@ -73,7 +73,9 @@ export function fakeStorageEvents(): StorageEvents & { emit: (...args: Parameter
 /** Permissions where `request` answers `granted` and grants the permission when it does. */
 export function fakePermissions(options: { has?: boolean; granted?: boolean } = {}) {
   const state = { has: options.has ?? true, granted: options.granted ?? true, requests: 0 };
-  const permissions: PermissionsApi & { state: typeof state } = {
+  const onAdded = fakeEvent<() => void>();
+  const onRemoved = fakeEvent<() => void>();
+  const permissions: PermissionsApi & { state: typeof state; onAdded: typeof onAdded; onRemoved: typeof onRemoved } = {
     state,
     async request() {
       state.requests++;
@@ -83,8 +85,8 @@ export function fakePermissions(options: { has?: boolean; granted?: boolean } = 
     async contains() {
       return state.has;
     },
-    onAdded: fakeEvent(),
-    onRemoved: fakeEvent(),
+    onAdded,
+    onRemoved,
   };
   return permissions;
 }
