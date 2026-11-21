@@ -1,6 +1,6 @@
 {
   "extensionName": {
-    "message": "Mute Tabs",
+    "message": "Muffle Tabs",
     "description": "Name of the extension"
   },
   "extensionDescription": {
@@ -88,7 +88,7 @@
     "description": "Tab context menu item that removes the right-clicked tab's Firefox container from the exceptions"
   },
   "optionsTitle": {
-    "message": "Mute Tabs options",
+    "message": "Muffle Tabs options",
     "description": "Options page title"
   },
   "autoMuteHeading": {
@@ -231,7 +231,7 @@
     "description": "Clickable line under the exceptions table while it lists a container; opening it shows exclusionsContainerIdNote"
   },
   "exclusionsContainerIdNote": {
-    "message": "Containers are listed by the number in their cookie store ID, such as firefox-container-3. Showing a container's name, colour and icon needs the “contextualIdentities” permission. Firefox does not let extensions ask for it as an optional permission, and having it turns containers on in Firefox for everyone, so Mute Tabs does without it.",
+    "message": "Containers are listed by the number in their cookie store ID, such as firefox-container-3. Showing a container's name, colour and icon needs the “contextualIdentities” permission. Firefox does not let extensions ask for it as an optional permission, and having it turns containers on in Firefox for everyone, so Muffle Tabs does without it.",
     "description": "Shown when exclusionsContainerIdSummary is opened. “cookie store ID” and “contextualIdentities” are Firefox's names for the container's ID and the permission"
   },
   "containerLabel": {

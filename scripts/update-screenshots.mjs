@@ -67,7 +67,7 @@ print(out.rsplit("/", 1)[1], frames[0].width, "x", height, len(frames), "frames"
 const HEADER_SHOTS = ["light", "dark"].map((theme) => ({ theme, file: `addon-header-${theme}.png` }));
 /** Page background kept around the add-on card in the header screenshots. */
 const HEADER_MARGIN = 16;
-const ADDON_ID = "mutetabs@tpaananen";
+const ADDON_ID = "muffletabs@tpaananen";
 
 /**
  * In about:addons, with the add-on's Preferences tab open: the box from just above the add-on card down to the
@@ -175,7 +175,7 @@ const shootAddonHeader = async (profile, theme, file) => {
   }
 };
 
-const work = await mkdtemp(join(tmpdir(), "mutetabs-screenshots-"));
+const work = await mkdtemp(join(tmpdir(), "muffletabs-screenshots-"));
 try {
   // The built page, with the browser API stand-in loaded before options.js.
   const page = join(work, "options");

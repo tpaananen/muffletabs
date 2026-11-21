@@ -1,4 +1,4 @@
-# <img src="static/icons/icon.svg" width="32" height="32" alt=""> Mute Tabs
+# <img src="static/icons/icon.svg" width="32" height="32" alt=""> Muffle Tabs
 
 A Firefox extension that mutes new tabs automatically, except on websites you allow. One click on the
 toolbar button mutes every tab, and the next unmutes only those it muted.
@@ -13,7 +13,7 @@ toolbar button mutes every tab, and the next unmutes only those it muted.
   auto-muted tab is unmuted when it opens a listed website; tabs muted manually stay muted.
 - **Container exceptions**: new tabs in a chosen Firefox container stay unmuted. Containers are added and
   removed from the tab context menu and are stored per device, as container ids differ between profiles.
-- **Tab menu**: the "Mute Tabs" submenu in the tab context menu adds or removes the tab's website, the website
+- **Tab menu**: the "Muffle Tabs" submenu in the tab context menu adds or removes the tab's website, the website
   with all its subdomains, or the tab's container as an exception. It is not shown in private windows and can be
   hidden on the options page. A greyed-out item says why when it can. On macOS the menu cannot change
   once open, so the container items follow every tab in the window rather than the right-clicked one.
@@ -36,7 +36,7 @@ its content security policy blocks all network requests from its own pages.
 
 ## Options page
 
-Open it from *about:addons → Mute Tabs → Preferences*. Under *Appearance*, its **Theme** is Automatic (the
+Open it from *about:addons → Muffle Tabs → Preferences*. Under *Appearance*, its **Theme** is Automatic (the
 default), which follows Firefox's *Website appearance* setting, or always Light or Dark. Its **Style** is one
 of two looks:
 
@@ -51,7 +51,7 @@ version and appearance setting.
 
 The image below cycles through the Classic and Nova looks in light and dark, with and without tab access:
 
-![Mute Tabs options page, cycling through the Classic and Nova looks in light and dark themes, then the same without tab access: auto-mute switches for normal and private windows, the website and container exceptions with a table of websites and containers, the localhost and tab menu options, the keyboard shortcuts with their on/off switch, the Appearance choices of theme and style, and the Sync settings switch](docs/screenshots/options.webp)
+![Muffle Tabs options page, cycling through the Classic and Nova looks in light and dark themes, then the same without tab access: auto-mute switches for normal and private windows, the website and container exceptions with a table of websites and containers, the localhost and tab menu options, the keyboard shortcuts with their on/off switch, the Appearance choices of theme and style, and the Sync settings switch](docs/screenshots/options.webp)
 
 Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"
 section with a button to allow it, and a note in the exceptions.

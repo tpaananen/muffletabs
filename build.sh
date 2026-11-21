@@ -5,8 +5,8 @@
 # Run from anywhere: ./build.sh
 #
 # Output:
-#   dist/                                   the unpacked extension, identical to the submitted package
-#   web-ext-artifacts/mute_tabs-<version>.zip  the package itself
+#   dist/                                        the unpacked extension, identical to the submitted package
+#   web-ext-artifacts/muffle_tabs-<version>.zip  the package itself
 set -euo pipefail
 
 cd "$(dirname "$0")"

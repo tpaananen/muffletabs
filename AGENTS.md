@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Mute Tabs: a Firefox (153+) Manifest V3 add-on. TypeScript in `src/`, bundled by esbuild into `dist/`
+Muffle Tabs: a Firefox (153+) Manifest V3 add-on. TypeScript in `src/`, bundled by esbuild into `dist/`
 together with `static/` (manifest, HTML, CSS, `_locales/`, icons). Setup and scripts: docs/DEVELOPING.md.
 
 ## Commands

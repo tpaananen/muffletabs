@@ -157,8 +157,8 @@ files in the submitted package.
 
 It runs `npm ci` and `npm run release`, which writes both files to `web-ext-artifacts/`, then lists them:
 
-- `mutetabs-<version>-source.zip`, the source (`npm run package:source`: `git archive` of `HEAD`)
-- `mute_tabs-<version>.zip`, the add-on (`npm run package`: `web-ext build` of `dist/`, manifest at the
+- `muffletabs-<version>-source.zip`, the source (`npm run package:source`: `git archive` of `HEAD`)
+- `muffle_tabs-<version>.zip`, the add-on (`npm run package`: `web-ext build` of `dist/`, manifest at the
   zip root)
 
 It refuses to run with uncommitted changes, so the source always matches the package built from the same

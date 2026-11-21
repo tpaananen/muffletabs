@@ -5,7 +5,7 @@
  * items and keeps their state up to date.
  *
  * One item of each pair always shows, those that do not apply to the tab disabled, so that Firefox always groups
- * them into a "Mute Tabs" submenu, see tabMenuState().
+ * them into a "Muffle Tabs" submenu, see tabMenuState().
  *
  * On macOS the items never change while a menu is open: redrawing an open menu with menus.refresh() leaves a
  * second copy of an item in macOS's native menus. So there the items are set ahead of time, see followActiveTab():

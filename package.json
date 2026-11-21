@@ -1,13 +1,13 @@
 {
-  "name": "mutetabs",
+  "name": "muffletabs",
   "version": "1.0.0",
   "private": true,
-  "description": "Mute tabs in Firefox with keyboard shortcut support",
+  "description": "New tabs start muted, except on websites you allow. One click mutes every tab, and the next unmutes only those it muted.",
   "license": "GPL-3.0-only",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tpaananen/mutetabs.git"
+    "url": "git+https://github.com/tpaananen/muffletabs.git"
   },
   "engines": {
     "node": ">=22.18"

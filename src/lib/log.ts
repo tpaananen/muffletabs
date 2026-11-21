@@ -37,5 +37,5 @@ export type LogContext = ValueOf<typeof LogContext>;
 
 /** A catch handler that logs an error, labelled with what it was doing. */
 export function logError(context: LogContext) {
-  return (error: unknown) => console.error(`[mutetabs] ${context}:`, error);
+  return (error: unknown) => console.error(`[muffletabs] ${context}:`, error);
 }

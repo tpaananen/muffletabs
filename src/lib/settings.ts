@@ -11,7 +11,7 @@ export interface Settings {
   autoMuteExclusionsPrivate: boolean;
   /** Treat local addresses (localhost, loopback IPs) on any port as an exclusion. */
   autoMuteExclusionsLocalhost: boolean;
-  /** Show the "Mute Tabs" submenu in the tab context menu: the website and container exception items. */
+  /** Show the "Muffle Tabs" submenu in the tab context menu: the website and container exception items. */
   tabMenu: boolean;
 }
 

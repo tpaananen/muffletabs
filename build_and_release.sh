@@ -5,8 +5,8 @@
 # HEAD, so uncommitted changes would make it differ from the package. Run from anywhere: ./build_and_release.sh
 #
 # Output, in web-ext-artifacts/:
-#   mutetabs-<version>-source.zip   the source, for AMO's source code upload (git archive of HEAD)
-#   mute_tabs-<version>.zip         the add-on package, built from that same source
+#   muffletabs-<version>-source.zip   the source, for AMO's source code upload (git archive of HEAD)
+#   muffle_tabs-<version>.zip         the add-on package, built from that same source
 #
 # Reviewers build with ./build.sh instead, which needs no git checkout.
 set -euo pipefail
