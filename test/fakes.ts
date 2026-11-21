@@ -1,6 +1,25 @@
 import { DomainForm, type Exclusion } from "../src/lib/exclusions.ts";
 import type { RemovableStorageArea } from "../src/lib/settings.ts";
 
+export interface FakeTab {
+  id: number;
+  muted: boolean;
+  url?: string;
+  active?: boolean;
+  incognito?: boolean;
+  cookieStoreId?: string;
+  title?: string;
+  windowId?: number;
+}
+
+export interface FakeMenuItem {
+  contexts?: string[];
+  title?: string;
+  type?: string;
+  visible?: boolean;
+  enabled?: boolean;
+}
+
 /** Website exceptions as stored, entered in their ASCII form. */
 export function ascii(...patterns: string[]): Exclusion[] {
   return patterns.map((pattern) => ({ pattern, form: DomainForm.Ascii }));
@@ -31,17 +50,6 @@ export function fakeStorage(initial: Record<string, unknown> = {}): RemovableSto
       for (const name of names(keys)) delete data[name];
     },
   };
-}
-
-export interface FakeTab {
-  id: number;
-  muted: boolean;
-  url?: string;
-  active?: boolean;
-  incognito?: boolean;
-  cookieStoreId?: string;
-  title?: string;
-  windowId?: number;
 }
 
 /** A fake browser.tabs; ids listed in `closed` reject calls as if the tab had closed. */
@@ -92,14 +100,6 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
 
 export function mutedIds(tabs: FakeTab[]): number[] {
   return tabs.filter((t) => t.muted).map((t) => t.id);
-}
-
-export interface FakeMenuItem {
-  contexts?: string[];
-  title?: string;
-  type?: string;
-  visible?: boolean;
-  enabled?: boolean;
 }
 
 /**

@@ -35,9 +35,6 @@ import {
   tabMenuTitle,
 } from "../lib/tab-menu.ts";
 
-/** Tab access: without it Firefox leaves out a tab's address. */
-const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
-
 /** What an entry shows: an item's title or a separator's type, whether it shows, and whether it can be clicked. */
 interface MenuEntryProperties {
   /** Every item has a title; a separator has none. */
@@ -78,6 +75,9 @@ export interface TabMenuDeps {
   /** Where the container exceptions live (storage.local), see container-exclusions.ts. */
   local: StorageArea;
 }
+
+/** Tab access: without it Firefox leaves out a tab's address. */
+const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
 
 /** The settings, and whether it is macOS. */
 async function getMenuSettings(deps: TabMenuDeps) {

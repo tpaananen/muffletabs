@@ -14,6 +14,14 @@ import type { AutoMuteDeps } from "./deps.ts";
 import { ElementId } from "./elements.ts";
 import { TABS_PERMISSION } from "./tab-access.ts";
 
+interface PageState {
+  /**
+   * Whether the extension may run in private windows. Changing that in Add-ons Manager restarts the
+   * extension, which reloads this page, so reading it once is enough.
+   */
+  privateAllowed: boolean;
+}
+
 function showBooleanSettings(settings: BooleanSettings, privateAllowed: boolean): void {
   for (const key of BOOLEAN_SETTING_KEYS) {
     byId<HTMLInputElement>(key).checked = settings[key];
@@ -34,14 +42,6 @@ function updateDependentSettings(privateAllowed: boolean): void {
   byId(ElementId.ExclusionsPrivateHint).hidden = privateOn;
   byId<HTMLInputElement>(SettingKey.AutoMuteExclusionsLocalhost).disabled = !anyOn;
   byId(ElementId.AutoMuteOffNote).hidden = anyOn;
-}
-
-interface PageState {
-  /**
-   * Whether the extension may run in private windows. Changing that in Add-ons Manager restarts the
-   * extension, which reloads this page, so reading it once is enough.
-   */
-  privateAllowed: boolean;
 }
 
 export async function initSettings(deps: AutoMuteDeps): Promise<void> {

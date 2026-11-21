@@ -6,15 +6,15 @@ export type Translate = (name: MessageId, substitutions?: string | string[]) => 
 /** browser.i18n.getMessage, or a fake of it. */
 export type GetMessage = (name: string, substitutions?: string | string[]) => string;
 
-/** Private-use character that marks where a data-i18n-code value goes. */
-const CODE_MARK = "\uE000";
-
 export interface I18n {
   /** Translates a text the code names; the name `t` follows the common i18n convention. */
   t: Translate;
   /** Fills in texts named by data-i18n* attributes, including inside templates. */
   localize(root: ParentNode): void;
 }
+
+/** Private-use character that marks where a data-i18n-code value goes. */
+const CODE_MARK = "\uE000";
 
 export function createI18n(getMessage: GetMessage): I18n {
   /** Looks up any text, e.g. one named in the page's data-i18n* attributes. */

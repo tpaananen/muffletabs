@@ -23,9 +23,6 @@ import {
 } from "../../src/lib/tab-menu.ts";
 import { ascii, type FakeMenuItem, type FakeTab, fakeMenus, fakeStorage, fakeTabs, unicode } from "../fakes.ts";
 
-const work = "firefox-container-1";
-const shopping = "firefox-container-2";
-
 interface Setup {
   os?: string;
   hasTabs?: boolean;
@@ -36,6 +33,15 @@ interface Setup {
   tabs?: FakeTab[];
   existing?: Record<string, FakeMenuItem>;
 }
+
+/** Whether an item shows and whether it can be clicked. */
+type ShownState = Pick<FakeMenuItem, "visible" | "enabled">;
+
+/** The allow item of a pair shown as given, or the mute item shown. */
+type Pair = MenuItemState | "mute";
+
+const work = "firefox-container-1";
+const shopping = "firefox-container-2";
 
 function setup({ os = "linux", hasTabs = true, denyRequest = false, settings = {}, containers, tabs = [], existing }: Setup = {}) {
   const { menus, runtime } = fakeMenus(os, existing);
@@ -68,9 +74,6 @@ function visible(items: Record<string, FakeMenuItem>): Record<string, boolean | 
   return Object.fromEntries(Object.entries(items).map(([id, item]) => [id, item.visible]));
 }
 
-/** Whether an item shows and whether it can be clicked. */
-type ShownState = Pick<FakeMenuItem, "visible" | "enabled">;
-
 /** Each item's visibility and whether it can be clicked, by id. */
 function state(items: Record<string, FakeMenuItem>): Record<string, ShownState> {
   return Object.fromEntries(Object.entries(items).map(([id, { visible, enabled }]) => [id, { visible, enabled }]));
@@ -79,9 +82,6 @@ function state(items: Record<string, FakeMenuItem>): Record<string, ShownState> 
 const shown = { visible: true, enabled: true };
 const disabled = { visible: true, enabled: false };
 const hidden = { visible: false, enabled: false };
-
-/** The allow item of a pair shown as given, or the mute item shown. */
-type Pair = MenuItemState | "mute";
 
 /** The state of a shown menu: the website pair, the website and subdomains pair, the separator, the container pair. */
 function menu(site: Pair, subdomains: Pair, container: Pair): Record<string, MenuItemState> {

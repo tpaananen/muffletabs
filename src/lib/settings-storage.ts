@@ -6,6 +6,9 @@
 import { LOOK_KEY, THEME_KEY } from "./appearance.ts";
 import { type ReadableStorage, type RemovableStorageArea, SETTING_KEYS, type StorageArea } from "./settings.ts";
 
+/** The changes a storage.onChanged event reports, by key. */
+export type StorageChanges = Record<string, unknown>;
+
 /** storage.local key of the switch; unset means on. */
 export const SYNC_KEY = "syncSettings";
 
@@ -15,9 +18,6 @@ export const SYNCED_KEYS: readonly string[] = [...SETTING_KEYS, LOOK_KEY, THEME_
 /** storage.onChanged area names of the two storages the settings can be in. */
 const SYNC_AREA = "sync";
 const LOCAL_AREA = "local";
-
-/** The changes a storage.onChanged event reports, by key. */
-export type StorageChanges = Record<string, unknown>;
 
 /** Whether a storage.onChanged event turned the switch. */
 export function syncSwitchChanged(changes: StorageChanges, areaName: string): boolean {

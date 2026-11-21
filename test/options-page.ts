@@ -7,11 +7,11 @@ import type { PermissionsApi } from "../src/options/deps.ts";
 import type { EventSource, StorageChangeListener, StorageEvents } from "../src/ui/events.ts";
 import type { Translate } from "../src/ui/i18n.ts";
 
+export type PageWindow = Window;
+
 const html = readFileSync(new URL("../static/options/options.html", import.meta.url), "utf8");
 /** The page's markup, without the script tag: the tests start the sections themselves. */
 const body = (/<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? "").replace(/<script[\s\S]*?<\/script>/g, "");
-
-export type PageWindow = Window;
 
 /** Puts a fresh options page in the global `document` the section modules use, and returns its window. */
 export function loadOptionsPage(): PageWindow {

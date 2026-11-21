@@ -13,6 +13,12 @@ export type KeyEventLike = ModifierKeys & Pick<KeyboardEvent, "key" | "code">;
 
 export type ShortcutResult = { kind: "incomplete" } | { kind: "invalid"; messageId: MessageId } | { kind: "shortcut"; shortcut: string };
 
+export interface CommandShortcut {
+  name?: string;
+  description?: string;
+  shortcut?: string;
+}
+
 const MODIFIER_CODES = new Set([
   "ControlLeft",
   "ControlRight",
@@ -128,12 +134,6 @@ export function normaliseShortcut(shortcut: string, isMac: boolean): string {
     .map((part) => (isMac && part === "ctrl" ? "command" : part));
   const key = parts.pop() ?? "";
   return [...parts.sort(), key].join("+");
-}
-
-export interface CommandShortcut {
-  name?: string;
-  description?: string;
-  shortcut?: string;
 }
 
 /** Returns another command that already uses `shortcut`, if any. */

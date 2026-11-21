@@ -10,6 +10,17 @@ import { MessageId } from "./messages.ts";
 import { toUnicodeHost } from "./punycode.ts";
 import type { ValueOf } from "./types.ts";
 
+/** A stored website exception: the ASCII pattern used for matching, and the form the user entered it in. */
+export interface Exclusion {
+  pattern: string;
+  form: DomainForm;
+}
+
+/** `args` are the substitutions for the `messageId` text. */
+export type ExclusionResult =
+  | { kind: typeof ExclusionKind.Pattern; pattern: string; form: DomainForm }
+  | { kind: typeof ExclusionKind.Invalid; messageId: MessageId; args?: string[] };
+
 /** What parseExclusion() made of the input. */
 export const ExclusionKind = {
   Pattern: "pattern",
@@ -27,17 +38,6 @@ export const DomainForm = {
 } as const;
 
 export type DomainForm = ValueOf<typeof DomainForm>;
-
-/** A stored website exception: the ASCII pattern used for matching, and the form the user entered it in. */
-export interface Exclusion {
-  pattern: string;
-  form: DomainForm;
-}
-
-/** `args` are the substitutions for the `messageId` text. */
-export type ExclusionResult =
-  | { kind: typeof ExclusionKind.Pattern; pattern: string; form: DomainForm }
-  | { kind: typeof ExclusionKind.Invalid; messageId: MessageId; args?: string[] };
 
 const WILDCARD = "*.";
 

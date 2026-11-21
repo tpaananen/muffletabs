@@ -18,6 +18,41 @@ export interface Platform {
   isMac: boolean;
 }
 
+/** What every row of one rendering of the shortcut list shares. */
+export interface ShortcutRowContext {
+  deps: Pick<ShortcutsDeps, "commands" | "runtime" | "t">;
+  /** All commands as shown, to find conflicts. */
+  commands: CommandShortcut[];
+  platform: Platform;
+  /** False while shortcuts are off: they are shown as kept, and changed only after turning them on. */
+  editable: boolean;
+  /** Redraws the whole list after a change, since another row's conflict or reset/clear button may change with it. */
+  rerender: () => Promise<void>;
+}
+
+/** The controls inside one shortcutRow template. */
+interface RowElements {
+  row: HTMLTableRowElement;
+  title: HTMLElement;
+  info: HTMLElement;
+  input: HTMLInputElement;
+  error: HTMLElement;
+  pressNewKey: HTMLElement;
+  edit: HTMLButtonElement;
+  reset: HTMLButtonElement;
+  clear: HTMLButtonElement;
+}
+
+interface RecordingOptions {
+  current: string;
+  platform: Platform;
+  t: Translate;
+  /** Message for a shortcut another command already uses, if any. */
+  conflictWith: (shortcut: string) => string | undefined;
+  /** Saves a recorded shortcut no other command uses. */
+  onRecorded: (shortcut: string) => void;
+}
+
 /** Manifest keys for per-platform suggested shortcuts, by runtime.getPlatformInfo() os. */
 const SUGGESTED_KEY_PLATFORMS: Partial<Record<browser.runtime.PlatformOs, string>> = {
   mac: "mac",
@@ -45,31 +80,6 @@ const COMMAND_TITLES: Partial<Record<string, MessageId>> = {
   [Command.ToggleActiveTab]: MessageId.ShortcutTitleActiveTab,
   [Command.ToggleAllTabs]: MessageId.ShortcutTitleAllTabs,
 };
-
-/** What every row of one rendering of the shortcut list shares. */
-export interface ShortcutRowContext {
-  deps: Pick<ShortcutsDeps, "commands" | "runtime" | "t">;
-  /** All commands as shown, to find conflicts. */
-  commands: CommandShortcut[];
-  platform: Platform;
-  /** False while shortcuts are off: they are shown as kept, and changed only after turning them on. */
-  editable: boolean;
-  /** Redraws the whole list after a change, since another row's conflict or reset/clear button may change with it. */
-  rerender: () => Promise<void>;
-}
-
-/** The controls inside one shortcutRow template. */
-interface RowElements {
-  row: HTMLTableRowElement;
-  title: HTMLElement;
-  info: HTMLElement;
-  input: HTMLInputElement;
-  error: HTMLElement;
-  pressNewKey: HTMLElement;
-  edit: HTMLButtonElement;
-  reset: HTMLButtonElement;
-  clear: HTMLButtonElement;
-}
 
 function queryRowElements(row: HTMLTableRowElement): RowElements {
   return {
@@ -123,16 +133,6 @@ function setEditable(els: RowElements, editable: boolean): void {
 /** Escape with no modifiers stops recording; with modifiers it may be part of a shortcut. */
 function isPlainEscape(event: KeyboardEvent): boolean {
   return event.key === "Escape" && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
-}
-
-interface RecordingOptions {
-  current: string;
-  platform: Platform;
-  t: Translate;
-  /** Message for a shortcut another command already uses, if any. */
-  conflictWith: (shortcut: string) => string | undefined;
-  /** Saves a recorded shortcut no other command uses. */
-  onRecorded: (shortcut: string) => void;
 }
 
 /**

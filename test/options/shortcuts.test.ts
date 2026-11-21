@@ -11,6 +11,13 @@ import { initShortcuts } from "../../src/options/shortcuts.ts";
 import { fakeStorage } from "../fakes.ts";
 import { byId, fakeEvent, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "../options-page.ts";
 
+interface StartOptions {
+  enabled?: boolean;
+  saved?: Record<string, string>;
+  platform?: Platform;
+  rejects?: Set<string>;
+}
+
 const ACTIVE = Command.ToggleActiveTab;
 const ALL = Command.ToggleAllTabs;
 const ACTIVE_DESCRIPTION = "Mute or unmute the active tab";
@@ -60,13 +67,6 @@ function fakeCommands(shortcuts: Record<string, string>, platform: Platform, rej
       find(name).shortcut = (platform.isMac && suggested?.mac) || suggested?.default || "";
     },
   };
-}
-
-interface StartOptions {
-  enabled?: boolean;
-  saved?: Record<string, string>;
-  platform?: Platform;
-  rejects?: Set<string>;
 }
 
 async function start(shortcuts: Record<string, string>, options: StartOptions = {}) {

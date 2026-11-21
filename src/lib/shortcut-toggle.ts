@@ -10,6 +10,16 @@ import type { StorageArea } from "./settings.ts";
 import type { StorageChanges } from "./settings-storage.ts";
 import type { CommandShortcut } from "./shortcut.ts";
 
+export interface ShortcutToggleDeps {
+  commands: {
+    getAll(): Promise<CommandShortcut[]>;
+    update(detail: { name: string; shortcut: string }): Promise<void>;
+  };
+  local: StorageArea;
+}
+
+type NamedCommand = CommandShortcut & { name: string };
+
 /** storage.local keys. */
 export const ShortcutStorageKey = {
   /** True once the user turned shortcuts on; missing or false means off. */
@@ -26,14 +36,6 @@ export function shortcutStorageChanged(changes: StorageChanges, areaName: string
   return areaName === SHORTCUTS_AREA && Object.values(ShortcutStorageKey).some((key) => key in changes);
 }
 
-export interface ShortcutToggleDeps {
-  commands: {
-    getAll(): Promise<CommandShortcut[]>;
-    update(detail: { name: string; shortcut: string }): Promise<void>;
-  };
-  local: StorageArea;
-}
-
 // Turning on and off one at a time, so a quick double click cannot save already cleared shortcuts.
 const enqueue = createSerialTaskQueue();
 
@@ -48,8 +50,6 @@ export async function readSavedShortcuts(local: StorageArea): Promise<Record<str
   if (typeof stored !== "object" || stored === null) return {};
   return Object.fromEntries(Object.entries(stored).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
 }
-
-type NamedCommand = CommandShortcut & { name: string };
 
 async function readNamedCommands(deps: ShortcutToggleDeps): Promise<NamedCommand[]> {
   return (await deps.commands.getAll()).filter((c): c is NamedCommand => !!c.name);
