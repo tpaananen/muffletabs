@@ -29,6 +29,7 @@ import {
   type MenuTab,
   TAB_MENU_ITEMS,
   type TabMenuEntry,
+  type TabMenuState,
   tabMenuItemNeedsTabAccess,
   tabMenuStateFor,
   tabMenuTitle,
@@ -37,11 +38,17 @@ import {
 /** Tab access: without it Firefox leaves out a tab's address. */
 const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
 
-interface MenuItemProperties extends Pick<MenuItemState, "visible" | "enabled"> {
-  contexts: "tab"[];
+/** What an entry shows: an item's title or a separator's type, whether it shows, and whether it can be clicked. */
+interface MenuEntryProperties {
   /** Every item has a title; a separator has none. */
   title?: string;
   type?: "separator";
+  visible: boolean;
+  enabled: boolean;
+}
+
+interface MenuItemProperties extends MenuEntryProperties {
+  contexts: "tab"[];
 }
 
 export interface TabMenuDeps {
@@ -82,7 +89,7 @@ async function getMenuSettings(deps: TabMenuDeps) {
  * Every item's state for a tab, see tabMenuStateFor(): the right-clicked one, or between menus the active one. On
  * macOS the container items follow the window's tabs, leaving out `closedTabId`, a tab that is closing.
  */
-async function menuState(deps: TabMenuDeps, tab?: MenuTab, closedTabId?: number): Promise<Record<string, MenuItemState>> {
+async function menuState(deps: TabMenuDeps, tab?: MenuTab, closedTabId?: number): Promise<TabMenuState> {
   const [{ settings, isMac }, hasTabsPermission, target, windowTabs] = await Promise.all([
     getMenuSettings(deps),
     deps.permissions.contains(TABS_PERMISSION),
@@ -101,7 +108,7 @@ async function menuState(deps: TabMenuDeps, tab?: MenuTab, closedTabId?: number)
  * What an entry shows in a state: an item's title, which changes with it (see tabMenuTitle()), or a separator's
  * type, and whether it shows and can be clicked.
  */
-function entryProperties(deps: TabMenuDeps, entry: TabMenuEntry, state: MenuItemState | undefined): Omit<MenuItemProperties, "contexts"> {
+function entryProperties(deps: TabMenuDeps, entry: TabMenuEntry, state: MenuItemState | undefined): MenuEntryProperties {
   return {
     ...("title" in entry ? { title: deps.getMessage(tabMenuTitle(entry, state)) } : { type: "separator" }),
     visible: state?.visible ?? false,
@@ -109,7 +116,7 @@ function entryProperties(deps: TabMenuDeps, entry: TabMenuEntry, state: MenuItem
   };
 }
 
-async function updateItems(deps: TabMenuDeps, state: Record<string, MenuItemState>): Promise<void> {
+async function updateItems(deps: TabMenuDeps, state: TabMenuState): Promise<void> {
   await Promise.all(TAB_MENU_ITEMS.map((entry) => deps.menus.update(entry.id, entryProperties(deps, entry, state[entry.id]))));
 }
 

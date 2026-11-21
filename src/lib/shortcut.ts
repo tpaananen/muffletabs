@@ -5,7 +5,11 @@
 
 import { MessageId } from "./messages.ts";
 
-export type KeyEventLike = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
+/** Which modifier keys a keyboard event had held. */
+export type ModifierKeys = Pick<KeyboardEvent, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
+
+/** What shortcut handling reads of a keyboard event: the key, its position and the modifiers held. */
+export type KeyEventLike = ModifierKeys & Pick<KeyboardEvent, "key" | "code">;
 
 export type ShortcutResult = { kind: "incomplete" } | { kind: "invalid"; messageId: MessageId } | { kind: "shortcut"; shortcut: string };
 
@@ -186,7 +190,7 @@ export function formatShortcut(shortcut: string, isMac: boolean): string {
 }
 
 /** The modifiers held in `event`, shown like formatShortcut() while a shortcut is being recorded. */
-export function formatHeldModifiers(event: Omit<KeyEventLike, "key" | "code">, isMac: boolean): string {
+export function formatHeldModifiers(event: ModifierKeys, isMac: boolean): string {
   if (isMac) {
     const held = [event.ctrlKey && "⌃", event.altKey && "⌥", event.shiftKey && "⇧", event.metaKey && "⌘"];
     return held.filter(Boolean).join("");

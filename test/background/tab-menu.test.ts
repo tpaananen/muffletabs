@@ -68,8 +68,11 @@ function visible(items: Record<string, FakeMenuItem>): Record<string, boolean | 
   return Object.fromEntries(Object.entries(items).map(([id, item]) => [id, item.visible]));
 }
 
+/** Whether an item shows and whether it can be clicked. */
+type ShownState = Pick<FakeMenuItem, "visible" | "enabled">;
+
 /** Each item's visibility and whether it can be clicked, by id. */
-function state(items: Record<string, FakeMenuItem>): Record<string, Pick<FakeMenuItem, "visible" | "enabled">> {
+function state(items: Record<string, FakeMenuItem>): Record<string, ShownState> {
   return Object.fromEntries(Object.entries(items).map(([id, { visible, enabled }]) => [id, { visible, enabled }]));
 }
 

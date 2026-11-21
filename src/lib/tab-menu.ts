@@ -1,6 +1,7 @@
 import {
   addContainerExclusion,
   ContainerMenuItem,
+  type ContainerMenuSettings,
   containerExclusionsChanged,
   containerMenuItem,
   getContainerExclusions,
@@ -9,8 +10,9 @@ import {
 } from "./container-exclusions.ts";
 import { coversPattern, DomainForm, ExclusionKind, isExcluded, isIpHost, parseExclusion } from "./exclusions.ts";
 import { MessageId } from "./messages.ts";
-import { getSettings, SettingKey, type Settings, type StorageArea, saveSettings } from "./settings.ts";
-import { settingsChanged } from "./settings-storage.ts";
+import { type ExceptionSettings, getSettings, SettingKey, type Settings, type StorageArea, saveSettings } from "./settings.ts";
+import { type StorageChanges, settingsChanged } from "./settings-storage.ts";
+import type { ValueOf } from "./types.ts";
 
 /** Ids of the tab context menu items that add the tab's website to the exceptions, and remove it again. */
 export const TAB_MENU_ID = "allow-sound-on-site";
@@ -27,6 +29,9 @@ export const SEPARATOR_MENU_ID = "separator-containers";
 export const CONTAINER_ALLOW_MENU_ID = "allow-sound-in-container";
 export const CONTAINER_MUTE_MENU_ID = "mute-in-container";
 
+/** The settings that decide every tab menu item, see tabMenuStateFor(). */
+export type TabMenuSettings = ContainerMenuSettings & ExceptionSettings;
+
 /** A tab menu entry: an item with its title, or a separator, which has none. */
 export type TabMenuEntry = TabMenuItem | { id: string; separator: true };
 
@@ -40,7 +45,7 @@ export const MenuNote = {
   NoContainerTabs: "noContainerTabs",
 } as const;
 
-export type MenuNote = (typeof MenuNote)[keyof typeof MenuNote];
+export type MenuNote = ValueOf<typeof MenuNote>;
 
 /** A tab menu item, with the titles it shows instead of `title` for the notes it can have. */
 export interface TabMenuItem {
@@ -75,7 +80,7 @@ export const TAB_MENU_ITEMS: readonly TabMenuEntry[] = [
 const TAB_MENU_KEYS = [SettingKey.TabMenu, SettingKey.AutoMuteNormal, SettingKey.AutoMuteExclusions];
 
 /** Whether a storage.onChanged event may have changed which tab menu items show. */
-export function tabMenuChanged(changes: Record<string, unknown>, areaName: string): boolean {
+export function tabMenuChanged(changes: StorageChanges, areaName: string): boolean {
   return containerExclusionsChanged(changes, areaName) || settingsChanged(changes, areaName, TAB_MENU_KEYS);
 }
 
@@ -86,6 +91,9 @@ export interface MenuItemState {
   /** What the item's title says more, see MenuNote and tabMenuTitle(). */
   note?: MenuNote;
 }
+
+/** Every item's state, by item id. */
+export type TabMenuState = Record<string, MenuItemState>;
 
 const HIDDEN: MenuItemState = { visible: false, enabled: false };
 
@@ -102,7 +110,7 @@ export const WebsiteMenuItem = {
   None: "none",
 } as const;
 
-export type WebsiteMenuItem = (typeof WebsiteMenuItem)[keyof typeof WebsiteMenuItem];
+export type WebsiteMenuItem = ValueOf<typeof WebsiteMenuItem>;
 
 const SHOWN: MenuItemState = { visible: true, enabled: true };
 
@@ -117,7 +125,7 @@ export interface PairOffer {
  * The states of an allow/mute pair: each item that can be clicked shows. When neither can, the allow item shows
  * disabled, so that one item of the pair always shows. The allow item carries the offer's note.
  */
-function pairState(allowId: string, muteId: string, { allow, mute, note }: PairOffer): Record<string, MenuItemState> {
+function pairState(allowId: string, muteId: string, { allow, mute, note }: PairOffer): TabMenuState {
   const allowState: MenuItemState = { visible: true, enabled: allow, ...(note ? { note } : {}) };
   return {
     [allowId]: allow || !mute ? allowState : HIDDEN,
@@ -156,7 +164,7 @@ export function tabMenuState(
   container: PairOffer,
   website: WebsiteMenuItem,
   subdomains: WebsiteMenuItem,
-): Record<string, MenuItemState> {
+): TabMenuState {
   const websiteEnabled = website !== WebsiteMenuItem.None;
   const subdomainsEnabled = subdomains !== WebsiteMenuItem.None;
   const containerEnabled = container.allow || container.mute;
@@ -198,7 +206,7 @@ export type ContainerTab = Pick<MenuTab, "cookieStoreId">;
  * Otherwise whether the tab is muted, and the auto-mute settings, do not matter: the exception is for the website,
  * not the tab.
  */
-export function tabMenuPattern(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): string | null {
+export function tabMenuPattern(tab: MenuTab, settings: ExceptionSettings): string | null {
   if (tab.incognito || !tab.url) return null;
   const result = parseExclusion(tab.url);
   if (result.kind !== ExclusionKind.Pattern) return null;
@@ -223,7 +231,7 @@ export async function addTabSiteException(storage: StorageArea, tab: MenuTab): P
  * form, which is also the host of a tab's address, whatever form the exception was typed in. Like adding, removing
  * does nothing for a tab in a private window.
  */
-export function tabMenuRemovablePattern(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): string | null {
+export function tabMenuRemovablePattern(tab: MenuTab, settings: ExceptionSettings): string | null {
   if (tab.incognito || !tab.url) return null;
   const result = parseExclusion(tab.url);
   if (result.kind !== ExclusionKind.Pattern) return null;
@@ -242,7 +250,7 @@ export async function removeTabSiteException(storage: StorageArea, tab: MenuTab)
 }
 
 /** The website item the tab menu offers for a tab whose address is known. */
-export function tabWebsiteMenuItem(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): WebsiteMenuItem {
+export function tabWebsiteMenuItem(tab: MenuTab, settings: ExceptionSettings): WebsiteMenuItem {
   if (tabMenuRemovablePattern(tab, settings) !== null) return WebsiteMenuItem.Mute;
   return tabMenuPattern(tab, settings) !== null ? WebsiteMenuItem.Allow : WebsiteMenuItem.None;
 }
@@ -265,7 +273,7 @@ function tabSubdomainsWildcard(tab: MenuTab): string | null {
  * add: tabSubdomainsWildcard() finds none, or a wildcard exception already covers it, as "*.example.com" covers
  * "*.news.example.com".
  */
-export function tabSubdomainsPattern(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): string | null {
+export function tabSubdomainsPattern(tab: MenuTab, settings: ExceptionSettings): string | null {
   const wildcard = tabSubdomainsWildcard(tab);
   if (wildcard === null) return null;
   return settings.autoMuteExclusions.some((exclusion) => coversPattern(exclusion.pattern, wildcard)) ? null : wildcard;
@@ -291,7 +299,7 @@ export async function addTabSubdomainsException(storage: StorageArea, tab: MenuT
  * none: an exception equal to tabSubdomainsWildcard(). A wider wildcard, such as "*.example.com" for a tab on
  * "news.example.com", stays.
  */
-export function tabSubdomainsRemovablePattern(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): string | null {
+export function tabSubdomainsRemovablePattern(tab: MenuTab, settings: ExceptionSettings): string | null {
   const wildcard = tabSubdomainsWildcard(tab);
   if (wildcard === null) return null;
   return settings.autoMuteExclusions.some((exclusion) => exclusion.pattern === wildcard) ? wildcard : null;
@@ -312,7 +320,7 @@ export async function removeTabSubdomainsException(storage: StorageArea, tab: Me
 }
 
 /** The subdomains item the tab menu offers for a tab whose address is known. */
-export function tabSubdomainsMenuItem(tab: MenuTab, settings: Pick<Settings, "autoMuteExclusions">): WebsiteMenuItem {
+export function tabSubdomainsMenuItem(tab: MenuTab, settings: ExceptionSettings): WebsiteMenuItem {
   if (tabSubdomainsRemovablePattern(tab, settings) !== null) return WebsiteMenuItem.Mute;
   return tabSubdomainsPattern(tab, settings) !== null ? WebsiteMenuItem.Allow : WebsiteMenuItem.None;
 }
@@ -330,7 +338,7 @@ export function tabSubdomainsMenuItem(tab: MenuTab, settings: Pick<Settings, "au
 export function containerOffer(
   tabs: readonly ContainerTab[],
   containers: readonly string[],
-  settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
+  settings: ContainerMenuSettings,
   isMac: boolean,
 ): PairOffer {
   const items = tabs.map((tab) => containerMenuItem(tab.cookieStoreId, containers, settings));
@@ -345,7 +353,7 @@ export function containerOffer(
 
 /** What the container items offer on `tabs`, see containerOffer(); the container exceptions are read from `local`. */
 export async function tabContainerOffer(
-  settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
+  settings: ContainerMenuSettings,
   local: StorageArea,
   tabs: readonly ContainerTab[],
   isMac: boolean,
@@ -359,7 +367,7 @@ export async function tabContainerOffer(
  * each does only what its title says, and nothing where the container items do not apply.
  */
 export async function handleContainerMenuClick(
-  settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
+  settings: ContainerMenuSettings,
   local: StorageArea,
   menuItemId: string | number,
   tab: ContainerTab,
@@ -397,7 +405,7 @@ export interface WebsiteMenuItems {
  */
 export function tabWebsiteMenuItems(
   tab: MenuTab | undefined,
-  settings: Pick<Settings, "autoMuteExclusions">,
+  settings: ExceptionSettings,
   { isMac, hasTabsPermission, rightClicked }: MenuContext,
 ): WebsiteMenuItems {
   const { Allow, Mute, None } = WebsiteMenuItem;
@@ -426,11 +434,11 @@ function containerMenuTabs(tab: MenuTab | undefined, { isMac, windowTabs }: Menu
  * containerMenuTabs() gives. The container exceptions are read from `local`.
  */
 export async function tabMenuStateFor(
-  settings: Pick<Settings, "tabMenu" | "autoMuteNormal" | "autoMuteExclusions">,
+  settings: TabMenuSettings,
   local: StorageArea,
   tab: MenuTab | undefined,
   context: MenuContext,
-): Promise<Record<string, MenuItemState>> {
+): Promise<TabMenuState> {
   const container = await tabContainerOffer(settings, local, containerMenuTabs(tab, context), context.isMac);
   const { website, subdomains } = tabWebsiteMenuItems(tab, settings, context);
   return tabMenuState(settings, context.hasTabsPermission, container, website, subdomains);
@@ -454,7 +462,7 @@ const WEBSITE_ACTIONS: ReadonlyMap<string | number, TabMenuAction> = new Map([
 export async function handleTabMenuClick(
   storage: StorageArea,
   local: StorageArea,
-  settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
+  settings: ContainerMenuSettings,
   menuItemId: string | number,
   tab: MenuTab,
 ): Promise<void> {

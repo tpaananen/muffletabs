@@ -1,3 +1,5 @@
+import type { ValueOf } from "./types.ts";
+
 /** What the extension was doing when an error was logged. */
 export const LogContext = {
   CreateTabMenu: "create tab menu",
@@ -31,7 +33,7 @@ export const LogContext = {
   RefreshBadge: "refresh badge",
 } as const;
 
-export type LogContext = (typeof LogContext)[keyof typeof LogContext];
+export type LogContext = ValueOf<typeof LogContext>;
 
 /** A catch handler that logs an error, labelled with what it was doing. */
 export function logError(context: LogContext) {

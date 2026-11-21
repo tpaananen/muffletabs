@@ -1,13 +1,20 @@
 import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
-import { BOOLEAN_SETTING_KEYS, type BooleanSettingKey, getSettings, SettingKey, type Settings, saveSettings } from "../lib/settings.ts";
+import {
+  BOOLEAN_SETTING_KEYS,
+  type BooleanSettingKey,
+  type BooleanSettings,
+  getSettings,
+  SettingKey,
+  saveSettings,
+} from "../lib/settings.ts";
 import { settingsChanged } from "../lib/settings-storage.ts";
 import { byId, errorMessage, showError } from "../ui/dom.ts";
 import type { AutoMuteDeps } from "./deps.ts";
 import { ElementId } from "./elements.ts";
 import { TABS_PERMISSION } from "./tab-access.ts";
 
-function showBooleanSettings(settings: Pick<Settings, BooleanSettingKey>, privateAllowed: boolean): void {
+function showBooleanSettings(settings: BooleanSettings, privateAllowed: boolean): void {
   for (const key of BOOLEAN_SETTING_KEYS) {
     byId<HTMLInputElement>(key).checked = settings[key];
   }

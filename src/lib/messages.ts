@@ -1,3 +1,5 @@
+import type { ValueOf } from "./types.ts";
+
 /**
  * Ids of the texts in static/_locales/<lang>/messages.json that the code looks
  * up. Texts used only by the manifest or by data-i18n* attributes in HTML are
@@ -55,4 +57,4 @@ export const MessageId = {
   PopupUnmuteLabel: "popupUnmuteLabel",
 } as const;
 
-export type MessageId = (typeof MessageId)[keyof typeof MessageId];
+export type MessageId = ValueOf<typeof MessageId>;

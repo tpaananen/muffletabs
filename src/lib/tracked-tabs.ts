@@ -1,5 +1,6 @@
 import { createSerialTaskQueue } from "./serial-task-queue.ts";
 import type { StorageArea } from "./settings.ts";
+import type { ValueOf } from "./types.ts";
 
 /**
  * Tab id lists kept in storage.session, so they survive the background page
@@ -14,7 +15,7 @@ export const TrackedList = {
   AutoMuted: "autoMutedTabIds",
 } as const;
 
-export type TrackedList = (typeof TrackedList)[keyof typeof TrackedList];
+export type TrackedList = ValueOf<typeof TrackedList>;
 
 /**
  * One queue for every change to the tracked lists. Creation, navigation,

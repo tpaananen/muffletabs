@@ -8,6 +8,7 @@
 
 import { MessageId } from "./messages.ts";
 import { toUnicodeHost } from "./punycode.ts";
+import type { ValueOf } from "./types.ts";
 
 /** What parseExclusion() made of the input. */
 export const ExclusionKind = {
@@ -15,7 +16,7 @@ export const ExclusionKind = {
   Invalid: "invalid",
 } as const;
 
-export type ExclusionKind = (typeof ExclusionKind)[keyof typeof ExclusionKind];
+export type ExclusionKind = ValueOf<typeof ExclusionKind>;
 
 /** The form a website exception was entered in, which is also the form it is shown in. */
 export const DomainForm = {
@@ -25,7 +26,7 @@ export const DomainForm = {
   Unicode: "unicode",
 } as const;
 
-export type DomainForm = (typeof DomainForm)[keyof typeof DomainForm];
+export type DomainForm = ValueOf<typeof DomainForm>;
 
 /** A stored website exception: the ASCII pattern used for matching, and the form the user entered it in. */
 export interface Exclusion {
@@ -182,7 +183,7 @@ export const SortDirection = {
   Descending: "descending",
 } as const;
 
-export type SortDirection = (typeof SortDirection)[keyof typeof SortDirection];
+export type SortDirection = ValueOf<typeof SortDirection>;
 
 const collator = new Intl.Collator(undefined, { numeric: true });
 

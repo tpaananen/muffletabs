@@ -1,4 +1,5 @@
-import type { StorageArea } from "./settings.ts";
+import type { ReadableStorage, WritableStorage } from "./settings.ts";
+import type { ValueOf } from "./types.ts";
 
 /**
  * The options page's look: Firefox's classic settings style or its Nova redesign. Extensions cannot read
@@ -10,7 +11,7 @@ export const Look = {
   Nova: "nova",
 } as const;
 
-export type Look = (typeof Look)[keyof typeof Look];
+export type Look = ValueOf<typeof Look>;
 export type ResolvedLook = Exclude<Look, typeof Look.Auto>;
 
 /**
@@ -27,12 +28,12 @@ export function isLook(value: unknown): value is Look {
 }
 
 /** Reads the chosen look, "auto" when unset or malformed. */
-export async function readLook(storage: Pick<StorageArea, "get">): Promise<Look> {
+export async function readLook(storage: ReadableStorage): Promise<Look> {
   const value = (await storage.get(LOOK_KEY))[LOOK_KEY];
   return isLook(value) ? value : Look.Auto;
 }
 
-export async function saveLook(storage: Pick<StorageArea, "set">, look: Look): Promise<void> {
+export async function saveLook(storage: WritableStorage, look: Look): Promise<void> {
   await storage.set({ [LOOK_KEY]: look });
 }
 
@@ -53,7 +54,7 @@ export const Theme = {
   Dark: "dark",
 } as const;
 
-export type Theme = (typeof Theme)[keyof typeof Theme];
+export type Theme = ValueOf<typeof Theme>;
 
 /** Storage key of the chosen theme, kept with the other settings (see settings-storage.ts). */
 export const THEME_KEY = "optionsTheme";
@@ -63,11 +64,11 @@ export function isTheme(value: unknown): value is Theme {
 }
 
 /** Reads the chosen theme, "auto" when unset or malformed. */
-export async function readTheme(storage: Pick<StorageArea, "get">): Promise<Theme> {
+export async function readTheme(storage: ReadableStorage): Promise<Theme> {
   const value = (await storage.get(THEME_KEY))[THEME_KEY];
   return isTheme(value) ? value : Theme.Auto;
 }
 
-export async function saveTheme(storage: Pick<StorageArea, "set">, theme: Theme): Promise<void> {
+export async function saveTheme(storage: WritableStorage, theme: Theme): Promise<void> {
   await storage.set({ [THEME_KEY]: theme });
 }

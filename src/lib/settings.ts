@@ -35,6 +35,12 @@ export const BOOLEAN_SETTING_KEYS = [
 
 export type BooleanSettingKey = (typeof BOOLEAN_SETTING_KEYS)[number];
 
+/** The on/off settings, which the options page shows as checkboxes. */
+export type BooleanSettings = Pick<Settings, BooleanSettingKey>;
+
+/** The website exceptions, which the tab menu's website items read and change. */
+export type ExceptionSettings = Pick<Settings, "autoMuteExclusions">;
+
 export const SETTING_KEYS: readonly (keyof Settings)[] = [...BOOLEAN_SETTING_KEYS, SettingKey.AutoMuteExclusions];
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
@@ -48,6 +54,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
 
 export type StorageArea = Pick<browser.storage.StorageArea, "get" | "set">;
 export type RemovableStorageArea = Pick<browser.storage.StorageArea, "get" | "set" | "remove">;
+/** A storage area that is only read from. */
+export type ReadableStorage = Pick<StorageArea, "get">;
+/** A storage area that is only written to. */
+export type WritableStorage = Pick<StorageArea, "set">;
 
 /** Reads settings from storage, filling in defaults for anything unset or malformed. */
 export async function getSettings(storage: StorageArea): Promise<Settings> {

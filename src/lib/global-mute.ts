@@ -1,5 +1,6 @@
 import type { StorageArea } from "./settings.ts";
 import { enqueue, readTabIds, TrackedList, writeTabIds } from "./tracked-tabs.ts";
+import type { ValueOf } from "./types.ts";
 
 export interface GlobalMuteDeps {
   tabs: {
@@ -16,7 +17,7 @@ export const ToggleResult = {
   NothingToMute: "nothing-to-mute",
 } as const;
 
-export type ToggleResult = (typeof ToggleResult)[keyof typeof ToggleResult];
+export type ToggleResult = ValueOf<typeof ToggleResult>;
 
 /** Ids of the tabs that "mute all" will unmute; empty when it is not active. */
 export function readGloballyMuted(session: StorageArea): Promise<number[]> {

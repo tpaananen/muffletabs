@@ -9,6 +9,8 @@
 
 import { SortDirection } from "./exclusions.ts";
 import type { Settings, StorageArea } from "./settings.ts";
+import type { StorageChanges } from "./settings-storage.ts";
+import type { ValueOf } from "./types.ts";
 
 /** storage.local key of the list. */
 export const CONTAINER_EXCLUSIONS_KEY = "containerExclusions";
@@ -17,7 +19,7 @@ export const CONTAINER_EXCLUSIONS_KEY = "containerExclusions";
 const CONTAINER_EXCLUSIONS_AREA = "local";
 
 /** Whether a storage.onChanged event changed the list. */
-export function containerExclusionsChanged(changes: Record<string, unknown>, areaName: string): boolean {
+export function containerExclusionsChanged(changes: StorageChanges, areaName: string): boolean {
   return areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes;
 }
 
@@ -71,7 +73,10 @@ export const ContainerMenuItem = {
   None: "none",
 } as const;
 
-export type ContainerMenuItem = (typeof ContainerMenuItem)[keyof typeof ContainerMenuItem];
+export type ContainerMenuItem = ValueOf<typeof ContainerMenuItem>;
+
+/** The settings that decide which container item the tab menu offers, see containerMenuItem(). */
+export type ContainerMenuSettings = Pick<Settings, "tabMenu" | "autoMuteNormal">;
 
 /**
  * The container item for a tab: none while the tab menu setting is off, outside containers, or while auto-mute
@@ -81,7 +86,7 @@ export type ContainerMenuItem = (typeof ContainerMenuItem)[keyof typeof Containe
 export function containerMenuItem(
   cookieStoreId: string | undefined,
   containers: readonly string[],
-  settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
+  settings: ContainerMenuSettings,
 ): ContainerMenuItem {
   if (!settings.tabMenu || !settings.autoMuteNormal || !isContainerId(cookieStoreId)) return ContainerMenuItem.None;
   return containers.includes(cookieStoreId) ? ContainerMenuItem.Mute : ContainerMenuItem.Allow;

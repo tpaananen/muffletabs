@@ -21,6 +21,9 @@ export interface PopupTab {
   url?: string;
 }
 
+/** A tab the popup can switch to: one with an id. */
+type OpenTab = PopupTab & { id: number };
+
 export interface MutedListDeps {
   session: StorageArea;
   onStorageChanged: StorageEvents;
@@ -56,7 +59,7 @@ async function readMutedTabs(deps: MutedListDeps): Promise<PopupTab[]> {
     .sort((a, b) => (a.windowId ?? 0) - (b.windowId ?? 0) || a.index - b.index);
 }
 
-async function switchToTab(deps: MutedListDeps, tab: PopupTab & { id: number }): Promise<void> {
+async function switchToTab(deps: MutedListDeps, tab: OpenTab): Promise<void> {
   await deps.tabs.update(tab.id, { active: true });
   if (tab.windowId !== undefined) await deps.windows.update(tab.windowId, { focused: true });
   deps.close();
@@ -69,7 +72,7 @@ function focusAfterRemoving(row: HTMLElement): void {
   target.focus();
 }
 
-function createRow(deps: MutedListDeps, tab: PopupTab & { id: number }): HTMLElement {
+function createRow(deps: MutedListDeps, tab: OpenTab): HTMLElement {
   const template = byId<HTMLTemplateElement>(PopupElementId.MutedTabRow);
   const row = select<HTMLElement>(template.content.cloneNode(true) as DocumentFragment, "li");
   row.dataset.tabId = String(tab.id);

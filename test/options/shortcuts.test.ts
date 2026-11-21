@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { Command } from "../../src/lib/commands.ts";
 import { MessageId } from "../../src/lib/messages.ts";
-import type { CommandShortcut } from "../../src/lib/shortcut.ts";
+import type { CommandShortcut, ModifierKeys } from "../../src/lib/shortcut.ts";
 import { ShortcutStorageKey } from "../../src/lib/shortcut-toggle.ts";
 import type { ShortcutsDeps } from "../../src/options/deps.ts";
 import { ElementId, RECORDING_CLASS, RowClass } from "../../src/options/elements.ts";
@@ -111,11 +111,7 @@ const error = (name: string) => part(name, RowClass.Error);
 const button = (name: string, className: string) => part<HTMLButtonElement>(name, className);
 
 /** Presses a key in a command's shortcut field, the way recording sees it. */
-async function press(
-  name: string,
-  code: string,
-  modifiers: Partial<Pick<KeyboardEvent, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
-) {
+async function press(name: string, code: string, modifiers: Partial<ModifierKeys> = {}) {
   const key = /^Key([A-Z])$/.exec(code)?.[1]?.toLowerCase() ?? code;
   input(name).dispatchEvent(new window.KeyboardEvent("keydown", { key, code, cancelable: true, ...modifiers }) as unknown as Event);
   await settle();

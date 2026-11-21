@@ -3,7 +3,7 @@ import { isExcluded, isLocalUrl } from "./exclusions.ts";
 import { isGlobalMuteActive } from "./global-mute.ts";
 import { LogContext, logError } from "./log.ts";
 import { DEFAULT_SETTINGS, getSettings, SettingKey, type Settings, type StorageArea } from "./settings.ts";
-import { settingsChanged } from "./settings-storage.ts";
+import { type StorageChanges, settingsChanged } from "./settings-storage.ts";
 import { enqueue, readTabIds, TrackedList, writeTabIds } from "./tracked-tabs.ts";
 
 /** The settings that decide which tabs are exceptions to auto-mute. */
@@ -13,7 +13,7 @@ const EXCLUSION_KEYS = [SettingKey.AutoMuteExclusions, SettingKey.AutoMuteExclus
  * Whether a storage.onChanged event may have changed which open tabs are exceptions: the website exceptions,
  * their private-window or localhost switch, or the container exceptions. See recheckExclusions().
  */
-export function exclusionsChanged(changes: Record<string, unknown>, areaName: string): boolean {
+export function exclusionsChanged(changes: StorageChanges, areaName: string): boolean {
   return containerExclusionsChanged(changes, areaName) || settingsChanged(changes, areaName, EXCLUSION_KEYS);
 }
 
@@ -33,7 +33,7 @@ export interface AutoMuteDeps {
   tabs: {
     update(tabId: number, updateProperties: { muted: boolean }): Promise<unknown>;
     /** The address is only reported with the optional "tabs" permission. */
-    get(tabId: number): Promise<{ url?: string; incognito: boolean; cookieStoreId?: string }>;
+    get(tabId: number): Promise<TabPlace>;
   };
   /** Where settings live, see settings-storage.ts. */
   settings: StorageArea;
@@ -42,8 +42,11 @@ export interface AutoMuteDeps {
   session: StorageArea;
 }
 
+/** The settings that decide whether a new tab is muted, see shouldAutoMute(). */
+export type AutoMuteSettings = Pick<Settings, "autoMuteNormal" | "autoMutePrivate">;
+
 /** Decides whether a newly created tab should be muted. */
-export function shouldAutoMute(tab: TabMuteState, settings: Pick<Settings, "autoMuteNormal" | "autoMutePrivate">): boolean {
+export function shouldAutoMute(tab: TabMuteState, settings: AutoMuteSettings): boolean {
   if (tab.mutedInfo?.muted) {
     return false;
   }
@@ -57,16 +60,15 @@ export interface TabPlace {
   cookieStoreId?: string | undefined;
 }
 
+/** The settings that decide whether auto-mute is lifted for a tab, see isAutoMuteLifted(). */
+export type LiftSettings = Pick<Settings, "autoMuteExclusions" | "autoMuteExclusionsPrivate" | "autoMuteExclusionsLocalhost">;
+
 /**
  * True when auto-mute does not apply to a tab: its address matches an exclusion, or is local while localhost is
  * excepted, or its container is excepted. None of this applies in a private window while exclusions are off
  * there; containers do not exist in private windows.
  */
-export function isAutoMuteLifted(
-  tab: TabPlace,
-  settings: Pick<Settings, "autoMuteExclusions" | "autoMuteExclusionsPrivate" | "autoMuteExclusionsLocalhost">,
-  containers: readonly string[] = [],
-): boolean {
+export function isAutoMuteLifted(tab: TabPlace, settings: LiftSettings, containers: readonly string[] = []): boolean {
   const { url, incognito, cookieStoreId } = tab;
   if (incognito && !settings.autoMuteExclusionsPrivate) return false;
   if (cookieStoreId !== undefined && containers.includes(cookieStoreId)) return true;

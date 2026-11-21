@@ -1,4 +1,4 @@
-import { type AutoMuteDeps, unmuteIfExcluded } from "./automute.ts";
+import { type AutoMuteDeps, type TabPlace, unmuteIfExcluded } from "./automute.ts";
 import { forgetTab } from "./tracked-tabs.ts";
 
 export interface TabLike {
@@ -35,12 +35,7 @@ export interface TabChange {
 }
 
 /** Handles tabs.onUpdated for the "url" and "mutedInfo" properties. */
-export async function handleTabUpdated(
-  deps: AutoMuteDeps,
-  tabId: number,
-  change: TabChange,
-  tab: { incognito: boolean; cookieStoreId?: string | undefined },
-): Promise<void> {
+export async function handleTabUpdated(deps: AutoMuteDeps, tabId: number, change: TabChange, tab: TabPlace): Promise<void> {
   const tasks: Promise<void>[] = [];
   // Addresses are only reported with the optional "tabs" permission.
   if (change.url) {

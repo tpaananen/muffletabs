@@ -7,6 +7,7 @@
 
 import { createSerialTaskQueue } from "./serial-task-queue.ts";
 import type { StorageArea } from "./settings.ts";
+import type { StorageChanges } from "./settings-storage.ts";
 import type { CommandShortcut } from "./shortcut.ts";
 
 /** storage.local keys. */
@@ -21,7 +22,7 @@ export const ShortcutStorageKey = {
 const SHORTCUTS_AREA = "local";
 
 /** Whether a storage.onChanged event changed the switch or the kept shortcuts. */
-export function shortcutStorageChanged(changes: Record<string, unknown>, areaName: string): boolean {
+export function shortcutStorageChanged(changes: StorageChanges, areaName: string): boolean {
   return areaName === SHORTCUTS_AREA && Object.values(ShortcutStorageKey).some((key) => key in changes);
 }
 

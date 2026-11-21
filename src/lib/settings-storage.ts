@@ -4,7 +4,7 @@
  * switch are always per device and do not follow it.
  */
 import { LOOK_KEY, THEME_KEY } from "./appearance.ts";
-import { type RemovableStorageArea, SETTING_KEYS, type StorageArea } from "./settings.ts";
+import { type ReadableStorage, type RemovableStorageArea, SETTING_KEYS, type StorageArea } from "./settings.ts";
 
 /** storage.local key of the switch; unset means on. */
 export const SYNC_KEY = "syncSettings";
@@ -16,12 +16,15 @@ export const SYNCED_KEYS: readonly string[] = [...SETTING_KEYS, LOOK_KEY, THEME_
 const SYNC_AREA = "sync";
 const LOCAL_AREA = "local";
 
+/** The changes a storage.onChanged event reports, by key. */
+export type StorageChanges = Record<string, unknown>;
+
 /** Whether a storage.onChanged event turned the switch. */
-export function syncSwitchChanged(changes: Record<string, unknown>, areaName: string): boolean {
+export function syncSwitchChanged(changes: StorageChanges, areaName: string): boolean {
   return areaName === LOCAL_AREA && SYNC_KEY in changes;
 }
 
-export async function readSyncEnabled(local: Pick<StorageArea, "get">): Promise<boolean> {
+export async function readSyncEnabled(local: ReadableStorage): Promise<boolean> {
   return (await local.get(SYNC_KEY))[SYNC_KEY] !== false;
 }
 
@@ -61,7 +64,7 @@ export async function setSyncEnabled(local: RemovableStorageArea, sync: Removabl
  * one of them in either storage, or a turn of the switch. A change in the storage not in use only costs
  * a re-read.
  */
-export function settingsChanged(changes: Record<string, unknown>, areaName: string, keys: readonly string[]): boolean {
+export function settingsChanged(changes: StorageChanges, areaName: string, keys: readonly string[]): boolean {
   if (areaName !== SYNC_AREA && areaName !== LOCAL_AREA) return false;
   return keys.some((key) => key in changes) || syncSwitchChanged(changes, areaName);
 }
