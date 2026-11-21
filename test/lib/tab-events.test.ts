@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { autoMuteNewTab } from "../src/lib/automute.ts";
-import { handleTabUpdated, queryActiveTab, toggleActiveTab } from "../src/lib/tab-events.ts";
-import { TrackedList } from "../src/lib/tracked-tabs.ts";
-import { ascii, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
+import { autoMuteNewTab } from "../../src/lib/automute.ts";
+import { handleTabUpdated, queryActiveTab, toggleActiveTab } from "../../src/lib/tab-events.ts";
+import { TrackedList } from "../../src/lib/tracked-tabs.ts";
+import { ascii, fakeStorage, fakeTabs, mutedIds } from "../fakes.ts";
 
 describe("toggleActiveTab", () => {
   it("flips the given tab", async () => {

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { MessageId } from "../src/lib/messages.ts";
-import { DEFAULT_SETTINGS, platformDefaults, SettingKey } from "../src/lib/settings.ts";
-import { initSettings } from "../src/options/auto-mute.ts";
-import { ElementId } from "../src/options/elements.ts";
-import { fakeStorage } from "./fakes.ts";
-import { byId, fakePermissions, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "./options-page.ts";
+import { MessageId } from "../../src/lib/messages.ts";
+import { DEFAULT_SETTINGS, platformDefaults, SettingKey } from "../../src/lib/settings.ts";
+import { initSettings } from "../../src/options/auto-mute.ts";
+import { ElementId } from "../../src/options/elements.ts";
+import { fakeStorage } from "../fakes.ts";
+import { byId, fakePermissions, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "../options-page.ts";
 
 let window: PageWindow;
 

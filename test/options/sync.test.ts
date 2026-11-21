@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { MessageId } from "../src/lib/messages.ts";
-import { SettingKey } from "../src/lib/settings.ts";
-import { SYNC_KEY } from "../src/lib/settings-storage.ts";
-import { ElementId } from "../src/options/elements.ts";
-import { initSync } from "../src/options/sync.ts";
-import { fakeStorage } from "./fakes.ts";
-import { byId, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "./options-page.ts";
+import { MessageId } from "../../src/lib/messages.ts";
+import { SettingKey } from "../../src/lib/settings.ts";
+import { SYNC_KEY } from "../../src/lib/settings-storage.ts";
+import { ElementId } from "../../src/options/elements.ts";
+import { initSync } from "../../src/options/sync.ts";
+import { fakeStorage } from "../fakes.ts";
+import { byId, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "../options-page.ts";
 
 let window: PageWindow;
 

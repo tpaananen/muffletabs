@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
 import { Window } from "happy-dom";
-import { TrackedList } from "../src/lib/tracked-tabs.ts";
-import { PopupElementId, PopupRowClass } from "../src/popup/elements.ts";
-import { initMutedList, type MutedListDeps, tabHost } from "../src/popup/muted-list.ts";
-import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
-import { byId, fakeStorageEvents, fakeT, settle } from "./options-page.ts";
+import { TrackedList } from "../../src/lib/tracked-tabs.ts";
+import { PopupElementId, PopupRowClass } from "../../src/popup/elements.ts";
+import { initMutedList, type MutedListDeps, tabHost } from "../../src/popup/muted-list.ts";
+import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "../fakes.ts";
+import { byId, fakeStorageEvents, fakeT, settle } from "../options-page.ts";
 
-const html = readFileSync(new URL("../static/popup/popup.html", import.meta.url), "utf8");
+const html = readFileSync(new URL("../../static/popup/popup.html", import.meta.url), "utf8");
 const body = (/<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? "").replace(/<script[\s\S]*?<\/script>/g, "");
 
 function loadPopup(): void {

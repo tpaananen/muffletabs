@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LOOK_KEY, THEME_KEY } from "../src/lib/appearance.ts";
-import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
-import { getSettings, SettingKey, saveSettings } from "../src/lib/settings.ts";
+import { LOOK_KEY, THEME_KEY } from "../../src/lib/appearance.ts";
+import { CONTAINER_EXCLUSIONS_KEY } from "../../src/lib/container-exclusions.ts";
+import { getSettings, SettingKey, saveSettings } from "../../src/lib/settings.ts";
 import {
   readSyncEnabled,
   SYNC_KEY,
@@ -11,8 +11,8 @@ import {
   settingsChanged,
   settingsStorage,
   syncSwitchChanged,
-} from "../src/lib/settings-storage.ts";
-import { fakeStorage } from "./fakes.ts";
+} from "../../src/lib/settings-storage.ts";
+import { fakeStorage } from "../fakes.ts";
 
 describe("readSyncEnabled", () => {
   it("is on unless turned off", async () => {

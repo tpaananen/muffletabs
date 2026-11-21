@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clickTabMenu, createTabMenu, followActiveTab, showTabMenu, type TabMenuDeps, updateTabMenu } from "../src/background/tab-menu.ts";
-import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
-import { MessageId } from "../src/lib/messages.ts";
-import { SettingKey } from "../src/lib/settings.ts";
+import {
+  clickTabMenu,
+  createTabMenu,
+  followActiveTab,
+  showTabMenu,
+  type TabMenuDeps,
+  updateTabMenu,
+} from "../../src/background/tab-menu.ts";
+import { CONTAINER_EXCLUSIONS_KEY } from "../../src/lib/container-exclusions.ts";
+import { MessageId } from "../../src/lib/messages.ts";
+import { SettingKey } from "../../src/lib/settings.ts";
 import {
   CONTAINER_ALLOW_MENU_ID,
   CONTAINER_MUTE_MENU_ID,
@@ -13,8 +20,8 @@ import {
   SUBDOMAINS_ALLOW_MENU_ID,
   SUBDOMAINS_MUTE_MENU_ID,
   TAB_MENU_ID,
-} from "../src/lib/tab-menu.ts";
-import { ascii, type FakeMenuItem, type FakeTab, fakeMenus, fakeStorage, fakeTabs, unicode } from "./fakes.ts";
+} from "../../src/lib/tab-menu.ts";
+import { ascii, type FakeMenuItem, type FakeTab, fakeMenus, fakeStorage, fakeTabs, unicode } from "../fakes.ts";
 
 const work = "firefox-container-1";
 const shopping = "firefox-container-2";

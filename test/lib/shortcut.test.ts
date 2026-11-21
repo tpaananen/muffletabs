@@ -7,7 +7,7 @@ import {
   type KeyEventLike,
   keyEventToShortcut,
   normaliseShortcut,
-} from "../src/lib/shortcut.ts";
+} from "../../src/lib/shortcut.ts";
 
 /** A keydown on a US layout; pass `key` to simulate another layout. */
 function key(code: string, mods: Partial<Omit<KeyEventLike, "code">> = {}): KeyEventLike {

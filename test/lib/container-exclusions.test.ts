@@ -12,10 +12,10 @@ import {
   isContainerId,
   removeContainerExclusion,
   sortContainers,
-} from "../src/lib/container-exclusions.ts";
-import { SortDirection } from "../src/lib/exclusions.ts";
-import { DEFAULT_SETTINGS } from "../src/lib/settings.ts";
-import { fakeStorage } from "./fakes.ts";
+} from "../../src/lib/container-exclusions.ts";
+import { SortDirection } from "../../src/lib/exclusions.ts";
+import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
+import { fakeStorage } from "../fakes.ts";
 
 const stored = (ids: unknown) => fakeStorage({ [CONTAINER_EXCLUSIONS_KEY]: ids });
 

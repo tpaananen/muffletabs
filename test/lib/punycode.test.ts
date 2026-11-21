@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { domainToASCII, domainToUnicode } from "node:url";
-import { decodePunycode, toUnicodeHost } from "../src/lib/punycode.ts";
+import { decodePunycode, toUnicodeHost } from "../../src/lib/punycode.ts";
 
 describe("decodePunycode", () => {
   it("decodes the RFC 3492 sample strings", () => {

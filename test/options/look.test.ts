@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { LOOK_KEY, Look, NOVA_DEFAULT_MAJOR, THEME_KEY, Theme } from "../src/lib/appearance.ts";
-import { MessageId } from "../src/lib/messages.ts";
-import { ElementId } from "../src/options/elements.ts";
-import { initAppearance, showCachedAppearance } from "../src/options/look.ts";
-import { fakeStorage } from "./fakes.ts";
-import { byId, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "./options-page.ts";
+import { LOOK_KEY, Look, NOVA_DEFAULT_MAJOR, THEME_KEY, Theme } from "../../src/lib/appearance.ts";
+import { MessageId } from "../../src/lib/messages.ts";
+import { ElementId } from "../../src/options/elements.ts";
+import { initAppearance, showCachedAppearance } from "../../src/options/look.ts";
+import { fakeStorage } from "../fakes.ts";
+import { byId, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "../options-page.ts";
 
 const NOVA_VERSION = `${NOVA_DEFAULT_MAJOR}.0`;
 const CLASSIC_VERSION = `${NOVA_DEFAULT_MAJOR - 1}.0`;

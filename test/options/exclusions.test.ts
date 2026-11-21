@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
-import type { Exclusion } from "../src/lib/exclusions.ts";
-import { MessageId } from "../src/lib/messages.ts";
-import { ElementId, RowClass } from "../src/options/elements.ts";
-import { initExclusions } from "../src/options/exclusions.ts";
-import { ascii, fakeStorage, unicode } from "./fakes.ts";
-import { byId, fakePermissions, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "./options-page.ts";
+import { CONTAINER_EXCLUSIONS_KEY } from "../../src/lib/container-exclusions.ts";
+import type { Exclusion } from "../../src/lib/exclusions.ts";
+import { MessageId } from "../../src/lib/messages.ts";
+import { ElementId, RowClass } from "../../src/options/elements.ts";
+import { initExclusions } from "../../src/options/exclusions.ts";
+import { ascii, fakeStorage, unicode } from "../fakes.ts";
+import { byId, fakePermissions, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "../options-page.ts";
 
 let window: PageWindow;
 

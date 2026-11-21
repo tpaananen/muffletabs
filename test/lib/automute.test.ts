@@ -7,13 +7,13 @@ import {
   recheckExclusions,
   shouldAutoMute,
   unmuteIfExcluded,
-} from "../src/lib/automute.ts";
-import { CONTAINER_EXCLUSIONS_KEY } from "../src/lib/container-exclusions.ts";
-import { toggleGlobalMute } from "../src/lib/global-mute.ts";
-import { DEFAULT_SETTINGS, getSettings, platformDefaults, SettingKey } from "../src/lib/settings.ts";
-import { SYNC_KEY } from "../src/lib/settings-storage.ts";
-import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
-import { ascii, type FakeTab, fakeStorage, fakeTabs, mutedIds, unicode } from "./fakes.ts";
+} from "../../src/lib/automute.ts";
+import { CONTAINER_EXCLUSIONS_KEY } from "../../src/lib/container-exclusions.ts";
+import { toggleGlobalMute } from "../../src/lib/global-mute.ts";
+import { DEFAULT_SETTINGS, getSettings, platformDefaults, SettingKey } from "../../src/lib/settings.ts";
+import { SYNC_KEY } from "../../src/lib/settings-storage.ts";
+import { forgetTab, TrackedList } from "../../src/lib/tracked-tabs.ts";
+import { ascii, type FakeTab, fakeStorage, fakeTabs, mutedIds, unicode } from "../fakes.ts";
 
 describe("shouldAutoMute", () => {
   const unmuted = { muted: false };

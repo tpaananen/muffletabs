@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MUTED_TABS_POPUP, refreshBadge } from "../src/lib/badge.ts";
-import { TrackedList } from "../src/lib/tracked-tabs.ts";
-import { fakeAction, fakeStorage, fakeTabsPermission } from "./fakes.ts";
+import { MUTED_TABS_POPUP, refreshBadge } from "../../src/lib/badge.ts";
+import { TrackedList } from "../../src/lib/tracked-tabs.ts";
+import { fakeAction, fakeStorage, fakeTabsPermission } from "../fakes.ts";
 
 function setup(tracked: number[], hasTabs = false) {
   const action = fakeAction();

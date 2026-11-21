@@ -12,8 +12,8 @@ import {
   parseExclusion,
   SortDirection,
   sortExclusions,
-} from "../src/lib/exclusions.ts";
-import { ascii, unicode } from "./fakes.ts";
+} from "../../src/lib/exclusions.ts";
+import { ascii, unicode } from "../fakes.ts";
 
 function pattern(input: string): string | undefined {
   const result = parseExclusion(input);

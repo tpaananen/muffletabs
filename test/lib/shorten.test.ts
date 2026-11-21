@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { shortenMiddle } from "../src/lib/shorten.ts";
+import { shortenMiddle } from "../../src/lib/shorten.ts";
 
 describe("shortenMiddle", () => {
   it("leaves text that fits alone", () => {

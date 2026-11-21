@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { Command } from "../src/lib/commands.ts";
-import { MessageId } from "../src/lib/messages.ts";
-import type { CommandShortcut } from "../src/lib/shortcut.ts";
-import { ShortcutStorageKey } from "../src/lib/shortcut-toggle.ts";
-import type { ShortcutsDeps } from "../src/options/deps.ts";
-import { ElementId, RECORDING_CLASS, RowClass } from "../src/options/elements.ts";
-import type { Platform } from "../src/options/shortcut-row.ts";
-import { initShortcuts } from "../src/options/shortcuts.ts";
-import { fakeStorage } from "./fakes.ts";
-import { byId, fakeEvent, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "./options-page.ts";
+import { Command } from "../../src/lib/commands.ts";
+import { MessageId } from "../../src/lib/messages.ts";
+import type { CommandShortcut } from "../../src/lib/shortcut.ts";
+import { ShortcutStorageKey } from "../../src/lib/shortcut-toggle.ts";
+import type { ShortcutsDeps } from "../../src/options/deps.ts";
+import { ElementId, RECORDING_CLASS, RowClass } from "../../src/options/elements.ts";
+import type { Platform } from "../../src/options/shortcut-row.ts";
+import { initShortcuts } from "../../src/options/shortcuts.ts";
+import { fakeStorage } from "../fakes.ts";
+import { byId, fakeEvent, fakeStorageEvents, fakeT, loadOptionsPage, type PageWindow, settle } from "../options-page.ts";
 
 const ACTIVE = Command.ToggleActiveTab;
 const ALL = Command.ToggleAllTabs;

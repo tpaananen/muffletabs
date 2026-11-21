@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CONTAINER_EXCLUSIONS_KEY, ContainerMenuItem } from "../src/lib/container-exclusions.ts";
-import { MessageId } from "../src/lib/messages.ts";
-import { DEFAULT_SETTINGS, SettingKey } from "../src/lib/settings.ts";
-import { SYNC_KEY } from "../src/lib/settings-storage.ts";
+import { CONTAINER_EXCLUSIONS_KEY, ContainerMenuItem } from "../../src/lib/container-exclusions.ts";
+import { MessageId } from "../../src/lib/messages.ts";
+import { DEFAULT_SETTINGS, SettingKey } from "../../src/lib/settings.ts";
+import { SYNC_KEY } from "../../src/lib/settings-storage.ts";
 import {
   addTabSiteException,
   addTabSubdomainsException,
@@ -31,8 +31,8 @@ import {
   tabWebsiteMenuItem,
   tabWebsiteMenuItems,
   WebsiteMenuItem,
-} from "../src/lib/tab-menu.ts";
-import { ascii, fakeStorage, unicode } from "./fakes.ts";
+} from "../../src/lib/tab-menu.ts";
+import { ascii, fakeStorage, unicode } from "../fakes.ts";
 
 const none = DEFAULT_SETTINGS;
 

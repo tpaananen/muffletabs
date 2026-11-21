@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isTheme, LOOK_KEY, Look, readLook, readTheme, resolveLook, saveLook, saveTheme, THEME_KEY, Theme } from "../src/lib/appearance.ts";
-import { fakeStorage } from "./fakes.ts";
+import {
+  isTheme,
+  LOOK_KEY,
+  Look,
+  readLook,
+  readTheme,
+  resolveLook,
+  saveLook,
+  saveTheme,
+  THEME_KEY,
+  Theme,
+} from "../../src/lib/appearance.ts";
+import { fakeStorage } from "../fakes.ts";
 
 describe("resolveLook", () => {
   it("picks Classic before Firefox 157 and Nova from it on", () => {

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type MuteAllDeps, restoreAllTabs, toggleAllTabs } from "../src/background/mute-all.ts";
-import { autoMuteNewTab } from "../src/lib/automute.ts";
-import { MUTED_TABS_POPUP } from "../src/lib/badge.ts";
-import { SettingKey } from "../src/lib/settings.ts";
-import { TrackedList } from "../src/lib/tracked-tabs.ts";
-import { ascii, type FakeTab, fakeAction, fakeStorage, fakeTabs, fakeTabsPermission, mutedIds } from "./fakes.ts";
+import { type MuteAllDeps, restoreAllTabs, toggleAllTabs } from "../../src/background/mute-all.ts";
+import { autoMuteNewTab } from "../../src/lib/automute.ts";
+import { MUTED_TABS_POPUP } from "../../src/lib/badge.ts";
+import { SettingKey } from "../../src/lib/settings.ts";
+import { TrackedList } from "../../src/lib/tracked-tabs.ts";
+import { ascii, type FakeTab, fakeAction, fakeStorage, fakeTabs, fakeTabsPermission, mutedIds } from "../fakes.ts";
 
 function setup(tabList: FakeTab[], settings: Record<string, unknown> = {}, hasTabs = false) {
   const tabs = fakeTabs(tabList);

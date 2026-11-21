@@ -16,7 +16,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json",
     "build": "npm run typecheck && node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
-    "test": "node --test \"test/*.test.ts\"",
+    "test": "node --test \"test/**/*.test.ts\"",
     "format": "biome check --write",
     "lint": "biome check && npm run build && web-ext lint --source-dir dist",
     "start": "npm run build && web-ext run --source-dir dist",

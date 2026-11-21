@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isGlobalMuteActive, restoreGlobalMute, ToggleResult, toggleGlobalMute } from "../src/lib/global-mute.ts";
-import { forgetTab, TrackedList } from "../src/lib/tracked-tabs.ts";
-import { fakeStorage, fakeTabs, mutedIds } from "./fakes.ts";
+import { isGlobalMuteActive, restoreGlobalMute, ToggleResult, toggleGlobalMute } from "../../src/lib/global-mute.ts";
+import { forgetTab, TrackedList } from "../../src/lib/tracked-tabs.ts";
+import { fakeStorage, fakeTabs, mutedIds } from "../fakes.ts";
 
 function setup() {
   // Tab 1 was muted by the user beforehand; tabs 2 and 3 are playing.

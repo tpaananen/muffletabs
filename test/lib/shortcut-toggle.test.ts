@@ -8,8 +8,8 @@ import {
   ShortcutStorageKey,
   setShortcutsEnabled,
   shortcutStorageChanged,
-} from "../src/lib/shortcut-toggle.ts";
-import { fakeStorage } from "./fakes.ts";
+} from "../../src/lib/shortcut-toggle.ts";
+import { fakeStorage } from "../fakes.ts";
 
 function setup(shortcuts: Record<string, string> = { toggleTab: "Alt+K", toggleAll: "Alt+Shift+K" }, local = {}) {
   const bound = { ...shortcuts };
