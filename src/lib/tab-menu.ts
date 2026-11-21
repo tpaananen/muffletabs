@@ -4,6 +4,7 @@ import {
   containerExclusionsChanged,
   containerMenuItem,
   getContainerExclusions,
+  isContainerId,
   removeContainerExclusion,
 } from "./container-exclusions.ts";
 import { coversPattern, DomainForm, ExclusionKind, isExcluded, isIpHost, parseExclusion } from "./exclusions.ts";
@@ -29,25 +30,44 @@ export const CONTAINER_MUTE_MENU_ID = "mute-in-container";
 /** A tab menu entry: an item with its title, or a separator, which has none. */
 export type TabMenuEntry = TabMenuItem | { id: string; separator: true };
 
-/** A tab menu item, with the title it shows when it is disabled for want of tab access, if it can be. */
+/** Why an item says more in its title: what clicking it asks for first, or why it cannot be clicked. */
+export const MenuNote = {
+  /** A website "allow sound" item while the extension has no tab access: clicking it asks for that access first. */
+  NeedsTabAccess: "needsTabAccess",
+  /** "Allow sound in this container" while auto-mute is off in normal windows, where container exceptions do nothing. */
+  AutoMuteOff: "autoMuteOff",
+  /** macOS: "allow sound in this container" while no tab in the window is in a container, see containerOffer(). */
+  NoContainerTabs: "noContainerTabs",
+} as const;
+
+export type MenuNote = (typeof MenuNote)[keyof typeof MenuNote];
+
+/** A tab menu item, with the titles it shows instead of `title` for the notes it can have. */
 export interface TabMenuItem {
   id: string;
   title: MessageId;
-  noAccessTitle?: MessageId;
+  noteTitles?: Partial<Record<MenuNote, MessageId>>;
 }
 
 /** Every tab menu entry, in the order they show: Firefox places items in the order they are created. */
 export const TAB_MENU_ITEMS: readonly TabMenuEntry[] = [
-  { id: TAB_MENU_ID, title: MessageId.TabMenuAllowSound, noAccessTitle: MessageId.TabMenuAllowSoundNoAccess },
+  { id: TAB_MENU_ID, title: MessageId.TabMenuAllowSound, noteTitles: { [MenuNote.NeedsTabAccess]: MessageId.TabMenuAllowSoundNoAccess } },
   { id: SITE_MUTE_MENU_ID, title: MessageId.TabMenuMuteSite },
   {
     id: SUBDOMAINS_ALLOW_MENU_ID,
     title: MessageId.TabMenuAllowSubdomains,
-    noAccessTitle: MessageId.TabMenuAllowSubdomainsNoAccess,
+    noteTitles: { [MenuNote.NeedsTabAccess]: MessageId.TabMenuAllowSubdomainsNoAccess },
   },
   { id: SUBDOMAINS_MUTE_MENU_ID, title: MessageId.TabMenuMuteSubdomains },
   { id: SEPARATOR_MENU_ID, separator: true },
-  { id: CONTAINER_ALLOW_MENU_ID, title: MessageId.TabMenuAllowContainer },
+  {
+    id: CONTAINER_ALLOW_MENU_ID,
+    title: MessageId.TabMenuAllowContainer,
+    noteTitles: {
+      [MenuNote.AutoMuteOff]: MessageId.TabMenuAllowContainerAutoMuteOff,
+      [MenuNote.NoContainerTabs]: MessageId.TabMenuAllowContainerNoContainerTabs,
+    },
+  },
   { id: CONTAINER_MUTE_MENU_ID, title: MessageId.TabMenuMuteContainer },
 ];
 
@@ -63,8 +83,8 @@ export function tabMenuChanged(changes: Record<string, unknown>, areaName: strin
 export interface MenuItemState {
   visible: boolean;
   enabled: boolean;
-  /** Set on a website "allow sound" item while the extension has no tab access: its title says clicking asks for it. */
-  needsTabAccess?: true;
+  /** What the item's title says more, see MenuNote and tabMenuTitle(). */
+  note?: MenuNote;
 }
 
 const HIDDEN: MenuItemState = { visible: false, enabled: false };
@@ -86,35 +106,36 @@ export type WebsiteMenuItem = (typeof WebsiteMenuItem)[keyof typeof WebsiteMenuI
 
 const SHOWN: MenuItemState = { visible: true, enabled: true };
 
+/** What an allow/mute pair offers: whether each item can be clicked, and what the allow item's title says more. */
+export interface PairOffer {
+  allow: boolean;
+  mute: boolean;
+  note?: MenuNote;
+}
+
 /**
- * The states of an allow/mute pair: the mute item when `mute`, otherwise the allow item, disabled unless `enabled`.
- * An enabled allow item that `needsTabAccess` says so, see tabMenuTitle().
+ * The states of an allow/mute pair: each item that can be clicked shows. When neither can, the allow item shows
+ * disabled, so that one item of the pair always shows. The allow item carries the offer's note.
  */
-function pairState(
-  allowId: string,
-  muteId: string,
-  enabled: boolean,
-  mute: boolean,
-  needsTabAccess = false,
-): Record<string, MenuItemState> {
-  const allow: MenuItemState = needsTabAccess && enabled ? { visible: true, enabled, needsTabAccess } : { visible: true, enabled };
+function pairState(allowId: string, muteId: string, { allow, mute, note }: PairOffer): Record<string, MenuItemState> {
+  const allowState: MenuItemState = { visible: true, enabled: allow, ...(note ? { note } : {}) };
   return {
-    [allowId]: mute ? HIDDEN : allow,
+    [allowId]: allow || !mute ? allowState : HIDDEN,
     [muteId]: mute ? SHOWN : HIDDEN,
   };
 }
 
 /**
- * The title an item shows in a state: the website "allow sound" items say when clicking them first asks for tab
- * access.
+ * The title an item shows in a state: the item's title for the state's note if it has one, see MenuNote, such as
+ * a website "allow sound" item saying that clicking it first asks for tab access.
  */
 export function tabMenuTitle(entry: TabMenuItem, state: MenuItemState | undefined): MessageId {
-  return state?.needsTabAccess && entry.noAccessTitle ? entry.noAccessTitle : entry.title;
+  return (state?.note && entry.noteTitles?.[state.note]) || entry.title;
 }
 
 /** Whether clicking an item asks for tab access first, see clickTabMenu() in background/tab-menu.ts. */
 export function tabMenuItemNeedsTabAccess(menuItemId: string | number): boolean {
-  return TAB_MENU_ITEMS.some((entry) => entry.id === menuItemId && "noAccessTitle" in entry);
+  return TAB_MENU_ITEMS.some((entry) => entry.id === menuItemId && "noteTitles" in entry && !!entry.noteTitles?.[MenuNote.NeedsTabAccess]);
 }
 
 /**
@@ -126,32 +147,38 @@ export function tabMenuItemNeedsTabAccess(menuItemId: string | number): boolean 
  *
  * The website items follow `website` and `subdomains`; with nothing to add or remove, the "allow sound" item shows
  * disabled. Without tab access a tab's address is unknown, so tabWebsiteMenuItems() offers the "allow sound" items,
- * which then say that clicking them asks for tab access. The container item can be clicked where
- * tabContainerMenuItem() offers one; otherwise "allow sound in this container" shows disabled.
+ * which then say that clicking them asks for tab access. The container items follow `container`, see
+ * containerOffer(); on macOS both may show.
  */
 export function tabMenuState(
   settings: Pick<Settings, "tabMenu">,
   hasTabsPermission: boolean,
-  containerItem: ContainerMenuItem,
+  container: PairOffer,
   website: WebsiteMenuItem,
   subdomains: WebsiteMenuItem,
 ): Record<string, MenuItemState> {
   const websiteEnabled = website !== WebsiteMenuItem.None;
   const subdomainsEnabled = subdomains !== WebsiteMenuItem.None;
-  const containerEnabled = containerItem !== ContainerMenuItem.None;
+  const containerEnabled = container.allow || container.mute;
   if (!settings.tabMenu || !(websiteEnabled || subdomainsEnabled || containerEnabled)) {
     return Object.fromEntries(TAB_MENU_ITEMS.map(({ id }) => [id, HIDDEN]));
   }
-  // There is nothing to remove that could be known without tab access.
-  const muteSite = hasTabsPermission && website === WebsiteMenuItem.Mute;
-  const muteSubdomains = hasTabsPermission && subdomains === WebsiteMenuItem.Mute;
-  const needsTabAccess = !hasTabsPermission;
   return {
-    ...pairState(TAB_MENU_ID, SITE_MUTE_MENU_ID, websiteEnabled, muteSite, needsTabAccess),
-    ...pairState(SUBDOMAINS_ALLOW_MENU_ID, SUBDOMAINS_MUTE_MENU_ID, subdomainsEnabled, muteSubdomains, needsTabAccess),
+    ...pairState(TAB_MENU_ID, SITE_MUTE_MENU_ID, websiteOffer(website, hasTabsPermission)),
+    ...pairState(SUBDOMAINS_ALLOW_MENU_ID, SUBDOMAINS_MUTE_MENU_ID, websiteOffer(subdomains, hasTabsPermission)),
     [SEPARATOR_MENU_ID]: SHOWN,
-    ...pairState(CONTAINER_ALLOW_MENU_ID, CONTAINER_MUTE_MENU_ID, containerEnabled, containerItem === ContainerMenuItem.Mute),
+    ...pairState(CONTAINER_ALLOW_MENU_ID, CONTAINER_MUTE_MENU_ID, container),
   };
+}
+
+/**
+ * What a website pair offers. There is nothing to remove that could be known without tab access, and then a
+ * clickable allow item says that clicking it asks for that access.
+ */
+function websiteOffer(item: WebsiteMenuItem, hasTabsPermission: boolean): PairOffer {
+  const mute = hasTabsPermission && item === WebsiteMenuItem.Mute;
+  const allow = item !== WebsiteMenuItem.None && !mute;
+  return allow && !hasTabsPermission ? { allow, mute, note: MenuNote.NeedsTabAccess } : { allow, mute };
 }
 
 export interface MenuTab {
@@ -160,6 +187,9 @@ export interface MenuTab {
   incognito?: boolean;
   cookieStoreId?: string;
 }
+
+/** What the container items need of a tab: its container, see containerOffer(). */
+export type ContainerTab = Pick<MenuTab, "cookieStoreId">;
 
 /**
  * The exception pattern the tab menu item adds for a tab, or null when there is nothing to add: the tab is in a
@@ -287,25 +317,52 @@ export function tabSubdomainsMenuItem(tab: MenuTab, settings: Pick<Settings, "au
   return tabSubdomainsPattern(tab, settings) !== null ? WebsiteMenuItem.Allow : WebsiteMenuItem.None;
 }
 
-/** The container item the tab menu offers for a tab, read from storage. */
-export async function tabContainerMenuItem(
+/**
+ * What the container items offer on the tabs the menu may open on: the right-clicked tab, or on macOS every tab
+ * in the window, as there the menu is set before it is known which tab it opens on. Each item can be clicked
+ * where it does something on one of `tabs`, see containerMenuItem(): on macOS both can, when the window has tabs
+ * in a container that is an exception and in one that is not.
+ *
+ * When neither can, the allow item says why, if that is not simply that the right-clicked tab is outside any
+ * container: auto-mute is off in normal windows, where container exceptions do nothing, or on macOS no tab in the
+ * window is in a container.
+ */
+export function containerOffer(
+  tabs: readonly ContainerTab[],
+  containers: readonly string[],
+  settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
+  isMac: boolean,
+): PairOffer {
+  const items = tabs.map((tab) => containerMenuItem(tab.cookieStoreId, containers, settings));
+  const allow = items.includes(ContainerMenuItem.Allow);
+  const mute = items.includes(ContainerMenuItem.Mute);
+  if (allow || mute) return { allow, mute };
+  const inContainer = tabs.some((tab) => isContainerId(tab.cookieStoreId));
+  if (!settings.autoMuteNormal && (inContainer || isMac)) return { allow, mute, note: MenuNote.AutoMuteOff };
+  if (!inContainer && isMac) return { allow, mute, note: MenuNote.NoContainerTabs };
+  return { allow, mute };
+}
+
+/** What the container items offer on `tabs`, see containerOffer(); the container exceptions are read from `local`. */
+export async function tabContainerOffer(
   settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
   local: StorageArea,
-  tab: Pick<MenuTab, "cookieStoreId">,
-): Promise<ContainerMenuItem> {
-  return containerMenuItem(tab.cookieStoreId, await getContainerExclusions(local), settings);
+  tabs: readonly ContainerTab[],
+  isMac: boolean,
+): Promise<PairOffer> {
+  return containerOffer(tabs, await getContainerExclusions(local), settings, isMac);
 }
 
 /**
  * Adds the right-clicked tab's container to the exceptions, or removes it, by the item clicked. On macOS the
- * items follow the active tab rather than the clicked one, so either item may be clicked on any container tab:
+ * items follow the window's tabs rather than the clicked one, so either item may be clicked on any tab:
  * each does only what its title says, and nothing where the container items do not apply.
  */
 export async function handleContainerMenuClick(
   settings: Pick<Settings, "tabMenu" | "autoMuteNormal">,
   local: StorageArea,
   menuItemId: string | number,
-  tab: Pick<MenuTab, "cookieStoreId">,
+  tab: ContainerTab,
 ): Promise<void> {
   const id = tab.cookieStoreId;
   if (id === undefined || containerMenuItem(id, [], settings) === ContainerMenuItem.None) return;
@@ -315,8 +372,10 @@ export async function handleContainerMenuClick(
 
 /** Where the items are set for, and what may be known about the tab there. */
 export interface MenuContext {
-  /** On macOS the items follow the active tab, as an open menu cannot change there. */
+  /** On macOS the items follow the active tab and the window's tabs, as an open menu cannot change there. */
   isMac: boolean;
+  /** macOS: the tabs in the window, which the container items follow, see containerOffer(). */
+  windowTabs?: readonly ContainerTab[];
   /** Without the "tabs" permission a tab's address is unknown. */
   hasTabsPermission: boolean;
   /** Whether the tab is the right-clicked one, rather than the active one between menus. */
@@ -354,14 +413,25 @@ export function tabWebsiteMenuItems(
   return { website: tabWebsiteMenuItem(tab, settings), subdomains: tabSubdomainsMenuItem(tab, settings) };
 }
 
-/** Every item's state for a tab, see tabMenuState() and tabWebsiteMenuItems(); the container exceptions are read from `local`. */
+/**
+ * The tabs the container items follow: the tab, or on macOS the window's tabs, see containerOffer(). A private
+ * tab's window has no containers, and nothing from it can be saved, so then only the tab.
+ */
+function containerMenuTabs(tab: MenuTab | undefined, { isMac, windowTabs }: MenuContext): readonly ContainerTab[] {
+  return isMac && windowTabs && !tab?.incognito ? windowTabs : [tab ?? {}];
+}
+
+/**
+ * Every item's state for a tab, see tabMenuState() and tabWebsiteMenuItems(); the container items follow the tabs
+ * containerMenuTabs() gives. The container exceptions are read from `local`.
+ */
 export async function tabMenuStateFor(
   settings: Pick<Settings, "tabMenu" | "autoMuteNormal" | "autoMuteExclusions">,
   local: StorageArea,
   tab: MenuTab | undefined,
   context: MenuContext,
 ): Promise<Record<string, MenuItemState>> {
-  const container = await tabContainerMenuItem(settings, local, tab ?? {});
+  const container = await tabContainerOffer(settings, local, containerMenuTabs(tab, context), context.isMac);
   const { website, subdomains } = tabWebsiteMenuItems(tab, settings, context);
   return tabMenuState(settings, context.hasTabsPermission, container, website, subdomains);
 }

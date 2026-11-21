@@ -75,6 +75,14 @@
     "message": "Allow sound in this container in new tabs",
     "description": "Tab context menu item that adds the right-clicked tab's Firefox container to the exceptions"
   },
+  "tabMenuAllowContainerAutoMuteOff": {
+    "message": "Allow sound in this container in new tabs (auto-mute is off)",
+    "description": "The tabMenuAllowContainer item, disabled while auto-mute is off in normal windows, where container exceptions do nothing"
+  },
+  "tabMenuAllowContainerNoContainerTabs": {
+    "message": "Allow sound in this container in new tabs (no container tabs in this window)",
+    "description": "macOS: the tabMenuAllowContainer item, disabled while no tab in the window is in a Firefox container"
+  },
   "tabMenuMuteContainer": {
     "message": "Mute new tabs in this container again",
     "description": "Tab context menu item that removes the right-clicked tab's Firefox container from the exceptions"

@@ -8,9 +8,10 @@
  * them into a "Mute Tabs" submenu, see tabMenuState().
  *
  * On macOS the items never change while a menu is open: redrawing an open menu with menus.refresh() leaves a
- * second copy of an item in macOS's native menus. So there the items follow the active tab, see followActiveTab(),
- * and "allow sound on this website" can be clicked on every tab, doing nothing where there is nothing to add, see
- * addTabSiteException(). Elsewhere the items follow the right-clicked tab, see showTabMenu().
+ * second copy of an item in macOS's native menus. So there the items are set ahead of time, see followActiveTab():
+ * the website items follow the active tab, and "allow sound on this website" can be clicked on every tab, doing
+ * nothing where there is nothing to add, see addTabSiteException(). The container items follow every tab in the
+ * window, see containerOffer(). Elsewhere the items follow the right-clicked tab, see showTabMenu().
  *
  * In private windows nothing can be clicked, so the submenu does not show: nothing from private browsing is
  * saved, see tabMenuPattern(), and containers do not exist there.
@@ -21,7 +22,7 @@
 import type { MessageId } from "../lib/messages.ts";
 import { createSerialTaskQueue } from "../lib/serial-task-queue.ts";
 import { getSettings, type StorageArea } from "../lib/settings.ts";
-import { type ActiveTabQuery, queryActiveTab } from "../lib/tab-events.ts";
+import { queryActiveTab } from "../lib/tab-events.ts";
 import {
   handleTabMenuClick,
   type MenuItemState,
@@ -59,7 +60,11 @@ export interface TabMenuDeps {
     contains(permissions: browser.permissions.Permissions): Promise<boolean>;
     request(permissions: browser.permissions.Permissions): Promise<boolean>;
   };
-  tabs: ActiveTabQuery<MenuTab> & { get(tabId: number): Promise<MenuTab> };
+  tabs: {
+    /** The active tab, or every tab, of the window last focused. */
+    query(queryInfo: { active?: true; lastFocusedWindow: true }): Promise<MenuTab[]>;
+    get(tabId: number): Promise<MenuTab>;
+  };
   getMessage(name: MessageId): string;
   /** Where settings live, see settings-storage.ts. */
   settings: StorageArea;
@@ -73,14 +78,23 @@ async function getMenuSettings(deps: TabMenuDeps) {
   return { settings, isMac: os === "mac" };
 }
 
-/** Every item's state for a tab, see tabMenuStateFor(): the right-clicked one, or between menus the active one. */
-async function menuState(deps: TabMenuDeps, tab?: MenuTab): Promise<Record<string, MenuItemState>> {
-  const [{ settings, isMac }, hasTabsPermission, target] = await Promise.all([
+/**
+ * Every item's state for a tab, see tabMenuStateFor(): the right-clicked one, or between menus the active one. On
+ * macOS the container items follow the window's tabs, leaving out `closedTabId`, a tab that is closing.
+ */
+async function menuState(deps: TabMenuDeps, tab?: MenuTab, closedTabId?: number): Promise<Record<string, MenuItemState>> {
+  const [{ settings, isMac }, hasTabsPermission, target, windowTabs] = await Promise.all([
     getMenuSettings(deps),
     deps.permissions.contains(TABS_PERMISSION),
     tab ?? queryActiveTab(deps.tabs),
+    deps.tabs.query({ lastFocusedWindow: true }),
   ]);
-  return tabMenuStateFor(settings, deps.local, target, { isMac, hasTabsPermission, rightClicked: tab !== undefined });
+  return tabMenuStateFor(settings, deps.local, target, {
+    isMac,
+    hasTabsPermission,
+    rightClicked: tab !== undefined,
+    windowTabs: windowTabs.filter(({ id }) => id === undefined || id !== closedTabId),
+  });
 }
 
 /**
@@ -137,10 +151,13 @@ export async function updateTabMenu(deps: TabMenuDeps): Promise<void> {
   await updateItems(deps, await menuState(deps));
 }
 
-/** macOS: sets the items for the active tab ahead of time, as an open menu cannot change there. */
-export async function followActiveTab(deps: TabMenuDeps): Promise<void> {
+/**
+ * macOS: sets the items for the active tab and the window's tabs ahead of time, as an open menu cannot change
+ * there. `closedTabId` is a tab that is closing, which Firefox may still list.
+ */
+export async function followActiveTab(deps: TabMenuDeps, closedTabId?: number): Promise<void> {
   const { isMac } = await getMenuSettings(deps);
-  if (isMac) await updateItems(deps, await menuState(deps));
+  if (isMac) await updateItems(deps, await menuState(deps, undefined, closedTabId));
 }
 
 /** Elsewhere than macOS, sets the items for the right-clicked tab, which need not be the active one. */

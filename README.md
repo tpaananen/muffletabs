@@ -17,9 +17,10 @@ unmute the active tab.
   auto-muted tab is unmuted when it opens a listed website; tabs muted manually stay muted.
 - **Container exceptions**: new tabs in a chosen Firefox container stay unmuted. Containers are added and
   removed from the tab context menu and are stored per device, as container ids differ between profiles.
-- **Tab menu**: the "Mute Tabs" submenu in the tab context menu adds or removes the tab's website, or the
-  website with all its subdomains, as an exception. It is not shown in private windows and can be hidden on the
-  options page.
+- **Tab menu**: the "Mute Tabs" submenu in the tab context menu adds or removes the tab's website, the website
+  with all its subdomains, or the tab's container as an exception. It is not shown in private windows and can be
+  hidden on the options page. A greyed-out item says why when it can. On macOS the menu cannot change
+  once open, so the container items follow every tab in the window rather than the right-clicked one.
 - **Mute or unmute the active tab**: `Alt+K`.
 - **Mute or unmute all tabs**: `Alt+Shift+K` or the toolbar button. The first press mutes every unmuted tab;
   the second unmutes only the tabs it muted. While active, the button shows how many tabs will be restored and,

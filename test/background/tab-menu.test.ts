@@ -325,6 +325,49 @@ describe("followActiveTab", () => {
     assert.deepEqual(state(menus.items), menu(shown, shown, disabled));
   });
 
+  it("lets the container items on macOS follow every tab in the window, not only the active one", async () => {
+    const home = "firefox-container-2";
+    const windowTabs: FakeTab[] = [
+      { id: 1, muted: false, active: true, url: "https://example.com/" },
+      { id: 2, muted: false, cookieStoreId: home },
+    ];
+    const { menus, deps } = setup({ os: "mac", tabs: windowTabs, existing: allShown });
+    await followActiveTab(deps);
+    assert.deepEqual(state(menus.items), menu(shown, shown, shown));
+
+    windowTabs.push({ id: 3, muted: false, cookieStoreId: work });
+    const both = setup({ os: "mac", containers: [work], tabs: windowTabs, existing: allShown });
+    await followActiveTab(both.deps);
+    assert.deepEqual(state(both.menus.items), { ...menu(shown, shown, shown), [CONTAINER_MUTE_MENU_ID]: shown });
+  });
+
+  it("leaves out a closing tab on macOS, which Firefox may still list", async () => {
+    const windowTabs: FakeTab[] = [
+      { id: 1, muted: false, active: true, url: "https://example.com/" },
+      { id: 2, muted: false, cookieStoreId: work },
+    ];
+    const { menus, deps } = setup({ os: "mac", tabs: windowTabs, existing: allShown });
+    await followActiveTab(deps, 2);
+    assert.deepEqual(state(menus.items), menu(shown, shown, disabled));
+    assert.equal(menus.items[CONTAINER_ALLOW_MENU_ID]?.title, MessageId.TabMenuAllowContainerNoContainerTabs);
+  });
+
+  it("says on macOS why the container item is disabled", async () => {
+    const plain: FakeTab[] = [{ id: 1, muted: false, active: true, url: "https://example.com/" }];
+    const noContainers = setup({ os: "mac", tabs: plain, existing: allShown });
+    await followActiveTab(noContainers.deps);
+    assert.equal(noContainers.menus.items[CONTAINER_ALLOW_MENU_ID]?.title, MessageId.TabMenuAllowContainerNoContainerTabs);
+
+    const off = setup({ os: "mac", settings: { [SettingKey.AutoMuteNormal]: false }, tabs, existing: allShown });
+    await followActiveTab(off.deps);
+    assert.deepEqual(state(off.menus.items), menu(shown, shown, disabled));
+    assert.equal(off.menus.items[CONTAINER_ALLOW_MENU_ID]?.title, MessageId.TabMenuAllowContainerAutoMuteOff);
+
+    const allowed = setup({ os: "mac", tabs, existing: allShown });
+    await followActiveTab(allowed.deps);
+    assert.equal(allowed.menus.items[CONTAINER_ALLOW_MENU_ID]?.title, MessageId.TabMenuAllowContainer);
+  });
+
   it("hides every item on macOS while the active tab is in a private window", async () => {
     const settings = { [SettingKey.TabMenu]: true };
     const active = [{ id: 1, muted: false, active: true, incognito: true, url: "https://example.com/", cookieStoreId: "firefox-private" }];

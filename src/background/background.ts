@@ -102,14 +102,16 @@ browser.menus.onShown.addListener((info, tab) => {
 
 // ── 3. Tabs open, change, close or are switched to ───────────────────────────────────────────────────
 
+// macOS: the website items of the tab menu follow the active tab, and the container items every tab in the
+// window, see followActiveTab(). `closedTabId` is a tab that is closing, which Firefox may still list.
+const onActiveTabChanged = (closedTabId?: number) => {
+  followActiveTab(tabMenuDeps, closedTabId).catch(logError(LogContext.FollowActiveTab));
+};
+
 browser.tabs.onCreated.addListener((tab) => {
   autoMuteNewTab(autoMuteDeps, tab).catch(logError(LogContext.AutoMute));
+  onActiveTabChanged();
 });
-
-// macOS: the website and container items of the tab menu follow the active tab, see followActiveTab().
-const onActiveTabChanged = () => {
-  followActiveTab(tabMenuDeps).catch(logError(LogContext.FollowActiveTab));
-};
 
 browser.tabs.onUpdated.addListener(
   (tabId, changeInfo, tab) => {
@@ -126,10 +128,13 @@ browser.tabs.onRemoved.addListener((tabId) => {
   forgetTab(session, tabId)
     .then(() => refreshBadge(badgeDeps))
     .catch(logError(LogContext.ForgetClosedTab));
+  onActiveTabChanged(tabId);
 });
 
-browser.tabs.onActivated.addListener(onActiveTabChanged);
-browser.windows.onFocusChanged.addListener(onActiveTabChanged);
+browser.tabs.onActivated.addListener(() => onActiveTabChanged());
+browser.tabs.onAttached.addListener(() => onActiveTabChanged());
+browser.tabs.onDetached.addListener(() => onActiveTabChanged());
+browser.windows.onFocusChanged.addListener(() => onActiveTabChanged());
 
 // ── 4. Settings or permissions change ────────────────────────────────────────────────────────────────
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CONTAINER_EXCLUSIONS_KEY, ContainerMenuItem } from "../../src/lib/container-exclusions.ts";
+import { CONTAINER_EXCLUSIONS_KEY } from "../../src/lib/container-exclusions.ts";
 import { MessageId } from "../../src/lib/messages.ts";
 import { DEFAULT_SETTINGS, SettingKey } from "../../src/lib/settings.ts";
 import { SYNC_KEY } from "../../src/lib/settings-storage.ts";
@@ -9,8 +9,10 @@ import {
   addTabSubdomainsException,
   CONTAINER_ALLOW_MENU_ID,
   CONTAINER_MUTE_MENU_ID,
+  containerOffer,
   handleContainerMenuClick,
   handleTabMenuClick,
+  MenuNote,
   removeTabSiteException,
   removeTabSubdomainsException,
   SEPARATOR_MENU_ID,
@@ -19,7 +21,7 @@ import {
   SUBDOMAINS_MUTE_MENU_ID,
   TAB_MENU_ID,
   TAB_MENU_ITEMS,
-  tabContainerMenuItem,
+  tabContainerOffer,
   tabMenuChanged,
   tabMenuPattern,
   tabMenuRemovablePattern,
@@ -187,10 +189,10 @@ describe("container menu items", () => {
   const work = { cookieStoreId: "firefox-container-1" };
   const listed = () => fakeStorage({ [CONTAINER_EXCLUSIONS_KEY]: [work.cookieStoreId] });
 
-  it("reads the item for a tab from storage", async () => {
-    assert.equal(await tabContainerMenuItem(none, fakeStorage(), work), ContainerMenuItem.Allow);
-    assert.equal(await tabContainerMenuItem(none, listed(), work), ContainerMenuItem.Mute);
-    assert.equal(await tabContainerMenuItem({ ...none, tabMenu: false }, listed(), work), ContainerMenuItem.None);
+  it("reads the items for a tab from storage", async () => {
+    assert.deepEqual(await tabContainerOffer(none, fakeStorage(), [work], false), { allow: true, mute: false });
+    assert.deepEqual(await tabContainerOffer(none, listed(), [work], false), { allow: false, mute: true });
+    assert.deepEqual(await tabContainerOffer({ ...none, tabMenu: false }, listed(), [work], false), { allow: false, mute: false });
   });
 
   it("allows sound in the clicked tab's container, and mutes it again", async () => {
@@ -401,12 +403,50 @@ describe("handleTabMenuClick", () => {
   });
 });
 
+describe("containerOffer", () => {
+  const work = { cookieStoreId: "firefox-container-1" };
+  const home = { cookieStoreId: "firefox-container-2" };
+  const plain = { cookieStoreId: "firefox-default" };
+  const listed = [work.cookieStoreId];
+  const autoMuteOff = { ...none, autoMuteNormal: false };
+
+  it("on macOS says auto-mute is off, where container exceptions do nothing", () => {
+    for (const tabs of [[plain], [plain, work]]) {
+      assert.deepEqual(containerOffer(tabs, listed, autoMuteOff, true), { allow: false, mute: false, note: MenuNote.AutoMuteOff });
+    }
+  });
+
+  it("on macOS says when no tab in the window is in a container", () => {
+    assert.deepEqual(containerOffer([plain, {}], listed, none, true), { allow: false, mute: false, note: MenuNote.NoContainerTabs });
+    assert.deepEqual(containerOffer([], listed, none, true), { allow: false, mute: false, note: MenuNote.NoContainerTabs });
+  });
+
+  it("on macOS offers each item that does something on a tab in the window, whichever tab is active", () => {
+    assert.deepEqual(containerOffer([plain, home], listed, none, true), { allow: true, mute: false });
+    assert.deepEqual(containerOffer([plain, work], listed, none, true), { allow: false, mute: true });
+    assert.deepEqual(containerOffer([plain, work, home], listed, none, true), { allow: true, mute: true });
+  });
+
+  it("elsewhere follows the right-clicked tab, saying only that auto-mute is off on a container tab", () => {
+    assert.deepEqual(containerOffer([home], listed, none, false), { allow: true, mute: false });
+    assert.deepEqual(containerOffer([work], listed, none, false), { allow: false, mute: true });
+    assert.deepEqual(containerOffer([plain], listed, none, false), { allow: false, mute: false });
+    assert.deepEqual(containerOffer([plain], listed, autoMuteOff, false), { allow: false, mute: false });
+    assert.deepEqual(containerOffer([home], listed, autoMuteOff, false), { allow: false, mute: false, note: MenuNote.AutoMuteOff });
+  });
+});
+
 describe("tabMenuState", () => {
   const on = { tabMenu: true };
   const shown = { visible: true, enabled: true };
   const disabled = { visible: true, enabled: false };
   const hidden = { visible: false, enabled: false };
-  const noAccess = { visible: true, enabled: true, needsTabAccess: true };
+  const noAccess = { visible: true, enabled: true, note: MenuNote.NeedsTabAccess };
+  const offer = {
+    None: { allow: false, mute: false },
+    Allow: { allow: true, mute: false },
+    Mute: { allow: false, mute: true },
+  };
   const { Allow, Mute, None } = WebsiteMenuItem;
   const allHidden = {
     [TAB_MENU_ID]: hidden,
@@ -419,21 +459,21 @@ describe("tabMenuState", () => {
   };
 
   it("shows one item of each pair and the separator, those that do not apply disabled, so that Firefox groups them in a submenu", () => {
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, true, offer.None, Allow, Allow), {
       ...allHidden,
       [TAB_MENU_ID]: shown,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
       [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
     });
-    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.Allow, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, false, offer.Allow, Allow, Allow), {
       ...allHidden,
       [TAB_MENU_ID]: noAccess,
       [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
       [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: shown,
     });
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Allow, None, None), {
+    assert.deepEqual(tabMenuState(on, true, offer.Allow, None, None), {
       ...allHidden,
       [TAB_MENU_ID]: disabled,
       [SUBDOMAINS_ALLOW_MENU_ID]: disabled,
@@ -443,14 +483,14 @@ describe("tabMenuState", () => {
   });
 
   it("shows the subdomains items when only they apply", () => {
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, None, Mute), {
+    assert.deepEqual(tabMenuState(on, true, offer.None, None, Mute), {
       ...allHidden,
       [TAB_MENU_ID]: disabled,
       [SUBDOMAINS_MUTE_MENU_ID]: shown,
       [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
     });
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, None, Allow), {
+    assert.deepEqual(tabMenuState(on, true, offer.None, None, Allow), {
       ...allHidden,
       [TAB_MENU_ID]: disabled,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
@@ -460,7 +500,7 @@ describe("tabMenuState", () => {
   });
 
   it("shows the container's mute item for a listed one", () => {
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.Mute, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, true, offer.Mute, Allow, Allow), {
       ...allHidden,
       [TAB_MENU_ID]: shown,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
@@ -470,14 +510,14 @@ describe("tabMenuState", () => {
   });
 
   it("shows the website's mute item instead of its allow item for a website that is an exception", () => {
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, Mute, Allow), {
+    assert.deepEqual(tabMenuState(on, true, offer.None, Mute, Allow), {
       ...allHidden,
       [SITE_MUTE_MENU_ID]: shown,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
       [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
     });
-    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.Allow, Mute, Mute), {
+    assert.deepEqual(tabMenuState(on, false, offer.Allow, Mute, Mute), {
       ...allHidden,
       [TAB_MENU_ID]: noAccess,
       [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
@@ -487,7 +527,7 @@ describe("tabMenuState", () => {
   });
 
   it("offers the allow items without tab access, never the mute items, as nothing to remove can be known", () => {
-    assert.deepEqual(tabMenuState(on, false, ContainerMenuItem.None, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, false, offer.None, Allow, Allow), {
       ...allHidden,
       [TAB_MENU_ID]: noAccess,
       [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
@@ -496,9 +536,27 @@ describe("tabMenuState", () => {
     });
   });
 
+  it("shows both container items when both can be clicked, and the allow item's note", () => {
+    assert.deepEqual(tabMenuState(on, true, { allow: true, mute: true }, Allow, Allow), {
+      ...allHidden,
+      [TAB_MENU_ID]: shown,
+      [SUBDOMAINS_ALLOW_MENU_ID]: shown,
+      [SEPARATOR_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: shown,
+      [CONTAINER_MUTE_MENU_ID]: shown,
+    });
+    assert.deepEqual(tabMenuState(on, true, { allow: false, mute: false, note: MenuNote.AutoMuteOff }, Allow, Allow), {
+      ...allHidden,
+      [TAB_MENU_ID]: shown,
+      [SUBDOMAINS_ALLOW_MENU_ID]: shown,
+      [SEPARATOR_MENU_ID]: shown,
+      [CONTAINER_ALLOW_MENU_ID]: { ...disabled, note: MenuNote.AutoMuteOff },
+    });
+  });
+
   it("hides every item while the setting is off, or when none could be clicked", () => {
-    assert.deepEqual(tabMenuState({ tabMenu: false }, true, ContainerMenuItem.Allow, Allow, Allow), allHidden);
-    assert.deepEqual(tabMenuState(on, true, ContainerMenuItem.None, None, None), allHidden);
+    assert.deepEqual(tabMenuState({ tabMenu: false }, true, offer.Allow, Allow, Allow), allHidden);
+    assert.deepEqual(tabMenuState(on, true, offer.None, None, None), allHidden);
   });
 });
 
@@ -510,9 +568,17 @@ describe("tabMenuTitle", () => {
   };
 
   it("says when a website item needs tab access", () => {
-    const noAccess = { visible: true, enabled: false, needsTabAccess: true } as const;
+    const noAccess = { visible: true, enabled: false, note: MenuNote.NeedsTabAccess } as const;
     assert.equal(tabMenuTitle(item(TAB_MENU_ID), noAccess), MessageId.TabMenuAllowSoundNoAccess);
     assert.equal(tabMenuTitle(item(SUBDOMAINS_ALLOW_MENU_ID), noAccess), MessageId.TabMenuAllowSubdomainsNoAccess);
+  });
+
+  it("says why the container allow item is disabled", () => {
+    const off = { visible: true, enabled: false, note: MenuNote.AutoMuteOff } as const;
+    const noTabs = { visible: true, enabled: false, note: MenuNote.NoContainerTabs } as const;
+    assert.equal(tabMenuTitle(item(CONTAINER_ALLOW_MENU_ID), off), MessageId.TabMenuAllowContainerAutoMuteOff);
+    assert.equal(tabMenuTitle(item(CONTAINER_ALLOW_MENU_ID), noTabs), MessageId.TabMenuAllowContainerNoContainerTabs);
+    assert.equal(tabMenuTitle(item(TAB_MENU_ID), off), MessageId.TabMenuAllowSound);
   });
 
   it("keeps the plain title otherwise", () => {

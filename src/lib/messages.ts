@@ -14,6 +14,8 @@ export const MessageId = {
   TabMenuAllowSoundNoAccess: "tabMenuAllowSoundNoAccess",
   TabMenuAllowSubdomainsNoAccess: "tabMenuAllowSubdomainsNoAccess",
   TabMenuAllowContainer: "tabMenuAllowContainer",
+  TabMenuAllowContainerAutoMuteOff: "tabMenuAllowContainerAutoMuteOff",
+  TabMenuAllowContainerNoContainerTabs: "tabMenuAllowContainerNoContainerTabs",
   TabMenuMuteContainer: "tabMenuMuteContainer",
 
   SaveFailed: "saveFailed",
