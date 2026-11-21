@@ -10,7 +10,7 @@ import {
 } from "../../src/lib/automute.ts";
 import { CONTAINER_EXCLUSIONS_KEY } from "../../src/lib/container-exclusions.ts";
 import { toggleGlobalMute } from "../../src/lib/global-mute.ts";
-import { DEFAULT_SETTINGS, getSettings, platformDefaults, SettingKey } from "../../src/lib/settings.ts";
+import { DEFAULT_SETTINGS, getSettings, SettingKey } from "../../src/lib/settings.ts";
 import { SYNC_KEY } from "../../src/lib/settings-storage.ts";
 import { forgetTab, TrackedList } from "../../src/lib/tracked-tabs.ts";
 import { ascii, type FakeTab, fakeStorage, fakeTabs, mutedIds, unicode } from "../fakes.ts";
@@ -43,12 +43,6 @@ describe("shouldAutoMute", () => {
 describe("getSettings", () => {
   it("returns defaults for empty storage", async () => {
     assert.deepEqual(await getSettings(fakeStorage()), DEFAULT_SETTINGS);
-  });
-
-  it("uses the given defaults, with the tab menu off on macOS", async () => {
-    assert.equal((await getSettings(fakeStorage(), platformDefaults("mac"))).tabMenu, false);
-    assert.equal((await getSettings(fakeStorage(), platformDefaults("win"))).tabMenu, true);
-    assert.equal((await getSettings(fakeStorage({ tabMenu: true }), platformDefaults("mac"))).tabMenu, true);
   });
 
   it("uses stored values and ignores malformed ones", async () => {

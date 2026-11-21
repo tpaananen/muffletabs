@@ -37,22 +37,21 @@ interface PageState {
   privateAllowed: boolean;
 }
 
-/** `defaults` are the platform's, see platformDefaults(). */
-export async function initSettings(deps: AutoMuteDeps, defaults: Readonly<Settings>): Promise<void> {
+export async function initSettings(deps: AutoMuteDeps): Promise<void> {
   const state: PageState = { privateAllowed: true };
-  followOtherPages(deps, defaults, state);
+  followOtherPages(deps, state);
   state.privateAllowed = await deps.extension.isAllowedIncognitoAccess();
-  showBooleanSettings(await getSettings(deps.settings, defaults), state.privateAllowed);
+  showBooleanSettings(await getSettings(deps.settings), state.privateAllowed);
   for (const key of BOOLEAN_SETTING_KEYS) {
     saveOnChange(deps, key, state);
   }
 }
 
 /** Follow changes made in another options page. */
-function followOtherPages(deps: AutoMuteDeps, defaults: Readonly<Settings>, state: Readonly<PageState>): void {
+function followOtherPages(deps: AutoMuteDeps, state: Readonly<PageState>): void {
   deps.onStorageChanged.addListener((changes, areaName) => {
     if (settingsChanged(changes, areaName, BOOLEAN_SETTING_KEYS)) {
-      getSettings(deps.settings, defaults)
+      getSettings(deps.settings)
         .then((settings) => showBooleanSettings(settings, state.privateAllowed))
         .catch(logError(LogContext.ShowAutoMuteSettings));
     }

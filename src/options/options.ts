@@ -3,7 +3,6 @@
  * each section is given what it needs, see deps.ts.
  */
 import { LogContext, logError } from "../lib/log.ts";
-import { platformDefaults } from "../lib/settings.ts";
 import { settingsStorage } from "../lib/settings-storage.ts";
 import { createI18n } from "../ui/i18n.ts";
 import { initSettings } from "./auto-mute.ts";
@@ -45,7 +44,7 @@ async function init(): Promise<void> {
   initTabAccess(tabAccessDeps);
   await Promise.all([
     initAppearance(lookDeps),
-    initSettings(autoMuteDeps, platformDefaults(os)),
+    initSettings(autoMuteDeps),
     initExclusions(exclusionsDeps),
     initShortcuts(shortcutsDeps, { os, isMac: os === "mac" }),
     initSync(syncDeps),

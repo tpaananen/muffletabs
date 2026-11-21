@@ -121,7 +121,7 @@ export function tabMenuItemNeedsTabAccess(menuItemId: string | number): boolean 
  * Every item's state. Firefox groups an add-on's items into a submenu named after the add-on only while two or
  * more of them show, so the items that do not apply to a tab show disabled rather than hidden: one item of each
  * pair (the website, the website and its subdomains, the container) always shows, with a separator before the
- * container pair. Nothing shows while the tab menu setting is off (off by default on macOS), or when no item
+ * container pair. Nothing shows while the tab menu setting is off, or when no item
  * could be clicked.
  *
  * The website items follow `website` and `subdomains`; with nothing to add or remove, the "allow sound" item shows

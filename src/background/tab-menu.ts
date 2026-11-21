@@ -16,13 +16,11 @@
  * saved, see tabMenuPattern(), and containers do not exist there.
  *
  * After they are created, the items are only updated, never removed and created again, to change the native menu
- * as little as possible; createTabMenu() recreates them only when no menu is open. Dead copies of
- * an item can still pile up in the tab menu: that is a Firefox bug in macOS's native context menus, which
- * does not happen with widget.macos.native-context-menus set to false.
+ * as little as possible; createTabMenu() recreates them only when no menu is open.
  */
 import type { MessageId } from "../lib/messages.ts";
 import { createSerialTaskQueue } from "../lib/serial-task-queue.ts";
-import { getSettings, platformDefaults, type StorageArea } from "../lib/settings.ts";
+import { getSettings, type StorageArea } from "../lib/settings.ts";
 import { type ActiveTabQuery, queryActiveTab } from "../lib/tab-events.ts";
 import {
   handleTabMenuClick,
@@ -69,10 +67,10 @@ export interface TabMenuDeps {
   local: StorageArea;
 }
 
-/** The settings with this platform's defaults (the tab menu starts off on macOS), and whether it is macOS. */
+/** The settings, and whether it is macOS. */
 async function getMenuSettings(deps: TabMenuDeps) {
-  const { os } = await deps.runtime.getPlatformInfo();
-  return { settings: await getSettings(deps.settings, platformDefaults(os)), isMac: os === "mac" };
+  const [{ os }, settings] = await Promise.all([deps.runtime.getPlatformInfo(), getSettings(deps.settings)]);
+  return { settings, isMac: os === "mac" };
 }
 
 /** Every item's state for a tab, see tabMenuStateFor(): the right-clicked one, or between menus the active one. */

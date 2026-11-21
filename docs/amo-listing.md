@@ -39,7 +39,6 @@ Mute Tabs keeps new tabs quiet until you want to hear them. Every new tab starts
 <li>Container exceptions are listed by the number in the container's cookie store ID, such as <code>firefox-container-3</code>, not by name. Showing a container's name, colour and icon needs the <code>contextualIdentities</code> permission. Firefox does not let add-ons ask for it as an optional permission, and having it turns containers on in Firefox for everyone, so Mute Tabs does without it. Container exceptions are kept on each device and do not sync, because the same container can have a different ID on another device.</li>
 <li>To mute private tabs, allow the add-on in private windows (about:addons → Mute Tabs → Run in Private Windows).</li>
 <li>The tab menu items do not show in private windows, so nothing from private browsing is saved or synced. You can still type exceptions in the Preferences.</li>
-<li>On macOS, the tab menu item starts off, because Firefox's native menus there can leave duplicate copies of it. You can turn it on under Website and container exceptions.</li>
 <li>The toolbar button's list of tabs to restore is cleared when Firefox restarts.</li>
 <li>Preferences come in Firefox's Classic or Nova look, in a light or dark theme or following Firefox's website appearance.</li>
 <li>Desktop Firefox only; Firefox for Android is not supported.</li>

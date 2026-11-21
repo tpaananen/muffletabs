@@ -191,15 +191,11 @@ describe("updateTabMenu", () => {
     assert.deepEqual(visible(menus.items), Object.fromEntries(ALL_IDS.map((id) => [id, false])));
   });
 
-  it("starts with the website item off on macOS only", async () => {
-    for (const [os, settings, shown] of [
-      ["mac", {}, false],
-      ["mac", { [SettingKey.TabMenu]: true }, true],
-      ["linux", {}, true],
-    ] as const) {
-      const { menus, deps } = setup({ os, settings, existing: allShown });
+  it("shows the website item by default on every platform", async () => {
+    for (const os of ["mac", "linux", "win"]) {
+      const { menus, deps } = setup({ os, existing: allShown });
       await updateTabMenu(deps);
-      assert.equal(menus.items[TAB_MENU_ID]?.visible, shown, `${os} ${JSON.stringify(settings)}`);
+      assert.equal(menus.items[TAB_MENU_ID]?.visible, true, os);
     }
   });
 
@@ -425,10 +421,10 @@ describe("clickTabMenu", () => {
     assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], []);
   });
 
-  it("follows the platform defaults: the container items do nothing on macOS while the tab menu is off", async () => {
+  it("allows sound in the tab's container on macOS with the default settings", async () => {
     const { local, deps } = setup({ os: "mac" });
     await clickTabMenu(deps, CONTAINER_ALLOW_MENU_ID, { cookieStoreId: work });
-    assert.equal(local.data[CONTAINER_EXCLUSIONS_KEY], undefined);
+    assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], [work]);
   });
 
   it("does nothing without a tab or for another item", async () => {

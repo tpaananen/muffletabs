@@ -19,7 +19,7 @@ unmute the active tab.
   removed from the tab context menu and are stored per device, as container ids differ between profiles.
 - **Tab menu**: the "Mute Tabs" submenu in the tab context menu adds or removes the tab's website, or the
   website with all its subdomains, as an exception. It is not shown in private windows and can be hidden on the
-  options page (hidden by default on macOS).
+  options page.
 - **Mute or unmute the active tab**: `Alt+K`.
 - **Mute or unmute all tabs**: `Alt+Shift+K` or the toolbar button. The first press mutes every unmuted tab;
   the second unmutes only the tabs it muted. While active, the button shows how many tabs will be restored and,
