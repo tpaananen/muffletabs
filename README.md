@@ -1,11 +1,7 @@
 # <img src="static/icons/icon.svg" width="32" height="32" alt=""> Mute Tabs
 
-A Firefox extension that keeps new tabs quiet until you want to hear them. New tabs are muted
-automatically, in normal and private windows as you choose, except on the websites you list: whole domains,
-all their subdomains, or local development servers on `localhost`, either on every port or just one.
-The toolbar button mutes every tab at once and remembers which ones it muted, so pressing it again unmutes
-only those and tabs you muted yourself stay muted. Optional keyboard shortcuts do the same, and also mute or
-unmute the active tab.
+A Firefox extension that mutes new tabs automatically, except on websites you allow. One click on the
+toolbar button mutes every tab, and the next unmutes only those it muted.
 
 ## Features
 
