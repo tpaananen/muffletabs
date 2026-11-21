@@ -19,7 +19,7 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "format": "biome check --write",
     "lint": "biome check && npm run build && web-ext lint --source-dir dist",
-    "start": "npm run build && web-ext run --source-dir dist",
+    "start": "npm run build && web-ext run --source-dir dist --start-url about:addons",
     "package": "npm run build && web-ext build --source-dir dist --overwrite-dest",
     "package:source": "node scripts/package-source.mjs",
     "screenshots": "npm run build && node scripts/update-screenshots.mjs",
