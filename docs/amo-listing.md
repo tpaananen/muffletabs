@@ -66,8 +66,8 @@ The package is built from the attached source with esbuild (bundled, not minifie
   ./build.sh
 
 Needs Node 22.18 or newer and npm; AMO's default environment (Ubuntu 24.04, Node 24, npm 11) works. It runs
-npm ci and npm run package; dist/ then holds exactly the files of the package. README.md, "Building from
-source", has the details.
+npm ci and npm run package; dist/ then holds exactly the files of the package. docs/DEVELOPING.md,
+"Building from source", has the details.
 
 Permissions:
 - storage: the settings (storage.sync, or storage.local if the user turns sync off) and the tabs it muted
