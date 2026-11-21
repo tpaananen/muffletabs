@@ -4,12 +4,8 @@
     "description": "Name of the extension"
   },
   "extensionDescription": {
-    "message": "New tabs start muted, except on websites you allow. One click mutes every tab, and the next unmutes only those it muted.",
+    "message": "Mutes every new tab automatically, lets sound play on sites you trust, and mutes or restores all tabs with one click.",
     "description": "Add-ons Manager description"
-  },
-  "commandToggleActiveTab": {
-    "message": "Mute or unmute the active tab",
-    "description": "Keyboard command"
   },
   "commandToggleAllTabs": {
     "message": "Mute all tabs, or restore the tabs muted this way",
@@ -313,16 +309,16 @@
   "shortcutsEnabled": {
     "message": "Use keyboard shortcuts"
   },
+  "shortcutsFirefoxMuteHint": {
+    "message": "To mute or unmute only the current tab, use Firefox's own shortcut, $1 by default.",
+    "description": "Hint under the shortcut list; $1 is shown as code: Ctrl+M, Firefox's built-in shortcut for muting a tab"
+  },
   "shortcutsEnabledHint": {
     "message": "Review the shortcuts below before enabling them. Shortcuts can be changed only while enabled. While disabled, their keys remain available to web pages and other extensions."
   },
   "shortcutEditHint": {
     "message": "Then press the new key combination, or Escape to cancel.",
     "description": "Second line of the edit button's tooltip, under shortcutEditLabel"
-  },
-  "shortcutTitleActiveTab": {
-    "message": "Mute active tab",
-    "description": "Short name of a keyboard command, above its description"
   },
   "shortcutTitleAllTabs": {
     "message": "Mute all tabs",

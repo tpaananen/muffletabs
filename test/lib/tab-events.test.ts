@@ -1,32 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { autoMuteNewTab } from "../../src/lib/automute.ts";
-import { handleTabUpdated, queryActiveTab, toggleActiveTab } from "../../src/lib/tab-events.ts";
+import { handleTabUpdated, queryActiveTab } from "../../src/lib/tab-events.ts";
 import { TrackedList } from "../../src/lib/tracked-tabs.ts";
 import { ascii, fakeStorage, fakeTabs, mutedIds } from "../fakes.ts";
-
-describe("toggleActiveTab", () => {
-  it("flips the given tab", async () => {
-    const tabs = fakeTabs([{ id: 1, muted: false }]);
-    await toggleActiveTab({ tabs }, { id: 1, mutedInfo: { muted: false } });
-    assert.deepEqual(mutedIds(tabs.tabs), [1]);
-    await toggleActiveTab({ tabs }, { id: 1, mutedInfo: { muted: true } });
-    assert.deepEqual(mutedIds(tabs.tabs), []);
-  });
-
-  it("falls back to the active tab", async () => {
-    const tabs = fakeTabs([
-      { id: 1, muted: false },
-      { id: 2, muted: true, active: true },
-    ]);
-    await toggleActiveTab({ tabs });
-    assert.deepEqual(mutedIds(tabs.tabs), []);
-  });
-
-  it("does nothing without a tab", async () => {
-    await toggleActiveTab({ tabs: fakeTabs([]) });
-  });
-});
 
 describe("handleTabUpdated", () => {
   function setup() {

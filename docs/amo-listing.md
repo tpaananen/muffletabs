@@ -15,37 +15,48 @@ The *Permissions and data* tab comes from the manifest, and *Release Notes* from
 ## Summary
 
 ```text
-New tabs start muted, except on websites you allow. One click mutes every tab, and the next unmutes only those it muted.
+Mutes every new tab automatically, lets sound play on sites you trust, and mutes or restores all tabs with one click.
 ```
 
 ## Description
 
 ```html
-Muffle Tabs keeps new tabs quiet until you want to hear them. Every new tab starts muted, so a video that starts playing on a page you just opened stays silent. When you do want the sound, unmute the tab from its speaker icon.
+Muffle Tabs mutes every new tab as it opens, so a video that starts playing on a page you just opened stays silent until you unmute the tab.
 
-<b>What it does</b>
+<b>When tabs are muted</b>
 <ul>
-<li><b>Mutes new tabs automatically</b>, in normal and private windows. You can turn each one off separately.</li>
-<li><b>Lets sound play on websites you choose.</b> Add <code>example.com</code>, <code>*.example.com</code> to include all its subdomains, or <code>localhost</code> / <code>localhost:3000</code> for local development. You can also right-click a tab and choose "Allow sound on this website in new tabs", and later "Mute new tabs on this website again" to undo it. "Allow sound on this website and all subdomains in new tabs" does the same for the website and every subdomain, and "Mute new tabs on this website and all subdomains again" removes them all.</li>
-<li><b>Works with containers.</b> Right-click a tab in a Firefox container and choose "Allow sound in this container in new tabs" to keep new tabs in that container unmuted. Choose "Mute new tabs in this container again" to undo it.</li>
-<li><b>Mutes every tab with one click</b> on the toolbar button. Clicking it again unmutes only the tabs it muted, so tabs you muted yourself stay muted. The button shows how many tabs it will restore. With tab access allowed, clicking it then lists those tabs, so you can switch to one, unmute some of them or unmute them all.</li>
-<li><b>Keyboard shortcuts:</b> Alt+K mutes or unmutes the active tab, and Alt+Shift+K mutes or restores all tabs. You can change both.</li>
+<li>Every new tab opens muted, in normal and private windows. Each can be turned off.</li>
+<li>Unmute a tab from its speaker icon, and it stays unmuted.</li>
+<li>Websites and containers you allow open with sound on.</li>
+</ul>
+
+<b>Allow sound where you want it</b>
+<ul>
+<li><b>Websites:</b> right-click a tab, choose Muffle Tabs, then "Allow sound on this website in new tabs". The same menu undoes it and covers subdomains.</li>
+<li><b>Typed in:</b> <code>example.com</code>, <code>*.example.com</code> or <code>localhost:3000</code>.</li>
+<li><b>Containers:</b> right-click a tab in a Firefox container and allow sound in that container.</li>
+</ul>
+
+<b>Mute everything with one click</b>
+<ul>
+<li>The toolbar button mutes every tab. Click again to unmute only the tabs it muted.</li>
+<li>The button shows how many tabs it will restore and, with tab access, lists them.</li>
+<li>Alt+Shift+M mutes or restores all tabs.</li>
 </ul>
 
 <b>Good to know</b>
 <ul>
-<li>Keyboard shortcuts are <b>off after install</b>, so they do not take over keys you already use. Turn them on in the add-on's Preferences.</li>
-<li>Website exceptions need the "Access browser tabs" permission so the add-on can see tab addresses. Firefox asks for it the first time you add a website. Without it, website exceptions have no effect; container exceptions still work.</li>
-<li>Container exceptions are listed by the number in the container's cookie store ID, such as <code>firefox-container-3</code>, not by name. Showing a container's name, colour and icon needs the <code>contextualIdentities</code> permission. Firefox does not let add-ons ask for it as an optional permission, and having it turns containers on in Firefox for everyone, so Muffle Tabs does without it. Container exceptions are kept on each device and do not sync, because the same container can have a different ID on another device.</li>
+<li>Website exceptions need the "Access browser tabs" permission. Firefox asks when you add the first website.</li>
+<li>Keyboard shortcuts are off after install. Turn them on in the Preferences.</li>
+<li>To mute only the current tab, use Firefox's own shortcut, Ctrl+M by default.</li>
 <li>To mute private tabs, allow the add-on in private windows (about:addons → Muffle Tabs → Run in Private Windows).</li>
-<li>The tab menu items do not show in private windows, so nothing from private browsing is saved or synced. You can still type exceptions in the Preferences.</li>
-<li>The toolbar button's list of tabs to restore is cleared when Firefox restarts.</li>
-<li>Preferences come in Firefox's Classic or Nova look, in a light or dark theme or following Firefox's website appearance.</li>
-<li>Desktop Firefox only; Firefox for Android is not supported.</li>
+<li>The tab menu is not shown in private windows. Type websites in the Preferences instead.</li>
+<li>Containers are listed by number, such as <code>firefox-container-3</code>, and do not sync between devices.</li>
+<li>Desktop Firefox only.</li>
 </ul>
 
 <b>Privacy</b>
-Muffle Tabs collects no data and makes no network requests. Settings stay in Firefox and sync through Firefox Sync if you use it, unless you turn syncing off in the preferences. Container exceptions always stay on each device.
+Muffle Tabs collects no data and makes no network requests. Settings sync through Firefox Sync, which you can turn off in the Preferences.
 
 Open source (GPL-3.0): <a href="https://github.com/tpaananen/muffletabs">github.com/tpaananen/muffletabs</a>
 ```
@@ -80,7 +91,7 @@ No network requests (the CSP is default-src 'none' plus 'self' for scripts, styl
 code, and no data collection.
 
 To test:
-- Keyboard shortcuts (Alt+K, Alt+Shift+K) are off after install; turn on "Use keyboard shortcuts" in the
+- The keyboard shortcut (Alt+Shift+M) is off after install; turn on "Use keyboard shortcuts" in the
   add-on's Preferences.
 - The container items need a tab in a Firefox container (Multi-Account Containers, or
   privacy.userContext.enabled in about:config).
@@ -99,5 +110,8 @@ To test:
   there.
 - Licence: GNU General Public License v3.0.
 - Check that the listing shows the SVG icon; if it does not, upload a 128×128 PNG on *Edit Product Page*.
-- Screenshots: pick from [screenshots/](screenshots/), see its README.
+- Screenshots: on *Edit Product Page → Media*, upload these from [screenshots/](screenshots/), in this order,
+  each with a caption: `options-light.png` ("Choose which new tabs are muted and which websites and
+  containers may play sound"), `options-no-tab-access-light.png` ("Preferences before tab access is
+  allowed"), `options-dark.png` ("Preferences in the dark theme"). `options.webp` is only for the README.
 - Paste the Summary, Description, Release notes and Notes to Reviewer above.

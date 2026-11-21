@@ -77,7 +77,6 @@ function sameShortcut(a: string, b: string, platform: Platform): boolean {
 
 /** Short names for the commands; the full description, which Firefox's own shortcut page shows, is in a tooltip. */
 const COMMAND_TITLES: Partial<Record<string, MessageId>> = {
-  [Command.ToggleActiveTab]: MessageId.ShortcutTitleActiveTab,
   [Command.ToggleAllTabs]: MessageId.ShortcutTitleAllTabs,
 };
 
@@ -136,20 +135,23 @@ function isPlainEscape(event: KeyboardEvent): boolean {
 }
 
 /**
- * Focusing the field records a new shortcut: it shows the held modifiers until a key
- * completes one, which is saved unless another command uses it. Leaving the field, or
- * Escape, stops recording and shows the current shortcut again.
+ * The edit button starts recording a new shortcut, like Firefox's own shortcut page: the field
+ * shows the held modifiers until a key completes one, which is saved unless another command uses
+ * it. Leaving the field, or Escape, stops recording and shows the current shortcut again. The
+ * field is read-only otherwise: focusing it does not record.
  */
 function bindRecording(els: RowElements, options: RecordingOptions): void {
   const { current, platform, t, conflictWith, onRecorded } = options;
   const { row, input, error, pressNewKey, edit } = els;
   // Both may already be equal if they were set in Firefox's own shortcut page.
   const existingConflict = conflictWith(current);
+  let recording = false;
 
-  const setRecording = (recording: boolean) => {
-    row.classList.toggle(RECORDING_CLASS, recording);
-    pressNewKey.hidden = !recording;
-    edit.hidden = recording;
+  const setRecording = (value: boolean) => {
+    recording = value;
+    row.classList.toggle(RECORDING_CLASS, value);
+    pressNewKey.hidden = !value;
+    edit.hidden = value;
   };
   const startRecording = () => {
     input.value = "";
@@ -166,10 +168,10 @@ function bindRecording(els: RowElements, options: RecordingOptions): void {
     else error.hidden = true;
   };
   const showHeldModifiers = (event: KeyboardEvent) => {
-    input.value = formatHeldModifiers(event, platform.isMac);
+    if (recording) input.value = formatHeldModifiers(event, platform.isMac);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Tab") return;
+    if (!recording || event.key === "Tab") return;
     event.preventDefault();
     if (isPlainEscape(event)) {
       input.blur();
@@ -197,9 +199,14 @@ function bindRecording(els: RowElements, options: RecordingOptions): void {
   };
 
   stopRecording();
-  edit.addEventListener("click", () => input.focus());
-  input.addEventListener("focus", startRecording);
-  input.addEventListener("blur", stopRecording);
+  edit.addEventListener("click", () => {
+    startRecording();
+    input.focus();
+  });
+  // Tabbing through the field must not wipe an error shown for the shortcut, so only recording stops.
+  input.addEventListener("blur", () => {
+    if (recording) stopRecording();
+  });
   input.addEventListener("keyup", showHeldModifiers);
   input.addEventListener("keydown", onKeyDown);
 }

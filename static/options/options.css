@@ -763,6 +763,14 @@ td {
   margin: 0.5em 0;
 }
 
+/* A key named in a hint, shown as a highlighted chip in the text's own font. */
+.shortcut-hint code {
+  font: inherit;
+  padding: 0.1em 0.4em;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
 /* A hint folded to one line, which opens on click; the text lines up under the summary's text, past its marker. */
 .more-info summary {
   cursor: pointer;
@@ -905,7 +913,6 @@ td {
   border-radius: var(--field-radius);
   background: var(--field-background);
   color: var(--field-text);
-  cursor: pointer;
 }
 
 .shortcut-controls input.shortcut:focus-visible,

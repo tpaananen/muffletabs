@@ -23,7 +23,7 @@ import { LogContext, logError } from "../lib/log.ts";
 import { isRuntimeMessage, RuntimeRequest } from "../lib/runtime-requests.ts";
 import { settingsStorage } from "../lib/settings-storage.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
-import { handleTabUpdated, toggleActiveTab } from "../lib/tab-events.ts";
+import { handleTabUpdated } from "../lib/tab-events.ts";
 import { tabMenuChanged } from "../lib/tab-menu.ts";
 import { forgetTab } from "../lib/tracked-tabs.ts";
 import { type MuteAllDeps, restoreAllTabs, toggleAllTabs } from "./mute-all.ts";
@@ -76,15 +76,8 @@ browser.runtime.onMessage.addListener((message: unknown) => {
   return restoreAllTabs(muteAllDeps).catch(logError(LogContext.RestoreAllTabs));
 });
 
-browser.commands.onCommand.addListener((command: string, tab?: browser.tabs.Tab) => {
-  switch (command) {
-    case Command.ToggleActiveTab:
-      toggleActiveTab({ tabs: browser.tabs }, tab).catch(logError(LogContext.ToggleActiveTab));
-      break;
-    case Command.ToggleAllTabs:
-      toggleAllTabs(muteAllDeps).catch(logError(LogContext.ToggleAllTabs));
-      break;
-  }
+browser.commands.onCommand.addListener((command: string) => {
+  if (command === Command.ToggleAllTabs) toggleAllTabs(muteAllDeps).catch(logError(LogContext.ToggleAllTabs));
 });
 
 // The user changed a shortcut in Firefox's add-on shortcut settings.

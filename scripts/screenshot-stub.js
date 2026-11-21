@@ -19,7 +19,7 @@
     const list = substitutions === undefined ? [] : [substitutions].flat();
     return (messages[name]?.message ?? "").replace(/\$(\d)/g, (_, i) => list[Number(i) - 1] ?? "");
   };
-  /** A manifest text such as "__MSG_commandToggleActiveTab__", translated. */
+  /** A manifest text such as "__MSG_commandToggleAllTabs__", translated. */
   const manifestText = (text) => text.replace(/__MSG_(\w+)__/, (_, name) => getMessage(name));
 
   globalThis.browser = {

@@ -45,7 +45,6 @@ export const MessageId = {
   ShortcutConflict: "shortcutConflict",
   ShortcutRejected: "shortcutRejected",
   ShortcutNotSet: "shortcutNotSet",
-  ShortcutTitleActiveTab: "shortcutTitleActiveTab",
   ShortcutTitleAllTabs: "shortcutTitleAllTabs",
   ShortcutEditLabel: "shortcutEditLabel",
   ShortcutEditHint: "shortcutEditHint",

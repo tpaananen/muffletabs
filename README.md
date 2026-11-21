@@ -17,13 +17,12 @@ toolbar button mutes every tab, and the next unmutes only those it muted.
   with all its subdomains, or the tab's container as an exception. It is not shown in private windows and can be
   hidden on the options page. A greyed-out item says why when it can. On macOS the menu cannot change
   once open, so the container items follow every tab in the window rather than the right-clicked one.
-- **Mute or unmute the active tab**: `Alt+K`.
-- **Mute or unmute all tabs**: `Alt+Shift+K` or the toolbar button. The first press mutes every unmuted tab;
+- **Mute or unmute all tabs**: `Alt+Shift+M` or the toolbar button. The first press mutes every unmuted tab;
   the second unmutes only the tabs it muted. While active, the button shows how many tabs will be restored and,
   with tab access, opens a list of them.
 
 Keyboard shortcuts are off after install. They can be turned on and changed on the options page, or under
-*about:addons → ⚙ → Manage Extension Shortcuts*.
+*about:addons → ⚙ → Manage Extension Shortcuts*. To mute only the current tab, use Firefox's own shortcut, `Ctrl+M` by default.
 
 Settings are stored in `storage.sync` and follow Firefox Sync; syncing can be turned off on the options page.
 Container exceptions are always stored locally. Translations are in `static/_locales/`; English is currently

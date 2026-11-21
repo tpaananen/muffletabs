@@ -7,7 +7,6 @@ export const LogContext = {
   ShortcutChanged: "shortcut changed",
   ToggleAllTabs: "toggle all tabs",
   RestoreAllTabs: "restore all tabs",
-  ToggleActiveTab: "toggle active tab",
   TabMenuClick: "tab menu click",
   ShowTabMenu: "show tab menu",
   UpdateTabMenu: "update tab menu",

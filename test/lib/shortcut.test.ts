@@ -84,20 +84,20 @@ describe("normaliseShortcut", () => {
 
 describe("findShortcutConflict", () => {
   const commands = [
-    { name: "toggle-mute-active-tab", description: "Active tab", shortcut: "Alt+K" },
+    { name: "other-command", description: "Other command", shortcut: "Alt+K" },
     { name: "toggle-mute-all-tabs", description: "All tabs", shortcut: "Alt+Shift+K" },
     { name: "unset", description: "Unset", shortcut: "" },
   ];
 
   it("finds the other command using the shortcut", () => {
-    assert.equal(findShortcutConflict("Shift+Alt+K", "toggle-mute-active-tab", commands, false)?.name, "toggle-mute-all-tabs");
-    assert.equal(findShortcutConflict("alt+k", "toggle-mute-all-tabs", commands, false)?.name, "toggle-mute-active-tab");
+    assert.equal(findShortcutConflict("Shift+Alt+K", "other-command", commands, false)?.name, "toggle-mute-all-tabs");
+    assert.equal(findShortcutConflict("alt+k", "toggle-mute-all-tabs", commands, false)?.name, "other-command");
   });
 
   it("does not report the command itself, a free shortcut or an empty one", () => {
-    assert.equal(findShortcutConflict("Alt+K", "toggle-mute-active-tab", commands, false), undefined);
-    assert.equal(findShortcutConflict("Ctrl+M", "toggle-mute-active-tab", commands, false), undefined);
-    assert.equal(findShortcutConflict("", "toggle-mute-active-tab", commands, false), undefined);
+    assert.equal(findShortcutConflict("Alt+K", "other-command", commands, false), undefined);
+    assert.equal(findShortcutConflict("Ctrl+M", "other-command", commands, false), undefined);
+    assert.equal(findShortcutConflict("", "other-command", commands, false), undefined);
   });
 
   it("treats Ctrl and Command as the same on macOS", () => {

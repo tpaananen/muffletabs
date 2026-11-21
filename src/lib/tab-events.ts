@@ -1,20 +1,9 @@
 import { type AutoMuteDeps, type TabPlace, unmuteIfExcluded } from "./automute.ts";
 import { forgetTab } from "./tracked-tabs.ts";
 
-export interface TabLike {
-  id?: number;
-  mutedInfo?: { muted: boolean };
-}
-
 /** The part of browser.tabs that finds the active tab. */
 export interface ActiveTabQuery<T> {
   query(queryInfo: { active: true; lastFocusedWindow: true }): Promise<T[]>;
-}
-
-export interface ActiveTabDeps {
-  tabs: ActiveTabQuery<TabLike> & {
-    update(tabId: number, updateProperties: { muted: boolean }): Promise<unknown>;
-  };
 }
 
 export interface TabChange {
@@ -25,13 +14,6 @@ export interface TabChange {
 /** The active tab of the window last focused, if any. */
 export async function queryActiveTab<T>(tabs: ActiveTabQuery<T>): Promise<T | undefined> {
   return (await tabs.query({ active: true, lastFocusedWindow: true }))[0];
-}
-
-/** Flips the mute state of the given tab, or of the active tab when none is given. */
-export async function toggleActiveTab(deps: ActiveTabDeps, tab?: TabLike): Promise<void> {
-  const target = tab ?? (await queryActiveTab(deps.tabs));
-  if (target?.id === undefined) return;
-  await deps.tabs.update(target.id, { muted: !target.mutedInfo?.muted });
 }
 
 /** Handles tabs.onUpdated for the "url" and "mutedInfo" properties. */
