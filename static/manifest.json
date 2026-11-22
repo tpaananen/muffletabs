@@ -11,7 +11,7 @@
     "scripts": ["background.js"]
   },
   "content_security_policy": {
-    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:"
   },
   "permissions": ["storage", "menus"],
   "optional_permissions": ["tabs"],

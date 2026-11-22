@@ -56,7 +56,7 @@ Muffle Tabs mutes every new tab as it opens, so a video that starts playing on a
 
 **Privacy**
 
-Muffle Tabs collects no data and makes no network requests. Your settings, including the websites you allow, sync through Firefox Sync, which you can turn off in the Preferences.
+Muffle Tabs collects no data and sends nothing anywhere. Your settings, including the websites you allow, sync through Firefox Sync, which you can turn off in the Preferences.
 
 Open source (GPL-3.0): [github.com/tpaananen/muffletabs](https://github.com/tpaananen/muffletabs)
 ```
@@ -88,7 +88,7 @@ Permissions:
 - tabs (optional): reads tab addresses so website exceptions can apply. Requested on the options page when
   the first website exception is added, or the localhost option is turned on.
 
-No network requests (the CSP is default-src 'none' plus 'self' for scripts, styles and images), no remote
+No network requests of its own (the CSP is default-src 'none' plus 'self' for scripts and styles; images may also be https or data, only so the toolbar list can show tab icons), no remote
 code, and no data collection (data_collection_permissions: required ["none"]).
 
 Private windows: nothing from private tabs is stored. The tab menu items are not shown there, and

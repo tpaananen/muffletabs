@@ -28,8 +28,8 @@
     "description": "Toolbar button tooltip while clicking it opens the list of unmuted tabs"
   },
   "popupHeading": {
-    "message": "Tabs muted by $1",
-    "description": "Heading of the toolbar button's list of the tabs it muted; $1 is the add-on's name (extensionName)"
+    "message": "Muted tabs",
+    "description": "Heading of the toolbar button's list of the tabs it muted"
   },
   "popupHeadingUnmuted": {
     "message": "Unmuted tabs",

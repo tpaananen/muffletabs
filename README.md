@@ -22,7 +22,7 @@ toolbar button mutes every tab, and the next unmutes only those it muted.
   With tab access, the button opens a list instead: of the tabs it muted, to unmute one or all of them, or
   otherwise of the unmuted tabs, to mute one or all of them. The add-on's icon on the options page opens it too.
 
-  <img src="docs/screenshots/popup-light.png" width="384" alt="The toolbar button's list, headed &quot;Tabs muted by Muffle Tabs&quot;, with an Unmute all button and four muted tabs, each with its title, website and an Unmute button">
+  <img src="docs/screenshots/popup-light.png" width="384" alt="The toolbar button's list, headed &quot;Muted tabs&quot;, with an Unmute all button and four muted tabs, each with its title, website icon and name, and an Unmute button">
 
 Keyboard shortcuts are off after install. They can be turned on and changed on the options page, or under
 *about:addons → ⚙ → Manage Extension Shortcuts*. To mute only the current tab, use Firefox's own shortcut, `Ctrl+M` by default.
@@ -34,7 +34,7 @@ the only language.
 Supports Firefox 153 ESR and newer on desktop (Windows, macOS, Linux). Firefox for Android is not supported.
 The extension requires only the `storage` and `menus` permissions. Exceptions require the optional `tabs`
 permission to read tab addresses, which is requested when first needed. The extension collects no data, and
-its content security policy blocks all network requests from its own pages.
+its content security policy blocks all network requests from its own pages except the website icons the toolbar list shows, which Firefox has already loaded for the tabs.
 
 ## Options page
 

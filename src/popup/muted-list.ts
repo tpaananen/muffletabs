@@ -22,6 +22,7 @@ export interface PopupTab {
   index: number;
   title?: string;
   url?: string;
+  favIconUrl?: string;
 }
 
 /** A tab the popup can switch to: one with an id. */
@@ -61,6 +62,17 @@ export function tabHost(url: string | undefined): string {
   try {
     const { protocol, host } = new URL(url);
     return protocol === "http:" || protocol === "https:" ? host : "";
+  } catch {
+    return "";
+  }
+}
+
+/** The tab's icon address when the popup can load it: web or inline images, not Firefox's internal ones. */
+export function tabFavicon(favIconUrl: string | undefined): string {
+  if (!favIconUrl) return "";
+  try {
+    const { protocol } = new URL(favIconUrl);
+    return protocol === "https:" || protocol === "data:" ? favIconUrl : "";
   } catch {
     return "";
   }
@@ -118,6 +130,15 @@ function createRow(deps: MutedListDeps, tab: OpenTab, mode: ListMode): HTMLEleme
   const title = tab.title || tab.url || "";
   select(row, `.${PopupRowClass.Title}`).textContent = title;
   select(row, `.${PopupRowClass.Host}`).textContent = tabHost(tab.url);
+  const favicon = select<HTMLImageElement>(row, `.${PopupRowClass.Favicon}`);
+  const iconUrl = tabFavicon(tab.favIconUrl);
+  if (iconUrl) {
+    favicon.addEventListener("error", () => {
+      favicon.hidden = true;
+    });
+    favicon.src = iconUrl;
+    favicon.hidden = false;
+  }
 
   const switchButton = select<HTMLButtonElement>(row, `.${PopupRowClass.Switch}`);
   switchButton.title = deps.t(MessageId.PopupSwitchToTab);
@@ -164,9 +185,7 @@ export async function initMutedList(deps: MutedListDeps): Promise<void> {
     const { mode, tabs } = await readList(deps);
     if (run !== latest) return;
     const restore = mode === ListMode.Restore;
-    byId(PopupElementId.Heading).textContent = restore
-      ? deps.t(MessageId.PopupHeading, deps.t(MessageId.ExtensionName))
-      : deps.t(MessageId.PopupHeadingUnmuted);
+    byId(PopupElementId.Heading).textContent = deps.t(restore ? MessageId.PopupHeading : MessageId.PopupHeadingUnmuted);
     byId(PopupElementId.UnmuteAll).hidden = !restore;
     byId(PopupElementId.MuteAll).hidden = restore || tabs.length === 0;
     byId(PopupElementId.NothingToMute).hidden = restore || tabs.length > 0;

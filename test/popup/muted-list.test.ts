@@ -4,7 +4,7 @@ import { beforeEach, describe, it } from "node:test";
 import { Window } from "happy-dom";
 import { TrackedList } from "../../src/lib/tracked-tabs.ts";
 import { PopupElementId, PopupRowClass } from "../../src/popup/elements.ts";
-import { initMutedList, type MutedListDeps, tabHost } from "../../src/popup/muted-list.ts";
+import { initMutedList, type MutedListDeps, tabFavicon, tabHost } from "../../src/popup/muted-list.ts";
 import { type FakeTab, fakeStorage, fakeTabs, mutedIds } from "../fakes.ts";
 import { byId, fakeEvent, fakeStorageEvents, fakeT, settle } from "../options-page.ts";
 
@@ -83,7 +83,7 @@ describe("muted tabs popup", () => {
   it("shows the heading and Unmute all for the tabs mute all muted", async () => {
     const { deps } = setup(structuredClone(TABS), [1]);
     await initMutedList(deps);
-    assert.equal(byId(PopupElementId.Heading).textContent, "popupHeading(extensionName)");
+    assert.equal(byId(PopupElementId.Heading).textContent, "popupHeading");
     assert.equal(byId(PopupElementId.UnmuteAll).hidden, false);
     assert.equal(byId(PopupElementId.MuteAll).hidden, true);
     assert.equal(rowButton(0, PopupRowClass.Mute), null);
@@ -273,7 +273,38 @@ describe("unmuted tabs popup", () => {
     setTracked([3]);
     await settle();
     assert.deepEqual(rowTitles(), ["Music"]);
-    assert.equal(byId(PopupElementId.Heading).textContent, "popupHeading(extensionName)");
+    assert.equal(byId(PopupElementId.Heading).textContent, "popupHeading");
+  });
+});
+
+describe("website icon", () => {
+  beforeEach(loadPopup);
+
+  const favicon = (index: number) => rows()[index]?.querySelector<HTMLImageElement>(`.${PopupRowClass.Favicon}`);
+
+  it("shows the tab's icon before the website, hidden when the tab has none or Firefox's own", async () => {
+    const tabs: FakeTab[] = [
+      { id: 1, muted: false, title: "A", url: "https://a.example/", favIconUrl: "https://a.example/icon.png" },
+      { id: 2, muted: false, title: "B", url: "https://b.example/" },
+      { id: 3, muted: false, title: "C", url: "https://c.example/", favIconUrl: "chrome://global/skin/icons/info.svg" },
+    ].map((tab) => ({ ...tab, windowId: 1 }));
+    const { deps } = setup(tabs, []);
+    await initMutedList(deps);
+    assert.equal(favicon(0)?.hidden, false);
+    assert.equal(favicon(0)?.getAttribute("src"), "https://a.example/icon.png");
+    assert.equal(favicon(1)?.hidden, true);
+    assert.equal(favicon(2)?.hidden, true);
+  });
+});
+
+describe("tabFavicon", () => {
+  it("accepts https and inline icons only", () => {
+    assert.equal(tabFavicon("https://a.example/i.png"), "https://a.example/i.png");
+    assert.equal(tabFavicon("data:image/png;base64,AA"), "data:image/png;base64,AA");
+    assert.equal(tabFavicon("chrome://x/y.svg"), "");
+    assert.equal(tabFavicon("http://a.example/i.png"), "");
+    assert.equal(tabFavicon("nope"), "");
+    assert.equal(tabFavicon(undefined), "");
   });
 });
 

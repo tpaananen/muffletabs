@@ -9,6 +9,7 @@ export interface FakeTab {
   incognito?: boolean;
   cookieStoreId?: string;
   title?: string;
+  favIconUrl?: string;
   windowId?: number;
 }
 
@@ -76,6 +77,7 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
           ...(t.cookieStoreId === undefined ? {} : { cookieStoreId: t.cookieStoreId }),
           ...(t.title === undefined ? {} : { title: t.title }),
           ...(t.windowId === undefined ? {} : { windowId: t.windowId }),
+          ...(t.favIconUrl === undefined ? {} : { favIconUrl: t.favIconUrl }),
         }));
     },
     async update(tabId: number, { muted, active }: { muted?: boolean; active?: boolean }) {
@@ -87,7 +89,7 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
       return tab;
     },
     async get(tabId: number) {
-      const { id, url, incognito = false, cookieStoreId, title, windowId } = find(tabId);
+      const { id, url, incognito = false, cookieStoreId, title, windowId, favIconUrl } = find(tabId);
       return {
         id,
         index: tabs.indexOf(find(tabId)),
@@ -96,6 +98,7 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
         ...(cookieStoreId === undefined ? {} : { cookieStoreId }),
         ...(title === undefined ? {} : { title }),
         ...(windowId === undefined ? {} : { windowId }),
+        ...(favIconUrl === undefined ? {} : { favIconUrl }),
       };
     },
   };

@@ -16,6 +16,8 @@ export const PopupElementId = {
 export const PopupRowClass = {
   Switch: "tab-switch",
   Title: "tab-title",
+  Site: "tab-site",
+  Favicon: "tab-favicon",
   Host: "tab-host",
   Unmute: "tab-unmute",
   Mute: "tab-mute",

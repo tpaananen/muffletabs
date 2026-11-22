@@ -11,7 +11,10 @@
          muted while it is active, else the unmuted tabs; see muted-list.ts. -->
     <header>
       <!-- Filled by the script, as it depends on which tabs the list shows. -->
-      <h1 id="popupHeading"></h1>
+      <span class="heading">
+        <img src="../icons/icon.svg" alt="" class="heading-icon" />
+        <h1 id="popupHeading"></h1>
+      </span>
       <!-- Icon buttons: their names come from data-i18n-aria-label and show as tooltips via data-i18n-title. -->
       <button type="button" id="unmuteAll" class="icon-button" data-i18n-aria-label="popupUnmuteAll" data-i18n-title="popupUnmuteAll">
         <!-- Two muted speakers, like a stack of copies: the list holds muted tabs, so the icon shows their state, as
@@ -55,7 +58,10 @@
       <li class="tab-row">
         <button type="button" class="tab-switch">
           <span class="tab-title"></span>
-          <span class="tab-host"></span>
+          <span class="tab-site">
+            <img class="tab-favicon" alt="" hidden />
+            <span class="tab-host"></span>
+          </span>
         </button>
         <!-- Unmute or Mute: createRow() keeps the one for the list's mode and sets its accessible name, with the
              tab's title. -->
