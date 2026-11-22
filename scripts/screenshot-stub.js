@@ -1,6 +1,6 @@
-// Stand-in for the browser API on the options page, for screenshots only; see scripts/update-screenshots.mjs.
-// data.js, loaded first, sets SCREENSHOT_DATA to the messages and the manifest.
-// The URL hash picks the look, tab access and theme: <classic|nova>-<access|noaccess>-<light|dark>.
+// Stand-in for the browser API on the options page and the toolbar button's popup, for screenshots only; see
+// scripts/update-screenshots.mjs. data.js, loaded first, sets SCREENSHOT_DATA to the messages and the manifest.
+// On the options page, the URL hash picks the look, tab access and theme: <classic|nova>-<access|noaccess>-<light|dark>.
 (() => {
   const { messages, manifest } = globalThis.SCREENSHOT_DATA;
   const [look, access, theme] = location.hash.slice(1).split("-");
@@ -21,6 +21,13 @@
   };
   /** A manifest text such as "__MSG_commandToggleAllTabs__", translated. */
   const manifestText = (text) => text.replace(/__MSG_(\w+)__/, (_, name) => getMessage(name));
+  /** The tabs "mute all" muted, listed by the popup. */
+  const mutedTabs = [
+    { id: 11, windowId: 1, index: 0, title: "Live: City marathon coverage", url: "https://news.example/live" },
+    { id: 12, windowId: 1, index: 2, title: "Lo-fi radio for studying", url: "https://radio.example.com/lofi" },
+    { id: 13, windowId: 1, index: 3, title: "Product launch keynote", url: "https://video.example.org/watch?v=keynote" },
+    { id: 14, windowId: 2, index: 0, title: "Weather radar", url: "https://weather.example.net/radar" },
+  ];
 
   globalThis.browser = {
     i18n: { getMessage },
@@ -37,7 +44,7 @@
         optionsTheme: theme,
       }),
       local: area({ containerExclusions: ["firefox-container-2", "firefox-container-5"], shortcutsEnabled: true }),
-      session: area({}),
+      session: area({ globallyMutedTabIds: mutedTabs.map((tab) => tab.id) }),
       onChanged: event(),
     },
     permissions: {
@@ -46,7 +53,23 @@
       onAdded: event(),
       onRemoved: event(),
     },
+    tabs: {
+      get: async (id) => {
+        const tab = mutedTabs.find((each) => each.id === id);
+        if (!tab) throw new Error(`No tab ${id}`);
+        return { ...tab };
+      },
+      // The popup lists the tabs above, so it never asks for the unmuted ones.
+      query: async () => [],
+      update: async () => ({}),
+      onCreated: event(),
+      onRemoved: event(),
+      onUpdated: event(),
+    },
+    action: { openPopup: async () => {} },
+    windows: { update: async () => ({}) },
     runtime: {
+      sendMessage: async () => {},
       getPlatformInfo: async () => ({ os: "linux" }),
       getBrowserInfo: async () => ({ version: "153.0" }),
       getManifest: () => manifest,

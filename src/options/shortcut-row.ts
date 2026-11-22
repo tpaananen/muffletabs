@@ -32,9 +32,11 @@ export interface ShortcutRowContext {
 
 /** The controls inside one shortcutRow template. */
 interface RowElements {
-  row: HTMLTableRowElement;
+  /** The command's tbody: its main row and the description row below it. */
+  row: HTMLTableSectionElement;
   title: HTMLElement;
-  info: HTMLElement;
+  description: HTMLElement;
+  descriptionRow: HTMLTableRowElement;
   input: HTMLInputElement;
   error: HTMLElement;
   pressNewKey: HTMLElement;
@@ -75,16 +77,25 @@ function sameShortcut(a: string, b: string, platform: Platform): boolean {
   return normaliseShortcut(a, platform.isMac) === normaliseShortcut(b, platform.isMac);
 }
 
-/** Short names for the commands; the full description, which Firefox's own shortcut page shows, is in a tooltip. */
+/** Short names for the commands, in place of the manifest's description that Firefox's own shortcut page shows. */
 const COMMAND_TITLES: Partial<Record<string, MessageId>> = {
   [Command.ToggleAllTabs]: MessageId.ShortcutTitleAllTabs,
 };
 
-function queryRowElements(row: HTMLTableRowElement): RowElements {
+/**
+ * What the commands do, shown under their short names. Longer than the manifest's description, which stays
+ * short since Firefox's shortcut page, the conflict messages and the controls' labels use it too.
+ */
+const COMMAND_DESCRIPTIONS: Partial<Record<string, MessageId>> = {
+  [Command.ToggleAllTabs]: MessageId.ShortcutDescriptionAllTabs,
+};
+
+function queryRowElements(row: HTMLTableSectionElement): RowElements {
   return {
     row,
     title: select(row, `.${RowClass.Title}`),
-    info: select(row, `.${RowClass.Info}`),
+    description: select(row, `.${RowClass.Description}`),
+    descriptionRow: select(row, `.${RowClass.DescriptionRow}`),
     input: select(row, `.${RowClass.Shortcut}`),
     error: select(row, `.${RowClass.Error}`),
     pressNewKey: select(row, `.${RowClass.PressNewKey}`),
@@ -94,16 +105,19 @@ function queryRowElements(row: HTMLTableRowElement): RowElements {
   };
 }
 
-/** Names the command in the row's title, its info tooltip and every control's label. */
+/** Names the command in the row's title, the description below it and every control's label. */
 function labelRow(els: RowElements, name: string, description: string, t: Translate): void {
   const titleId = COMMAND_TITLES[name];
   els.title.textContent = titleId ? t(titleId) : description;
-  els.info.setAttribute("aria-label", description);
-  els.info.title = description;
-  els.info.hidden = !titleId;
+  // A command without a short name already shows its description as the title.
+  const descriptionId = COMMAND_DESCRIPTIONS[name];
+  els.description.textContent = descriptionId ? t(descriptionId) : description;
+  els.descriptionRow.hidden = !titleId;
+  els.description.id = `shortcutDescription-${name}`;
 
   els.error.id = `shortcutError-${name}`;
-  els.input.setAttribute("aria-describedby", els.error.id);
+  const describedBy = titleId ? [els.description.id, els.error.id] : [els.error.id];
+  els.input.setAttribute("aria-describedby", describedBy.join(" "));
   els.input.setAttribute("aria-label", t(MessageId.ShortcutInputLabel, description));
 
   const editLabel = t(MessageId.ShortcutEditLabel, description);
@@ -212,7 +226,7 @@ function bindRecording(els: RowElements, options: RecordingOptions): void {
 }
 
 /** Fills in one shortcut row and wires its recording, reset and clear. */
-export function bindShortcutRow(row: HTMLTableRowElement, command: CommandShortcut, context: ShortcutRowContext): void {
+export function bindShortcutRow(row: HTMLTableSectionElement, command: CommandShortcut, context: ShortcutRowContext): void {
   const { deps, commands, platform, editable, rerender } = context;
   const { t } = deps;
   const els = queryRowElements(row);

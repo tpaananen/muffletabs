@@ -3,13 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <!-- Texts come from _locales via the data-i18n* attributes, see src/ui/i18n.ts. -->
-    <title data-i18n="popupHeading"></title>
+    <title data-i18n="extensionName"></title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <!-- Shown by the toolbar button while "mute all" is active and tab titles are readable, see refreshBadge(). -->
+    <!-- Shown by the toolbar button while tab titles are readable, see refreshBadge(). It lists the tabs "mute all"
+         muted while it is active, else the unmuted tabs; see muted-list.ts. -->
     <header>
-      <h1 id="popupHeading" data-i18n="popupHeading"></h1>
+      <!-- Filled by the script, as it depends on which tabs the list shows. -->
+      <h1 id="popupHeading"></h1>
       <!-- Icon buttons: their names come from data-i18n-aria-label and show as tooltips via data-i18n-title. -->
       <button type="button" id="unmuteAll" class="icon-button" data-i18n-aria-label="popupUnmuteAll" data-i18n-title="popupUnmuteAll">
         <!-- Two speakers, like a stack of copies: unmute every tab in the list. -->
@@ -28,7 +30,24 @@
           </g>
         </svg>
       </button>
+      <button type="button" id="muteAll" class="icon-button" data-i18n-aria-label="popupMuteAll" data-i18n-title="popupMuteAll" hidden>
+        <!-- Two muted speakers, like a stack of copies: mute every tab in the list. -->
+        <svg viewBox="0 0 22 19" width="22" height="19" aria-hidden="true">
+          <defs>
+            <mask id="muteAllGap">
+              <rect width="22" height="19" fill="white" />
+              <path d="M6 8.5h3L13 5v12L9 13.5H6z" fill="black" stroke="black" stroke-width="3" stroke-linejoin="round" />
+            </mask>
+          </defs>
+          <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" mask="url(#muteAllGap)" />
+          <g transform="translate(5 3)">
+            <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
+            <path d="M10.5 6l4 4M14.5 6l-4 4" class="icon-stroke" />
+          </g>
+        </svg>
+      </button>
     </header>
+    <p id="nothingToMute" class="empty-note" data-i18n="popupNothingToMute" hidden></p>
     <ul id="mutedTabs" aria-labelledby="popupHeading"></ul>
 
     <template id="mutedTabRow">
@@ -37,12 +56,20 @@
           <span class="tab-title"></span>
           <span class="tab-host"></span>
         </button>
-        <!-- The accessible name, with the tab's title, is set by createRow(). -->
+        <!-- Unmute or Mute: createRow() keeps the one for the list's mode and sets its accessible name, with the
+             tab's title. -->
         <button type="button" class="tab-unmute icon-button" data-i18n-title="popupUnmute">
           <!-- A speaker playing sound. -->
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
             <path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.5 6.5 0 0 1 0 9" class="icon-stroke" />
+          </svg>
+        </button>
+        <button type="button" class="tab-mute icon-button" data-i18n-title="popupMute">
+          <!-- A muted speaker. -->
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
+            <path d="M10.5 6l4 4M14.5 6l-4 4" class="icon-stroke" />
           </svg>
         </button>
       </li>

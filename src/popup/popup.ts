@@ -14,8 +14,14 @@ initMutedList({
   session: browser.storage.session,
   onStorageChanged: browser.storage.onChanged,
   tabs: browser.tabs,
+  onTabsChanged(listener) {
+    browser.tabs.onCreated.addListener(listener);
+    browser.tabs.onRemoved.addListener(listener);
+    browser.tabs.onUpdated.addListener(listener, { properties: ["mutedInfo", "title", "url"] });
+  },
   windows: browser.windows,
   restoreAll: () => browser.runtime.sendMessage({ type: RuntimeRequest.RestoreAll }),
+  muteAll: () => browser.runtime.sendMessage({ type: RuntimeRequest.MuteAll }),
   close: () => window.close(),
   t,
 }).catch(logError(LogContext.RenderPopup));

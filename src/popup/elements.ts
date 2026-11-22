@@ -4,9 +4,12 @@
  */
 
 export const PopupElementId = {
+  Heading: "popupHeading",
   MutedTabs: "mutedTabs",
   MutedTabRow: "mutedTabRow",
   UnmuteAll: "unmuteAll",
+  MuteAll: "muteAll",
+  NothingToMute: "nothingToMute",
 } as const;
 
 /** Classes inside the row template. */
@@ -15,4 +18,5 @@ export const PopupRowClass = {
   Title: "tab-title",
   Host: "tab-host",
   Unmute: "tab-unmute",
+  Mute: "tab-mute",
 } as const;

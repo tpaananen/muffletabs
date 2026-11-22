@@ -52,18 +52,27 @@ export function restoreGlobalMute(deps: GlobalMuteDeps): Promise<boolean> {
   return enqueue(() => restore(deps));
 }
 
+/** Mutes every unmuted tab and remembers them. Call from inside a queued task, with nothing tracked. */
+async function muteUnmuted(deps: GlobalMuteDeps): Promise<ToggleResult> {
+  const unmuted = await deps.tabs.query({ muted: false });
+  const ids = unmuted.map((tab) => tab.id).filter((id): id is number => id !== undefined);
+  const muted = await setMuted(deps, ids, true);
+  await writeTabIds(deps.session, TrackedList.GloballyMuted, muted);
+  return muted.length > 0 ? ToggleResult.Muted : ToggleResult.NothingToMute;
+}
+
 /**
  * With nothing tracked: mutes every unmuted tab and remembers them.
  * Otherwise: unmutes exactly the remembered tabs and forgets them.
  */
 export function toggleGlobalMute(deps: GlobalMuteDeps): Promise<ToggleResult> {
-  return enqueue(async () => {
-    if (await restore(deps)) return ToggleResult.Restored;
+  return enqueue(async () => ((await restore(deps)) ? ToggleResult.Restored : muteUnmuted(deps)));
+}
 
-    const unmuted = await deps.tabs.query({ muted: false });
-    const ids = unmuted.map((tab) => tab.id).filter((id): id is number => id !== undefined);
-    const muted = await setMuted(deps, ids, true);
-    await writeTabIds(deps.session, TrackedList.GloballyMuted, muted);
-    return muted.length > 0 ? ToggleResult.Muted : ToggleResult.NothingToMute;
-  });
+/**
+ * Mutes every unmuted tab and remembers them, as toggleGlobalMute() does with nothing tracked, but never
+ * restores: when "mute all" became active in the meantime it leaves everything as it is and returns undefined.
+ */
+export function muteAllUnmuted(deps: GlobalMuteDeps): Promise<ToggleResult | undefined> {
+  return enqueue(async () => ((await isGlobalMuteActive(deps.session)) ? undefined : muteUnmuted(deps)));
 }

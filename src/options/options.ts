@@ -6,12 +6,13 @@ import { LogContext, logError } from "../lib/log.ts";
 import { settingsStorage } from "../lib/settings-storage.ts";
 import { createI18n } from "../ui/i18n.ts";
 import { initSettings } from "./auto-mute.ts";
-import type { AutoMuteDeps, ExclusionsDeps, LookCache, LookDeps, ShortcutsDeps, SyncDeps, TabAccessDeps } from "./deps.ts";
+import type { AutoMuteDeps, ExclusionsDeps, LookCache, LookDeps, ShortcutsDeps, SyncDeps, TabAccessDeps, ToolbarDeps } from "./deps.ts";
 import { initExclusions } from "./exclusions.ts";
 import { initAppearance, showCachedAppearance } from "./look.ts";
 import { initShortcuts } from "./shortcuts.ts";
 import { initSync } from "./sync.ts";
 import { initTabAccess } from "./tab-access.ts";
+import { initToolbar } from "./toolbar.ts";
 
 const lookCache: LookCache = () => localStorage;
 
@@ -29,6 +30,7 @@ const tabAccessDeps: TabAccessDeps = { settings, permissions };
 const autoMuteDeps: AutoMuteDeps = { settings, onStorageChanged, permissions, extension: browser.extension, t };
 const exclusionsDeps: ExclusionsDeps = { settings, local, onStorageChanged, permissions, t };
 const lookDeps: LookDeps = { look: settings, onStorageChanged, runtime, cache: lookCache, t };
+const toolbarDeps: ToolbarDeps = { permissions, action: browser.action };
 const syncDeps: SyncDeps = { local, sync, onStorageChanged, t };
 const shortcutsDeps: ShortcutsDeps = {
   commands: browser.commands,
@@ -48,6 +50,7 @@ async function init(): Promise<void> {
     initExclusions(exclusionsDeps),
     initShortcuts(shortcutsDeps, { os, isMac: os === "mac" }),
     initSync(syncDeps),
+    initToolbar(toolbarDeps),
   ]);
 }
 

@@ -1,4 +1,4 @@
-/* The toolbar button's list of the tabs "mute all" muted. It follows Firefox's light or dark theme. */
+/* The toolbar button's list of tabs, see popup.html. It follows Firefox's light or dark theme. */
 :root {
   color-scheme: light dark;
   --accent: light-dark(#0061e0, #00ddff);
@@ -7,6 +7,11 @@
   --button-background: color-mix(in srgb, currentColor 7%, transparent);
   --button-hover: color-mix(in srgb, currentColor 14%, transparent);
   --button-active: color-mix(in srgb, currentColor 21%, transparent);
+}
+
+/* Keeps hidden elements hidden even where a rule below sets their display. */
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -122,4 +127,10 @@ button:focus-visible {
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
+}
+
+.empty-note {
+  margin: 0;
+  padding: 0.375rem 0.5rem;
+  color: var(--muted-text);
 }

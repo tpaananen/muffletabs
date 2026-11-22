@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type MuteAllDeps, restoreAllTabs, toggleAllTabs } from "../../src/background/mute-all.ts";
+import { type MuteAllDeps, muteAllTabs, restoreAllTabs, toggleAllTabs } from "../../src/background/mute-all.ts";
 import { autoMuteNewTab } from "../../src/lib/automute.ts";
 import { MUTED_TABS_POPUP } from "../../src/lib/badge.ts";
 import { SettingKey } from "../../src/lib/settings.ts";
@@ -54,7 +54,7 @@ describe("toggleAllTabs", () => {
 });
 
 describe("restoreAllTabs", () => {
-  it("unmutes only the tabs mute all muted, and turns the popup off", async () => {
+  it("unmutes only the tabs mute all muted, and keeps the popup for the unmuted tabs", async () => {
     const { tabs, action, deps } = setup(
       [
         { id: 1, muted: true },
@@ -69,7 +69,8 @@ describe("restoreAllTabs", () => {
 
     await restoreAllTabs(deps);
     assert.deepEqual(mutedIds(tabs.tabs), [1]);
-    assert.equal(action.popup, "");
+    assert.equal(action.popup, MUTED_TABS_POPUP);
+    assert.equal(action.title, "actionTitleListUnmuted");
     assert.equal(action.text, "");
   });
 
@@ -78,5 +79,32 @@ describe("restoreAllTabs", () => {
     await restoreAllTabs(deps);
     assert.deepEqual(mutedIds(tabs.tabs), []);
     assert.equal(TrackedList.GloballyMuted in session.data, false);
+  });
+});
+
+describe("muteAllTabs", () => {
+  it("mutes every tab and shows how many it will restore", async () => {
+    const { tabs, badges, deps } = setup([
+      { id: 1, muted: true },
+      { id: 2, muted: false },
+      { id: 3, muted: false },
+    ]);
+    await muteAllTabs(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2, 3]);
+    assert.deepEqual(badges, ["2"]);
+  });
+
+  it("restores nothing when mute all is already active", async () => {
+    const { tabs, badges, deps } = setup([{ id: 1, muted: false }]);
+    await toggleAllTabs(deps);
+    await muteAllTabs(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [1]);
+    assert.deepEqual(badges, ["1", "1"]);
+  });
+
+  it("shows 0 for a moment when there is nothing to mute", async () => {
+    const { badges, deps } = setup([{ id: 1, muted: true }]);
+    await muteAllTabs(deps);
+    assert.deepEqual(badges, ["", "0", ""]);
   });
 });

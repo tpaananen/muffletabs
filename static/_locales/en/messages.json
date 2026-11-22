@@ -23,9 +23,33 @@
     "message": "Show the $1 tabs muted by this button",
     "description": "Toolbar button tooltip while clicking it opens the list of muted tabs; $1 is the number of tabs"
   },
+  "actionTitleListUnmuted": {
+    "message": "Show the unmuted tabs, to mute one or all of them",
+    "description": "Toolbar button tooltip while clicking it opens the list of unmuted tabs"
+  },
   "popupHeading": {
-    "message": "Muted by this button",
-    "description": "Heading of the toolbar button's list of the tabs it muted"
+    "message": "Tabs muted by $1",
+    "description": "Heading of the toolbar button's list of the tabs it muted; $1 is the add-on's name (extensionName)"
+  },
+  "popupHeadingUnmuted": {
+    "message": "Unmuted tabs",
+    "description": "Heading of the toolbar button's list of the tabs that are not muted, shown while it has muted none"
+  },
+  "popupMute": {
+    "message": "Mute",
+    "description": "Button next to a tab in the toolbar button's list of unmuted tabs"
+  },
+  "popupMuteLabel": {
+    "message": "Mute $1",
+    "description": "Accessible name of the Mute button; $1 is the tab's title"
+  },
+  "popupMuteAll": {
+    "message": "Mute all unmuted tabs",
+    "description": "Button above the toolbar button's list of unmuted tabs; the toolbar button can unmute them again"
+  },
+  "popupNothingToMute": {
+    "message": "All tabs are already muted.",
+    "description": "Shown instead of the list of unmuted tabs when there are none"
   },
   "popupSwitchToTab": {
     "message": "Switch to this tab",
@@ -320,9 +344,31 @@
     "message": "Then press the new key combination, or Escape to cancel.",
     "description": "Second line of the edit button's tooltip, under shortcutEditLabel"
   },
+  "toolbarHeading": {
+    "message": "Toolbar button"
+  },
+  "toolbarText": {
+    "message": "Click it to mute every tab in every window. The button then shows how many tabs it muted, and the next click unmutes only those. Tabs you muted yourself stay muted.",
+    "description": "Next to the add-on's icon on the options page"
+  },
+  "toolbarListHint": {
+    "message": "With tab access, a click opens a list instead: of the tabs it muted, where you can switch to a tab, unmute it, or unmute them all; or, while it has muted none, of the unmuted tabs, where you can mute one or mute them all."
+  },
+  "toolbarIconOpenList": {
+    "message": "Show the toolbar button's list of tabs",
+    "description": "Tooltip of the add-on's icon on the options page while clicking it opens the toolbar button's list of tabs"
+  },
+  "toolbarPinHint": {
+    "message": "Don't see the button? Open the Extensions button (puzzle piece) on the toolbar, then choose Pin to Toolbar from this add-on's gear menu.",
+    "description": "“Extensions” and “Pin to Toolbar” are Firefox's own names; use the ones from Firefox in this language"
+  },
   "shortcutTitleAllTabs": {
     "message": "Mute all tabs",
     "description": "Short name of a keyboard command, above its description"
+  },
+  "shortcutDescriptionAllTabs": {
+    "message": "Mutes every tab in every window. Press again to unmute only the tabs it muted.",
+    "description": "Line under shortcutTitleAllTabs on the options page; keep it to one line"
   },
   "shortcutNotSet": {
     "message": "Not set",

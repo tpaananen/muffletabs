@@ -40,7 +40,7 @@ Muffle Tabs mutes every new tab as it opens, so a video that starts playing on a
 **Mute everything with one click**
 
 - The toolbar button mutes every tab. Click again to unmute only the tabs it muted.
-- The button shows how many tabs it will restore and, with tab access, lists them.
+- The button shows how many tabs it will restore. With tab access, it opens a list instead: the tabs it muted, to unmute one or all, or else the unmuted tabs, to mute one or all. The icon on the options page opens that list too.
 - Alt+Shift+M mutes or restores all tabs.
 
 **Good to know**
@@ -51,6 +51,7 @@ Muffle Tabs mutes every new tab as it opens, so a video that starts playing on a
 - To mute private tabs, allow the add-on in private windows (about:addons → Muffle Tabs → Run in Private Windows).
 - The tab menu is not shown in private windows. Type websites in the Preferences instead.
 - Containers are listed by number, such as `firefox-container-3`, and do not sync between devices.
+- Empty space below the Preferences page comes from zooming in on about:addons, a Firefox bug. Reset the zoom to remove it.
 - Desktop Firefox only.
 
 **Privacy**
@@ -98,8 +99,8 @@ To test:
   add-on's Preferences.
 - The container items need a tab in a Firefox container (Multi-Account Containers, or
   privacy.userContext.enabled in about:config).
-- The toolbar button opens a list of tabs only with tab access granted, while "mute all" is active (the badge
-  shows a number). Without tab access, a second click unmutes them all.
+- The toolbar button opens a list of tabs only with tab access granted. Without tab access, a click mutes
+  every tab and the next click unmutes them all.
 - The tab menu items do not show in private windows.
 ```
 

@@ -203,6 +203,30 @@
       </tr>
     </template>
 
+    <section class="card toolbar-card" aria-labelledby="toolbarHeading">
+      <h2 id="toolbarHeading" data-i18n="toolbarHeading"></h2>
+      <!-- While the toolbar button opens its list of tabs, a click anywhere here opens it too; keyboards and
+           screen readers use the icon's button. See toolbar.ts. -->
+      <div id="toolbarExplainer" class="toolbar-explainer">
+        <!-- The same icon as on the toolbar, so it is easy to find there. -->
+        <button
+          type="button"
+          id="toolbarIcon"
+          class="toolbar-icon-button ghost-button"
+          data-i18n-aria-label="toolbarIconOpenList"
+          data-i18n-title="toolbarIconOpenList"
+          disabled
+        >
+          <img class="toolbar-icon" src="../icons/icon.svg" alt="" />
+        </button>
+        <div class="toolbar-text">
+          <p data-i18n="toolbarText"></p>
+          <p class="hint" data-i18n="toolbarListHint"></p>
+          <p class="hint" data-i18n="toolbarPinHint"></p>
+        </div>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="shortcutsHeading">
       <h2 id="shortcutsHeading" data-i18n="shortcutsHeading"></h2>
       <div class="setting described">
@@ -213,21 +237,18 @@
       <div class="error" id="shortcutsEnabledError" role="alert" hidden></div>
       <!-- Laid out like Firefox's keyboard shortcut settings, see options.css. -->
       <div class="shortcut-box">
-        <table class="shortcut-table" aria-labelledby="shortcutsHeading">
-          <tbody id="shortcuts"></tbody>
-        </table>
+        <!-- One tbody per command, from the shortcutRow template. -->
+        <table class="shortcut-table" id="shortcuts" aria-labelledby="shortcutsHeading"></table>
       </div>
       <p class="hint shortcut-hint" data-i18n="shortcutsFirefoxMuteHint" data-i18n-code="Ctrl+M"></p>
     </section>
 
     <template id="shortcutRow">
+      <tbody class="shortcut-command">
       <tr>
-        <!-- A short name; the info icon's tooltip gives the command's description, see bindShortcutRow(). -->
+        <!-- A short name; the command's full description is on the line below, see bindShortcutRow(). -->
         <td class="description">
           <span class="command-title"></span>
-          <span class="note-icon command-info" role="img" hidden>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.25v4" /><circle class="dot" cx="8" cy="4.9" r="0.9" /></svg>
-          </span>
         </td>
         <td class="shortcut-cell">
           <div class="shortcut-controls">
@@ -248,6 +269,11 @@
           <div class="error" role="alert" hidden></div>
         </td>
       </tr>
+      <!-- Spans the whole row, under the field too, so the description fits on one line. -->
+      <tr class="command-description-row" hidden>
+        <td colspan="2"><p class="command-description"></p></td>
+      </tr>
+      </tbody>
     </template>
 
     <section class="card" aria-labelledby="lookHeading">

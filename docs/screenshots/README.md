@@ -1,7 +1,7 @@
 # Screenshots
 
-Screenshots of the options page, and of the extension's header in Firefox's add-ons manager, used by the README
-and the add-on listing on addons.mozilla.org (AMO).
+Screenshots of the options page, the toolbar button's list of muted tabs, and the extension's header in Firefox's
+add-ons manager, used by the README and the add-on listing on addons.mozilla.org (AMO).
 
 | File | Style | Tab access | Theme |
 | --- | --- | --- | --- |
@@ -19,6 +19,8 @@ four seconds: first the four with tab access (Classic light and dark, then Nova 
 
 | File | Shows | Theme |
 | --- | --- | --- |
+| `popup-light.png` | The toolbar button's list of the tabs "mute all" muted | Light |
+| `popup-dark.png` | The toolbar button's list of the tabs "mute all" muted | Dark |
 | `addon-header-light.png` | Icon, name, description and tabs in `about:addons` | Light |
 | `addon-header-dark.png` | Icon, name, description and tabs in `about:addons` | Dark |
 
@@ -28,7 +30,7 @@ options page side by side:
 
 | File | Shows | Tab access | Theme |
 | --- | --- | --- | --- |
-| `amo-1-overview-light.png` | Auto-mute, keyboard shortcuts and sync cards; exceptions card | yes | Light |
+| `amo-1-overview-light.png` | Auto-mute, toolbar button and keyboard shortcuts cards; exceptions card | yes | Light |
 | `amo-2-exceptions-light.png` | Exceptions card alone, at full size | yes | Light |
 | `amo-3-no-tab-access-light.png` | "Tab access needed" notice and auto-mute card; exceptions card | no | Light |
 | `amo-4-dark.png` | Auto-mute and appearance cards; exceptions card | yes | Dark |
@@ -57,6 +59,14 @@ last card.
 The trimmed screenshots are then joined into the looping, lossless `options.webp`. The frames in an animation must
 all be the same size, so each image is extended at the bottom with its own background colour to the height of the
 tallest.
+
+### Toolbar button's list
+
+The same stand-in serves the built popup (`dist/popup/`), opened as a plain file like the options page. Its
+example data is four tabs muted by "mute all", in two windows. The popup follows the system colour scheme, as
+Firefox's popups do, so each theme gets its own profile with `ui.systemUsesDarkTheme` set. Each shot is taken in a
+window as wide as the popup (384 pixels) and trimmed below the last row, leaving 8 pixels. Only the popup's page is
+captured, not the toolbar or the panel around it, which are part of Firefox itself.
 
 ### Add-ons manager header
 

@@ -93,12 +93,12 @@ async function start(shortcuts: Record<string, string>, options: StartOptions = 
   return { commands, local, onStorageChanged };
 }
 
-/** The row of a command, found by its position in the fake's list. */
-function row(name: string): HTMLTableRowElement {
+/** The tbody of a command, found by its position in the fake's list. */
+function row(name: string): HTMLTableSectionElement {
   const index = [OTHER, ALL].indexOf(name as typeof OTHER);
-  const tr = byId(ElementId.ShortcutList).querySelectorAll("tr")[index];
-  if (!tr) throw new Error(`No row for ${name}`);
-  return tr as HTMLTableRowElement;
+  const tbody = byId(ElementId.ShortcutList).querySelectorAll("tbody")[index];
+  if (!tbody) throw new Error(`No row for ${name}`);
+  return tbody as HTMLTableSectionElement;
 }
 
 function part<T extends HTMLElement>(name: string, className: string): T {
@@ -125,18 +125,19 @@ async function startRecording(name: string): Promise<void> {
 
 describe("options page: shortcuts", () => {
   describe("list", () => {
-    it("shows each command by its short name, with the description in an info tooltip", async () => {
+    it("shows each command by its short name, with a longer description below it", async () => {
       await start({ [OTHER]: "Alt+K", [ALL]: "Alt+Shift+M" });
-      assert.equal(byId(ElementId.ShortcutList).querySelectorAll("tr").length, 2);
+      assert.equal(byId(ElementId.ShortcutList).querySelectorAll("tbody").length, 2);
       assert.equal(part(ALL, RowClass.Title).textContent, MessageId.ShortcutTitleAllTabs);
-      assert.equal(part(ALL, RowClass.Info).title, ALL_DESCRIPTION);
-      assert.equal(part(ALL, RowClass.Info).hidden, false);
+      assert.equal(part(ALL, RowClass.Description).textContent, MessageId.ShortcutDescriptionAllTabs);
+      assert.equal(part(ALL, RowClass.DescriptionRow).hidden, false);
+      assert.equal(input(ALL).getAttribute("aria-describedby"), `${part(ALL, RowClass.Description).id} ${error(ALL).id}`);
     });
 
-    it("shows a command without a short name by its description, with no info tooltip", async () => {
+    it("shows a command without a short name by its description, with nothing below it", async () => {
       await start({ [OTHER]: "Alt+K", [ALL]: "Alt+Shift+M" });
       assert.equal(part(OTHER, RowClass.Title).textContent, OTHER_DESCRIPTION);
-      assert.equal(part(OTHER, RowClass.Info).hidden, true);
+      assert.equal(part(OTHER, RowClass.DescriptionRow).hidden, true);
     });
 
     it("names the command in each control's label", async () => {

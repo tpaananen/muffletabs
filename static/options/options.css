@@ -602,8 +602,7 @@ td {
   stroke-linejoin: round;
 }
 
-.idn-note .dot,
-.command-info .dot {
+.idn-note .dot {
   fill: currentColor;
   stroke: none;
 }
@@ -841,6 +840,65 @@ td {
   margin: 0.1em 0 0;
 }
 
+/* The add-on's icon beside what the toolbar button does. Padded so a hover background has room, with the
+   padding taken back by the margin so the text stays where it was. */
+.toolbar-explainer {
+  display: flex;
+  gap: 0.8em;
+  align-items: flex-start;
+  padding: 0.4em 0.5em;
+  margin: -0.4em -0.5em;
+  border-radius: var(--box-radius);
+}
+
+/* While a click opens the toolbar button's list, the whole area reacts to the pointer, as one block rather
+   than a link: no underline or link colour. */
+.toolbar-explainer:has(.toolbar-icon-button:enabled) {
+  cursor: pointer;
+}
+
+.toolbar-explainer:has(.toolbar-icon-button:enabled):hover {
+  background: var(--button-hover);
+}
+
+.toolbar-explainer:has(.toolbar-icon-button:enabled):active {
+  background: var(--button-active);
+}
+
+/* Looks like a plain icon: the area around it shows the hover, and the focus ring shows keyboard focus. */
+.toolbar-icon-button {
+  flex: none;
+  display: flex;
+  padding: 0.2em;
+  margin: -0.05em -0.2em 0;
+  cursor: inherit;
+}
+
+.toolbar-icon-button,
+.toolbar-icon-button:hover,
+.toolbar-icon-button:active {
+  background: transparent;
+}
+
+.toolbar-icon {
+  width: 2em;
+  height: 2em;
+}
+
+/* An accent bar between the icon and the text, so the text reads as one block beside the icon. */
+.toolbar-text {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 0.8em;
+}
+
+.toolbar-explainer p {
+  margin: 0 0 0.3em;
+}
+
+.toolbar-explainer p:last-child {
+  margin-bottom: 0;
+}
+
 /* Keyboard shortcuts in a box split into rows, like Firefox's own shortcut settings. */
 .shortcut-box {
   margin: 0.5em 0;
@@ -856,22 +914,29 @@ td {
   vertical-align: middle;
 }
 
-.shortcut-table tr + tr td {
+/* A line between commands only, not between a command and its description. */
+.shortcut-table tbody + tbody td {
   border-top: 1px solid var(--box-border);
+}
+
+.shortcut-table .command-description-row td {
+  padding-top: 0;
+}
+
+/* The description sits close under the name and field, inside the same bordered row. */
+.shortcut-command:has(> .command-description-row:not([hidden])) > tr:first-child td {
+  padding-bottom: 0.3em;
 }
 
 .shortcut-table td.description {
   width: 100%;
 }
 
-.command-info {
-  margin-inline-start: 0.4em;
-  opacity: 0.7;
-}
-
-.command-info svg {
-  width: 1.35em;
-  height: 1.35em;
+/* Secondary text, like the hints and errors. */
+.command-description {
+  margin: 0.2em 0 0;
+  font-size: 0.9em;
+  opacity: 0.8;
 }
 
 .shortcut-table td.shortcut-cell {

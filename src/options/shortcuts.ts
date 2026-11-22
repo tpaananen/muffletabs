@@ -8,7 +8,7 @@ import { bindShortcutRow, type Platform } from "./shortcut-row.ts";
 
 /** Lists the shortcuts: Firefox's while they are on, the kept ones, read-only, while they are off. */
 async function renderShortcuts(deps: ShortcutsDeps, platform: Platform): Promise<void> {
-  const tbody = byId<HTMLTableSectionElement>(ElementId.ShortcutList);
+  const table = byId<HTMLTableElement>(ElementId.ShortcutList);
   const template = byId<HTMLTemplateElement>(ElementId.ShortcutRow);
   const [enabled, saved, commands] = await Promise.all([
     areShortcutsEnabled(deps.local),
@@ -19,12 +19,11 @@ async function renderShortcuts(deps: ShortcutsDeps, platform: Platform): Promise
   const context = { deps, commands: shown, platform, editable: enabled, rerender: () => renderShortcuts(deps, platform) };
 
   byId<HTMLInputElement>(ElementId.ShortcutsEnabled).checked = enabled;
-  tbody.replaceChildren();
+  table.replaceChildren();
   for (const command of shown) {
     if (!command.name) continue;
-    tbody.append(template.content.cloneNode(true));
-    const tr = tbody.lastElementChild as HTMLTableRowElement;
-    bindShortcutRow(tr, command, context);
+    table.append(template.content.cloneNode(true));
+    bindShortcutRow(table.lastElementChild as HTMLTableSectionElement, command, context);
   }
 }
 

@@ -43,10 +43,18 @@ describe("refreshBadge", () => {
     assert.equal(state.popup, "");
   });
 
-  it("mutes all on click when mute all is not active, also with the tabs permission", async () => {
+  it("lists the unmuted tabs on click when mute all is not active and titles are readable", async () => {
     const { state, deps } = setup([4], true);
     await refreshBadge(deps);
     deps.session.data[TrackedList.GloballyMuted] = [];
+    await refreshBadge(deps);
+    assert.equal(state.popup, MUTED_TABS_POPUP);
+    assert.equal(state.text, "");
+    assert.equal(state.title, "actionTitleListUnmuted");
+  });
+
+  it("mutes all on click when mute all is not active, without the tabs permission", async () => {
+    const { state, deps } = setup([], false);
     await refreshBadge(deps);
     assert.equal(state.popup, "");
     assert.equal(state.title, "actionTitleMute");

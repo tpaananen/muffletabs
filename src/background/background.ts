@@ -2,9 +2,9 @@
  * Entry point of the background script, and the only place it reaches for browser.*: the other files in
  * this folder and in lib/ are given what they need, as on the options page.
  *
- * How it runs: this is an event page, so there is no init step. Firefox loads the page when one of the events
- * below fires, runs this file top to bottom, which registers every listener, then delivers the event, and
- * unloads the page again once it is idle. So:
+ * How it runs: this is an event page. Firefox loads the page when one of the events below fires, runs this
+ * file top to bottom, which registers every listener, then delivers the event, and unloads the page again
+ * once it is idle. The only work done on load is setting up the toolbar button again, see below. So:
  * - every listener is registered synchronously at top level, or the event that woke the page would be missed;
  * - nothing is kept in variables between events: tracked tabs live in storage.session, settings in
  *   storage.sync or storage.local.
@@ -25,8 +25,8 @@ import { settingsStorage } from "../lib/settings-storage.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
 import { handleTabUpdated } from "../lib/tab-events.ts";
 import { tabMenuChanged } from "../lib/tab-menu.ts";
-import { forgetTab } from "../lib/tracked-tabs.ts";
-import { type MuteAllDeps, restoreAllTabs, toggleAllTabs } from "./mute-all.ts";
+import { enqueue, forgetTab } from "../lib/tracked-tabs.ts";
+import { type MuteAllDeps, muteAllTabs, restoreAllTabs, toggleAllTabs } from "./mute-all.ts";
 import { clickTabMenu, createTabMenu, followActiveTab, showTabMenu, type TabMenuDeps, updateTabMenu } from "./tab-menu.ts";
 
 // ── What each part is given ──────────────────────────────────────────────────────────────────────────
@@ -53,6 +53,12 @@ const tabMenuDeps: TabMenuDeps = {
 
 // ── 1. Firefox starts, or the add-on is installed or updated ─────────────────────────────────────────
 
+// Firefox resets the toolbar button to the manifest's, without a popup, when it starts and when the add-on is
+// installed, updated, reloaded or turned back on; only some of those fire an event. So every load of this page
+// sets the button up again: with tab access a click should open the list, see refreshBadge(). It goes through
+// the tracked-tabs queue, so it finishes before the event that woke the page changes anything.
+enqueue(() => refreshBadge(badgeDeps)).catch(logError(LogContext.RefreshBadge));
+
 browser.runtime.onStartup.addListener(() => {
   createTabMenu(tabMenuDeps).catch(logError(LogContext.CreateTabMenu));
 });
@@ -65,15 +71,21 @@ browser.runtime.onInstalled.addListener(() => {
 
 // ── 2. The user clicks the toolbar button or its popup, presses a shortcut or uses the tab menu ──────
 
-// Fires only while the button has no popup, see refreshBadge().
+// Fires only while the button has no popup, that is without tab access, see refreshBadge().
 browser.action.onClicked.addListener(() => {
   toggleAllTabs(muteAllDeps).catch(logError(LogContext.ToggleAllTabs));
 });
 
-// "Unmute all" in the popup. The popup unmutes single tabs itself; tabs.onUpdated below then forgets them.
+// "Mute all" and "Unmute all" in the popup. The popup mutes and unmutes single tabs itself; tabs.onUpdated
+// below then forgets the ones "mute all" muted.
 browser.runtime.onMessage.addListener((message: unknown) => {
-  if (!isRuntimeMessage(message, RuntimeRequest.RestoreAll)) return undefined;
-  return restoreAllTabs(muteAllDeps).catch(logError(LogContext.RestoreAllTabs));
+  if (isRuntimeMessage(message, RuntimeRequest.RestoreAll)) {
+    return restoreAllTabs(muteAllDeps).catch(logError(LogContext.RestoreAllTabs));
+  }
+  if (isRuntimeMessage(message, RuntimeRequest.MuteAll)) {
+    return muteAllTabs(muteAllDeps).catch(logError(LogContext.MuteAllTabs));
+  }
+  return undefined;
 });
 
 browser.commands.onCommand.addListener((command: string) => {

@@ -37,6 +37,14 @@ for path in sys.argv[2:]:
     print(path.rsplit("/", 1)[1], image.width, "x", height)
 `;
 
+/** The toolbar button's list of muted tabs, in each colour scheme; it follows the system's, like Firefox's popups. */
+const POPUP_SHOTS = ["light", "dark"].map((theme) => ({ theme, file: `popup-${theme}.png` }));
+/** The popup's width, 24rem in popup.css. */
+const POPUP_WIDTH = 384;
+const POPUP_WINDOW_HEIGHT = 600;
+/** Empty pixels kept under the popup's last row. */
+const POPUP_BOTTOM_MARGIN = 8;
+
 /** The animated image in the README: every options page shot in turn, those with tab access first. */
 const ANIMATION = "options.webp";
 const ANIMATION_FRAMES = [...SHOTS].sort((a, b) => Number(a.file.includes("no-tab-access")) - Number(b.file.includes("no-tab-access")));
@@ -93,7 +101,7 @@ const LISTING_SHOTS = [
   {
     hash: "classic-access-light",
     file: "amo-1-overview-light.png",
-    columns: [[".auto-mute-card", 'section[aria-labelledby="shortcutsHeading"]', ".sync-card"], [".exclusions-card"]],
+    columns: [[".auto-mute-card", ".toolbar-card", 'section[aria-labelledby="shortcutsHeading"]'], [".exclusions-card"]],
   },
   { hash: "classic-access-light", file: "amo-2-exceptions-light.png", columns: [[".exclusions-card"]] },
   {
@@ -301,27 +309,59 @@ const shootListing = async (profile, pageUrl, out) => {
   }
 };
 
+/**
+ * Copies the built page dist/<name>/<name>.html into work, with the browser API stand-in loaded before its script,
+ * and returns the copy's file URL. The icons go along, since pages show them from ../icons.
+ */
+const preparePage = async (work, name, data) => {
+  const page = join(work, name);
+  await cp(join("dist", name), page, { recursive: true });
+  await cp("dist/icons", join(work, "icons"), { recursive: true });
+  await cp("scripts/screenshot-stub.js", join(page, "stub.js"));
+  await writeFile(join(page, "data.js"), `globalThis.SCREENSHOT_DATA = ${JSON.stringify(data)};\n`);
+  const htmlFile = join(page, `${name}.html`);
+  const html = await readFile(htmlFile, "utf8");
+  const scripts = `<script src="${name}.js"></script>`;
+  if (!html.includes(scripts)) throw new Error(`dist/${name}/${name}.html has no ${scripts}`);
+  await writeFile(htmlFile, html.replace(scripts, `<script src="data.js"></script><script src="stub.js"></script>${scripts}`));
+  return pathToFileURL(htmlFile).href;
+};
+
+/** Shoots the popup page at popupUrl in each colour scheme, each with its own profile, and trims them. */
+const shootPopup = async (work, popupUrl, out) => {
+  for (const { theme, file } of POPUP_SHOTS) {
+    const profile = join(work, `profile-popup-${theme}`);
+    await mkdir(profile);
+    await writeFile(join(profile, "user.js"), `user_pref("ui.systemUsesDarkTheme", ${theme === "dark" ? 1 : 0});\n`);
+    execFileSync(
+      "firefox",
+      [
+        "--headless",
+        "--no-remote",
+        "--profile",
+        profile,
+        `--window-size=${POPUP_WIDTH},${POPUP_WINDOW_HEIGHT}`,
+        "--screenshot",
+        join(out, file),
+        popupUrl,
+      ],
+      { stdio: "ignore" },
+    );
+  }
+  const shots = POPUP_SHOTS.map(({ file }) => join(out, file));
+  execFileSync("python3", ["-c", TRIM, String(POPUP_BOTTOM_MARGIN), ...shots], { stdio: "inherit" });
+};
+
 const work = await mkdtemp(join(tmpdir(), "muffletabs-screenshots-"));
 try {
-  // The built page, with the browser API stand-in loaded before options.js.
-  const page = join(work, "options");
-  await cp("dist/options", page, { recursive: true });
-  await cp("scripts/screenshot-stub.js", join(page, "stub.js"));
   const data = { messages: await readJson("static/_locales/en/messages.json"), manifest: await readJson("static/manifest.json") };
-  await writeFile(join(page, "data.js"), `globalThis.SCREENSHOT_DATA = ${JSON.stringify(data)};\n`);
-  const html = await readFile(join(page, "options.html"), "utf8");
-  const scripts = '<script src="options.js"></script>';
-  if (!html.includes(scripts)) throw new Error(`dist/options/options.html has no ${scripts}`);
-  await writeFile(
-    join(page, "options.html"),
-    html.replace(scripts, `<script src="data.js"></script><script src="stub.js"></script>${scripts}`),
-  );
+  const pageUrl = await preparePage(work, "options", data);
+  const popupUrl = await preparePage(work, "popup", data);
 
   const profile = join(work, "profile");
   const out = join(work, "out");
   await mkdir(profile);
   await mkdir(out);
-  const pageUrl = pathToFileURL(join(page, "options.html")).href;
   for (const { hash, file } of SHOTS) {
     execFileSync(
       "firefox",
@@ -353,8 +393,9 @@ try {
   }
 
   await shootListing(join(work, "profile-listing"), pageUrl, out);
+  await shootPopup(work, popupUrl, out);
 
-  const files = [...SHOTS, ...HEADER_SHOTS, ...LISTING_SHOTS].map(({ file }) => file);
+  const files = [...SHOTS, ...HEADER_SHOTS, ...LISTING_SHOTS, ...POPUP_SHOTS].map(({ file }) => file);
   for (const file of [...files, ANIMATION]) await cp(join(out, file), join(OUT_DIR, file));
   console.log(`Wrote ${files.length} screenshots and ${ANIMATION} to ${OUT_DIR}/`);
 } finally {

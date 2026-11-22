@@ -6,9 +6,11 @@ import type { ValueOf } from "./types.ts";
  * not listed; test/static-ids.test.ts checks that every id here and there exists.
  */
 export const MessageId = {
+  ExtensionName: "extensionName",
   ActionTitleMute: "actionTitleMute",
   ActionTitleRestore: "actionTitleRestore",
   ActionTitleList: "actionTitleList",
+  ActionTitleListUnmuted: "actionTitleListUnmuted",
   TabMenuAllowSound: "tabMenuAllowSound",
   TabMenuMuteSite: "tabMenuMuteSite",
   TabMenuAllowSubdomains: "tabMenuAllowSubdomains",
@@ -46,6 +48,7 @@ export const MessageId = {
   ShortcutRejected: "shortcutRejected",
   ShortcutNotSet: "shortcutNotSet",
   ShortcutTitleAllTabs: "shortcutTitleAllTabs",
+  ShortcutDescriptionAllTabs: "shortcutDescriptionAllTabs",
   ShortcutEditLabel: "shortcutEditLabel",
   ShortcutEditHint: "shortcutEditHint",
   ShortcutInputLabel: "shortcutInputLabel",
@@ -54,6 +57,9 @@ export const MessageId = {
 
   PopupSwitchToTab: "popupSwitchToTab",
   PopupUnmuteLabel: "popupUnmuteLabel",
+  PopupMuteLabel: "popupMuteLabel",
+  PopupHeading: "popupHeading",
+  PopupHeadingUnmuted: "popupHeadingUnmuted",
 } as const;
 
 export type MessageId = ValueOf<typeof MessageId>;

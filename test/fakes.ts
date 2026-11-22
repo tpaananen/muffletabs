@@ -69,10 +69,13 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
         .filter((t) => queryInfo.active === undefined || !!t.active === queryInfo.active)
         .map((t) => ({
           id: t.id,
+          index: tabs.indexOf(t),
           mutedInfo: { muted: t.muted },
           incognito: t.incognito ?? false,
           ...(t.url === undefined ? {} : { url: t.url }),
           ...(t.cookieStoreId === undefined ? {} : { cookieStoreId: t.cookieStoreId }),
+          ...(t.title === undefined ? {} : { title: t.title }),
+          ...(t.windowId === undefined ? {} : { windowId: t.windowId }),
         }));
     },
     async update(tabId: number, { muted, active }: { muted?: boolean; active?: boolean }) {

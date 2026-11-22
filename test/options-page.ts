@@ -25,15 +25,17 @@ export function loadOptionsPage(): PageWindow {
 }
 
 /**
- * happy-dom drops a <tr> parsed inside a <template>, which browsers keep. Parses each table-row template
- * again inside a <tbody>, where happy-dom handles rows, and moves the result into the template.
+ * happy-dom drops a <tr> or <tbody> parsed inside a <template>, which browsers keep. Parses each such
+ * template again inside a <tbody> or <table>, where happy-dom handles them, and moves the result into the template.
  */
 function restoreRowTemplates(window: PageWindow): void {
   for (const [, id, markup] of body.matchAll(/<template id="([^"]+)">([\s\S]*?)<\/template>/g)) {
-    if (!id || !markup?.trim().startsWith("<tr")) continue;
+    const start = markup?.trim() ?? "";
+    const parent = start.startsWith("<tbody") ? "table" : start.startsWith("<tr") ? "tbody" : undefined;
+    if (!id || !parent) continue;
     const template = window.document.getElementById(id) as unknown as HTMLTemplateElement;
-    const rows = window.document.createElement("tbody");
-    rows.innerHTML = markup;
+    const rows = window.document.createElement(parent);
+    rows.innerHTML = start;
     template.content.replaceChildren(...(rows.childNodes as unknown as Node[]));
   }
 }

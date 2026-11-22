@@ -42,6 +42,8 @@ export const ElementId = {
   ThemeDark: "themeDark",
   SyncSettings: "syncSettings",
   SyncError: "syncError",
+  ToolbarExplainer: "toolbarExplainer",
+  ToolbarIcon: "toolbarIcon",
 } as const;
 
 /** Classes of the elements inside the exclusionRow, containerRow and shortcutRow templates. */
@@ -53,7 +55,8 @@ export const RowClass = {
   ContainerNote: "container-note",
   Remove: "remove",
   Title: "command-title",
-  Info: "command-info",
+  Description: "command-description",
+  DescriptionRow: "command-description-row",
   PressNewKey: "press-new-key",
   Shortcut: "shortcut",
   Error: "error",

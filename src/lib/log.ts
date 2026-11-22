@@ -28,8 +28,12 @@ export const LogContext = {
   RenderSyncSwitch: "render sync switch",
   RenderPopup: "render popup",
   UnmuteTab: "unmute tab",
+  MuteTab: "mute tab",
+  MuteAllTabs: "mute all tabs",
   SwitchToTab: "switch to tab",
   RefreshBadge: "refresh badge",
+  RenderToolbarIcon: "render toolbar icon",
+  OpenTabList: "open tab list",
 } as const;
 
 export type LogContext = ValueOf<typeof LogContext>;

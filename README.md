@@ -18,8 +18,11 @@ toolbar button mutes every tab, and the next unmutes only those it muted.
   hidden on the options page. A greyed-out item says why when it can. On macOS the menu cannot change
   once open, so the container items follow every tab in the window rather than the right-clicked one.
 - **Mute or unmute all tabs**: `Alt+Shift+M` or the toolbar button. The first press mutes every unmuted tab;
-  the second unmutes only the tabs it muted. While active, the button shows how many tabs will be restored and,
-  with tab access, opens a list of them.
+  the second unmutes only the tabs it muted. While active, the button shows how many tabs will be restored.
+  With tab access, the button opens a list instead: of the tabs it muted, to unmute one or all of them, or
+  otherwise of the unmuted tabs, to mute one or all of them. The add-on's icon on the options page opens it too.
+
+  <img src="docs/screenshots/popup-light.png" width="384" alt="The toolbar button's list, headed &quot;Tabs muted by Muffle Tabs&quot;, with an Unmute all button and four muted tabs, each with its title, website and an Unmute button">
 
 Keyboard shortcuts are off after install. They can be turned on and changed on the options page, or under
 *about:addons → ⚙ → Manage Extension Shortcuts*. To mute only the current tab, use Firefox's own shortcut, `Ctrl+M` by default.
@@ -54,6 +57,10 @@ The image below cycles through the Classic and Nova looks in light and dark, wit
 
 Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"
 section with a button to allow it, and a note in the exceptions.
+
+When *about:addons* is zoomed in, Firefox leaves empty space below the page, more the further you zoom. It is a
+Firefox bug that affects every add-on's options page (the frame's height counts the zoom twice) and is harmless:
+reset the zoom with Ctrl+0, or set *Settings → Zoom → Default zoom* to 100%, to remove it.
 
 More screenshots, including dark mode and the page without tab access: [docs/screenshots](docs/screenshots/), which also explains how
 to update them with `npm run screenshots`.

@@ -21,6 +21,12 @@ export interface TabAccessDeps {
   permissions: PermissionsApi;
 }
 
+/** For the toolbar button section's icon, which opens the button's list of tabs. */
+export interface ToolbarDeps {
+  permissions: Pick<PermissionsApi, "contains" | "onAdded" | "onRemoved">;
+  action: { openPopup(): Promise<unknown> };
+}
+
 export interface AutoMuteDeps {
   settings: StorageArea;
   onStorageChanged: StorageEvents;

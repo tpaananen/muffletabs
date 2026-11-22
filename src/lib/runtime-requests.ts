@@ -8,6 +8,8 @@ export interface RuntimeMessage {
 export const RuntimeRequest = {
   /** The popup's "Unmute all", see restoreAllTabs(). */
   RestoreAll: "restore-all",
+  /** The popup's "Mute all unmuted tabs", see muteAllTabs(). */
+  MuteAll: "mute-all",
 } as const;
 
 export type RuntimeRequest = ValueOf<typeof RuntimeRequest>;

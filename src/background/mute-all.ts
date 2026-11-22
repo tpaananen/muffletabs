@@ -1,7 +1,7 @@
-/** "Mute all": the toolbar button, its keyboard shortcut and the "Unmute all" button of its popup. */
+/** "Mute all": the toolbar button, its keyboard shortcut and the "Mute all" and "Unmute all" buttons of its popup. */
 import { type AutoMuteDeps, recheckExclusions } from "../lib/automute.ts";
 import { type BadgeDeps, flashNothingToMute, refreshBadge } from "../lib/badge.ts";
-import { type GlobalMuteDeps, restoreGlobalMute, ToggleResult, toggleGlobalMute } from "../lib/global-mute.ts";
+import { type GlobalMuteDeps, muteAllUnmuted, restoreGlobalMute, ToggleResult, toggleGlobalMute } from "../lib/global-mute.ts";
 
 export interface MuteAllDeps {
   globalMute: GlobalMuteDeps;
@@ -32,4 +32,13 @@ export async function restoreAllTabs(deps: MuteAllDeps): Promise<void> {
     await recheckExclusions(deps.autoMute);
   }
   await refreshBadge(deps.badge);
+}
+
+/** The popup's "Mute all unmuted tabs": mutes every tab like toggleAllTabs(), but never restores. */
+export async function muteAllTabs(deps: MuteAllDeps): Promise<void> {
+  const result = await muteAllUnmuted(deps.globalMute);
+  await refreshBadge(deps.badge);
+  if (result === ToggleResult.NothingToMute) {
+    await flashNothingToMute(deps.badge, deps.nothingToMuteMs);
+  }
 }
