@@ -15,13 +15,28 @@ import {
   CONTAINER_ALLOW_MENU_ID,
   CONTAINER_MUTE_MENU_ID,
   type MenuItemState,
+  MUTE_ALL_MENU_ID,
+  MUTE_ALL_SEPARATOR_MENU_ID,
   SEPARATOR_MENU_ID,
   SITE_MUTE_MENU_ID,
   SUBDOMAINS_ALLOW_MENU_ID,
   SUBDOMAINS_MUTE_MENU_ID,
   TAB_MENU_ID,
+  UNMUTE_ALL_MENU_ID,
 } from "../../src/lib/tab-menu.ts";
-import { ascii, type FakeMenuItem, type FakeTab, fakeMenus, fakeStorage, fakeTabs, unicode } from "../fakes.ts";
+import { TrackedList } from "../../src/lib/tracked-tabs.ts";
+import {
+  ascii,
+  type FakeMenuItem,
+  type FakeTab,
+  fakeAction,
+  fakeMenus,
+  fakeStorage,
+  fakeTabs,
+  fakeTabsPermission,
+  mutedIds,
+  unicode,
+} from "../fakes.ts";
 
 interface Setup {
   os?: string;
@@ -49,6 +64,9 @@ function setup({ os = "linux", hasTabs = true, denyRequest = false, settings = {
   const access = { granted: hasTabs, requests: 0 };
   const sync = fakeStorage(settings);
   const local = fakeStorage(containers ? { [CONTAINER_EXCLUSIONS_KEY]: containers } : {});
+  const session = fakeStorage();
+  const fake = fakeTabs(tabs);
+  const action = fakeAction();
   const deps: TabMenuDeps = {
     menus,
     runtime,
@@ -61,12 +79,18 @@ function setup({ os = "linux", hasTabs = true, denyRequest = false, settings = {
         return Promise.resolve(access.granted);
       },
     },
-    tabs: fakeTabs(tabs),
-    getMessage: (name) => name,
+    tabs: fake,
+    getMessage: (name, substitutions) => (substitutions === undefined ? name : `${name}:${substitutions}`),
     settings: sync,
     local,
+    muteAll: {
+      globalMute: { tabs: fake, session },
+      autoMute: { tabs: fake, settings: sync, local, session },
+      badge: { action, permissions: fakeTabsPermission(hasTabs), session, getMessage: (name) => name },
+      nothingToMuteMs: 0,
+    },
   };
-  return { menus, sync, local, deps, access };
+  return { menus, sync, local, session, tabs: fake.tabs, badges: action.state.badges, deps, access };
 }
 
 /** Each item's visibility, by id. */
@@ -83,11 +107,19 @@ const shown = { visible: true, enabled: true };
 const disabled = { visible: true, enabled: false };
 const hidden = { visible: false, enabled: false };
 
-/** The state of a shown menu: the website pair, the website and subdomains pair, the separator, the container pair. */
+/** The "mute all" items while "mute all" is not active. */
+const muteAllItems = { [MUTE_ALL_MENU_ID]: shown, [UNMUTE_ALL_MENU_ID]: disabled };
+
+/**
+ * The state of a shown menu: the "mute all" items and their separator, the website pair, the website and
+ * subdomains pair, the separator, the container pair.
+ */
 function menu(site: Pair, subdomains: Pair, container: Pair): Record<string, MenuItemState> {
   const pair = (allowId: string, muteId: string, item: Pair) =>
     item === "mute" ? { [allowId]: hidden, [muteId]: shown } : { [allowId]: item, [muteId]: hidden };
   return {
+    ...muteAllItems,
+    [MUTE_ALL_SEPARATOR_MENU_ID]: shown,
     ...pair(TAB_MENU_ID, SITE_MUTE_MENU_ID, site),
     ...pair(SUBDOMAINS_ALLOW_MENU_ID, SUBDOMAINS_MUTE_MENU_ID, subdomains),
     [SEPARATOR_MENU_ID]: shown,
@@ -96,6 +128,9 @@ function menu(site: Pair, subdomains: Pair, container: Pair): Record<string, Men
 }
 
 const ALL_IDS = [
+  MUTE_ALL_MENU_ID,
+  UNMUTE_ALL_MENU_ID,
+  MUTE_ALL_SEPARATOR_MENU_ID,
   TAB_MENU_ID,
   SITE_MUTE_MENU_ID,
   SUBDOMAINS_ALLOW_MENU_ID,
@@ -110,11 +145,17 @@ const allShown = Object.fromEntries(ALL_IDS.map((id) => [id, { ...shown }]));
 
 const allHidden = Object.fromEntries(ALL_IDS.map((id) => [id, hidden]));
 
+/** Only the "mute all" items, as where no other item could be clicked. */
+const onlyMuteAll = { ...allHidden, ...muteAllItems };
+
 describe("createTabMenu", () => {
   it("creates every item in the tab menu in order, the container items for the active tab", async () => {
     const { menus, deps } = setup({ tabs: [{ id: 1, muted: false, active: true, cookieStoreId: work }] });
     await createTabMenu(deps);
     assert.deepEqual(menus.items, {
+      [MUTE_ALL_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuMuteAll, ...shown },
+      [UNMUTE_ALL_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuUnmuteAll, ...disabled },
+      [MUTE_ALL_SEPARATOR_MENU_ID]: { contexts: ["tab"], type: "separator", ...shown },
       [TAB_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuAllowSound, ...shown },
       [SITE_MUTE_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuMuteSite, ...hidden },
       [SUBDOMAINS_ALLOW_MENU_ID]: { contexts: ["tab"], title: MessageId.TabMenuAllowSubdomains, ...shown },
@@ -177,11 +218,22 @@ describe("updateTabMenu", () => {
     assert.deepEqual(state(menus.items), menu(shown, shown, disabled));
   });
 
-  it("hides every item when none could be clicked", async () => {
+  it('shows only the "mute all" items when no other item could be clicked', async () => {
     const active = [{ id: 1, muted: false, active: true, incognito: true, cookieStoreId: "firefox-private" }];
     const { menus, deps } = setup({ hasTabs: false, tabs: active, existing: allShown });
     await updateTabMenu(deps);
-    assert.deepEqual(state(menus.items), allHidden);
+    assert.deepEqual(state(menus.items), onlyMuteAll);
+  });
+
+  it('lets "unmute all" be clicked instead of "mute all" while mute all is active', async () => {
+    const { menus, session, deps } = setup({ tabs: [{ id: 1, muted: false, active: true }], existing: allShown });
+    session.data[TrackedList.GloballyMuted] = [1, 2];
+    await updateTabMenu(deps);
+    assert.deepEqual(state(menus.items), { ...menu(shown, shown, disabled), [MUTE_ALL_MENU_ID]: disabled, [UNMUTE_ALL_MENU_ID]: shown });
+    assert.equal(menus.items[UNMUTE_ALL_MENU_ID]?.title, `${MessageId.TabMenuUnmuteAllCount}:2`);
+    session.data[TrackedList.GloballyMuted] = [];
+    await updateTabMenu(deps);
+    assert.equal(menus.items[UNMUTE_ALL_MENU_ID]?.title, MessageId.TabMenuUnmuteAll);
   });
 
   it("hides every item while the tab menu setting is off", async () => {
@@ -250,7 +302,7 @@ describe("showTabMenu", () => {
     await showTabMenu(deps, ["tab"], { ...clicked, url: "https://news.example.com/" });
     assert.deepEqual(state(menus.items), menu(disabled, disabled, shown));
     await showTabMenu(deps, ["tab"], { url: "about:blank" });
-    assert.deepEqual(state(menus.items), allHidden);
+    assert.deepEqual(state(menus.items), onlyMuteAll);
   });
 
   it("offers to mute again on the right-clicked tab's website when it is exactly an exception", async () => {
@@ -270,13 +322,13 @@ describe("showTabMenu", () => {
     }
   });
 
-  it("hides every item for a tab in a private window, also on an exception", async () => {
+  it('shows only the "mute all" items for a tab in a private window, also on an exception', async () => {
     const settings = { [SettingKey.AutoMuteExclusions]: ascii("example.com", "*.example.com") };
     const { menus, deps } = setup({ settings, tabs, existing: allShown });
     await showTabMenu(deps, ["tab"], { url: "https://example.com/", incognito: true, cookieStoreId: "firefox-private" });
-    assert.deepEqual(state(menus.items), allHidden);
+    assert.deepEqual(state(menus.items), onlyMuteAll);
     await showTabMenu(deps, ["tab"], { url: "https://other.com/", incognito: true, cookieStoreId: "firefox-private" });
-    assert.deepEqual(state(menus.items), allHidden);
+    assert.deepEqual(state(menus.items), onlyMuteAll);
   });
 
   it("changes nothing on macOS, where an open menu must not be redrawn", async () => {
@@ -371,12 +423,12 @@ describe("followActiveTab", () => {
     assert.equal(allowed.menus.items[CONTAINER_ALLOW_MENU_ID]?.title, MessageId.TabMenuAllowContainer);
   });
 
-  it("hides every item on macOS while the active tab is in a private window", async () => {
+  it('shows only the "mute all" items on macOS while the active tab is in a private window', async () => {
     const settings = { [SettingKey.TabMenu]: true };
     const active = [{ id: 1, muted: false, active: true, incognito: true, url: "https://example.com/", cookieStoreId: "firefox-private" }];
     const { menus, deps } = setup({ os: "mac", settings, tabs: active, existing: allShown });
     await followActiveTab(deps);
-    assert.deepEqual(state(menus.items), allHidden);
+    assert.deepEqual(state(menus.items), onlyMuteAll);
   });
 
   it("does nothing elsewhere, where the menu follows the right-clicked tab", async () => {
@@ -450,7 +502,7 @@ describe("clickTabMenu", () => {
     const initial = { [SettingKey.AutoMuteExclusions]: ascii("example.com", "*.example.com") };
     const { sync, local, deps } = setup({ os: "mac", settings: { ...initial, [SettingKey.TabMenu]: true } });
     const tab = { url: "https://example.com/", incognito: true, cookieStoreId: "firefox-private" };
-    for (const id of ALL_IDS) {
+    for (const id of ALL_IDS.filter((id) => id !== MUTE_ALL_MENU_ID && id !== UNMUTE_ALL_MENU_ID)) {
       await clickTabMenu(deps, id, tab);
     }
     await clickTabMenu(deps, TAB_MENU_ID, { ...tab, url: "https://other.com/" });
@@ -471,6 +523,33 @@ describe("clickTabMenu", () => {
     const { local, deps } = setup({ os: "mac" });
     await clickTabMenu(deps, CONTAINER_ALLOW_MENU_ID, { cookieStoreId: work });
     assert.deepEqual(local.data[CONTAINER_EXCLUSIONS_KEY], [work]);
+  });
+
+  it("mutes every tab, and unmutes them again, like the toolbar button's popup, on any tab or none", async () => {
+    const { tabs, badges, deps, access } = setup({
+      hasTabs: false,
+      tabs: [
+        { id: 1, muted: false },
+        { id: 2, muted: true },
+        { id: 3, muted: false, incognito: true },
+      ],
+    });
+    await clickTabMenu(deps, MUTE_ALL_MENU_ID, { id: 3, incognito: true });
+    assert.deepEqual(mutedIds(tabs), [1, 2, 3]);
+    assert.deepEqual(badges, ["2"]);
+    await clickTabMenu(deps, UNMUTE_ALL_MENU_ID);
+    assert.deepEqual(mutedIds(tabs), [2]);
+    assert.equal(access.requests, 0);
+  });
+
+  it('leaves "mute all" as it is when its other item is clicked', async () => {
+    const { tabs, deps } = setup({ tabs: [{ id: 1, muted: false }] });
+    await clickTabMenu(deps, UNMUTE_ALL_MENU_ID);
+    assert.deepEqual(mutedIds(tabs), []);
+    await clickTabMenu(deps, MUTE_ALL_MENU_ID);
+    tabs.push({ id: 2, muted: false });
+    await clickTabMenu(deps, MUTE_ALL_MENU_ID);
+    assert.deepEqual(mutedIds(tabs), [1]);
   });
 
   it("does nothing without a tab or for another item", async () => {

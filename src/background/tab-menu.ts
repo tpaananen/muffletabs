@@ -1,8 +1,9 @@
 /**
- * The items this add-on puts in the tab context menu: "allow sound on this website" or "mute again on this
- * website", the same for the website and all its subdomains, then after a separator "allow sound in this
- * container" or "mute again in this container". What each item does is in lib/tab-menu.ts; this file creates the
- * items and keeps their state up to date.
+ * The items this add-on puts in the tab context menu: "mute all tabs" and "unmute all tabs", as in the toolbar
+ * button's popup, then after a separator "allow sound on this website" or "mute again on this website", the same
+ * for the website and all its subdomains, then after another separator "allow sound in this container" or "mute
+ * again in this container". What each item does is in lib/tab-menu.ts and mute-all.ts; this file creates the items
+ * and keeps their state up to date.
  *
  * One item of each pair always shows, those that do not apply to the tab disabled, so that Firefox always groups
  * them into a "Muffle Tabs" submenu, see tabMenuState().
@@ -13,12 +14,13 @@
  * nothing where there is nothing to add, see addTabSiteException(). The container items follow every tab in the
  * window, see containerOffer(). Elsewhere the items follow the right-clicked tab, see showTabMenu().
  *
- * In private windows nothing can be clicked, so the submenu does not show: nothing from private browsing is
- * saved, see tabMenuPattern(), and containers do not exist there.
+ * In private windows only the "mute all" items show: nothing from private browsing is saved, see
+ * tabMenuPattern(), and containers do not exist there.
  *
  * After they are created, the items are only updated, never removed and created again, to change the native menu
  * as little as possible; createTabMenu() recreates them only when no menu is open.
  */
+import { readGloballyMuted } from "../lib/global-mute.ts";
 import type { MessageId } from "../lib/messages.ts";
 import { createSerialTaskQueue } from "../lib/serial-task-queue.ts";
 import { getSettings, type StorageArea } from "../lib/settings.ts";
@@ -27,13 +29,17 @@ import {
   handleTabMenuClick,
   type MenuItemState,
   type MenuTab,
+  MUTE_ALL_MENU_ID,
   TAB_MENU_ITEMS,
   type TabMenuEntry,
   type TabMenuState,
   tabMenuItemNeedsTabAccess,
   tabMenuStateFor,
+  tabMenuSubstitution,
   tabMenuTitle,
+  UNMUTE_ALL_MENU_ID,
 } from "../lib/tab-menu.ts";
+import { type MuteAllDeps, muteAllTabs, restoreAllTabs } from "./mute-all.ts";
 
 /** What an entry shows: an item's title or a separator's type, whether it shows, and whether it can be clicked. */
 interface MenuEntryProperties {
@@ -69,15 +75,23 @@ export interface TabMenuDeps {
     query(queryInfo: { active?: true; lastFocusedWindow: true }): Promise<MenuTab[]>;
     get(tabId: number): Promise<MenuTab>;
   };
-  getMessage(name: MessageId): string;
+  getMessage(name: MessageId, substitutions?: string): string;
   /** Where settings live, see settings-storage.ts. */
   settings: StorageArea;
   /** Where the container exceptions live (storage.local), see container-exclusions.ts. */
   local: StorageArea;
+  /** What "mute all tabs" and "unmute all tabs" need, see mute-all.ts. */
+  muteAll: MuteAllDeps;
 }
 
 /** Tab access: without it Firefox leaves out a tab's address. */
 const TABS_PERMISSION: browser.permissions.Permissions = { permissions: ["tabs"] };
+
+/** What the "mute all" items do, by id; they need no tab. A Map, so that an id such as "toString" finds nothing. */
+const MUTE_ALL_ACTIONS: ReadonlyMap<string | number, (deps: MuteAllDeps) => Promise<void>> = new Map([
+  [MUTE_ALL_MENU_ID, muteAllTabs],
+  [UNMUTE_ALL_MENU_ID, restoreAllTabs],
+]);
 
 /** The settings, and whether it is macOS. */
 async function getMenuSettings(deps: TabMenuDeps) {
@@ -90,16 +104,18 @@ async function getMenuSettings(deps: TabMenuDeps) {
  * macOS the container items follow the window's tabs, leaving out `closedTabId`, a tab that is closing.
  */
 async function menuState(deps: TabMenuDeps, tab?: MenuTab, closedTabId?: number): Promise<TabMenuState> {
-  const [{ settings, isMac }, hasTabsPermission, target, windowTabs] = await Promise.all([
+  const [{ settings, isMac }, hasTabsPermission, target, windowTabs, globallyMuted] = await Promise.all([
     getMenuSettings(deps),
     deps.permissions.contains(TABS_PERMISSION),
     tab ?? queryActiveTab(deps.tabs),
     deps.tabs.query({ lastFocusedWindow: true }),
+    readGloballyMuted(deps.muteAll.globalMute.session).then((ids) => ids.length),
   ]);
   return tabMenuStateFor(settings, deps.local, target, {
     isMac,
     hasTabsPermission,
     rightClicked: tab !== undefined,
+    globallyMuted,
     windowTabs: windowTabs.filter(({ id }) => id === undefined || id !== closedTabId),
   });
 }
@@ -110,7 +126,7 @@ async function menuState(deps: TabMenuDeps, tab?: MenuTab, closedTabId?: number)
  */
 function entryProperties(deps: TabMenuDeps, entry: TabMenuEntry, state: MenuItemState | undefined): MenuEntryProperties {
   return {
-    ...("title" in entry ? { title: deps.getMessage(tabMenuTitle(entry, state)) } : { type: "separator" }),
+    ...("title" in entry ? { title: deps.getMessage(tabMenuTitle(entry, state), tabMenuSubstitution(state)) } : { type: "separator" }),
     visible: state?.visible ?? false,
     enabled: state?.enabled ?? false,
   };
@@ -177,13 +193,16 @@ export async function showTabMenu(deps: TabMenuDeps, contexts: readonly string[]
 }
 
 /**
- * Does what the clicked item says for the right-clicked tab. The website "allow sound" items first ask for tab
+ * Does what the clicked item says: "mute all tabs" and "unmute all tabs" act on every tab, the other items on the
+ * right-clicked tab. The website "allow sound" items first ask for tab
  * access, which Firefox allows only while it handles the click, so before anything is awaited; with access
  * already granted, the request resolves to true without asking. Once access is granted the tab is read again, as
  * Firefox left out its address. Granting access updates the items through permissions.onAdded, see updateTabMenu().
  * Nothing is asked for a private tab, where the items do nothing, as on macOS one may be clicked there.
  */
 export async function clickTabMenu(deps: TabMenuDeps, menuItemId: string | number, tab?: MenuTab): Promise<void> {
+  const muteAll = MUTE_ALL_ACTIONS.get(menuItemId);
+  if (muteAll) return muteAll(deps.muteAll);
   if (!tab) return;
   let target = tab;
   if (tabMenuItemNeedsTabAccess(menuItemId) && !tab.incognito) {

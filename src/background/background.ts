@@ -49,6 +49,7 @@ const tabMenuDeps: TabMenuDeps = {
   getMessage,
   settings,
   local,
+  muteAll: muteAllDeps,
 };
 
 // ── 1. Firefox starts, or the add-on is installed or updated ─────────────────────────────────────────

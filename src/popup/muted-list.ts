@@ -8,6 +8,7 @@ import { readGloballyMuted } from "../lib/global-mute.ts";
 import { LogContext, logError } from "../lib/log.ts";
 import { MessageId } from "../lib/messages.ts";
 import type { StorageArea } from "../lib/settings.ts";
+import { StorageAreaName } from "../lib/settings-storage.ts";
 import { TrackedList } from "../lib/tracked-tabs.ts";
 import type { ValueOf } from "../lib/types.ts";
 import { byId, select } from "../ui/dom.ts";
@@ -208,7 +209,7 @@ export async function initMutedList(deps: MutedListDeps): Promise<void> {
       .catch(logError(LogContext.MuteAllTabs));
   });
   deps.onStorageChanged.addListener((changes, areaName) => {
-    if (areaName === "session" && TrackedList.GloballyMuted in changes) rerender();
+    if (areaName === StorageAreaName.Session && TrackedList.GloballyMuted in changes) rerender();
   });
   deps.onTabsChanged(rerender);
   await render();

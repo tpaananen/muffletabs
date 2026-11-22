@@ -9,7 +9,7 @@
 
 import { SortDirection } from "./exclusions.ts";
 import type { Settings, StorageArea } from "./settings.ts";
-import type { StorageChanges } from "./settings-storage.ts";
+import { StorageAreaName, type StorageChanges } from "./settings-storage.ts";
 import type { ValueOf } from "./types.ts";
 
 /** The settings that decide which container item the tab menu offers, see containerMenuItem(). */
@@ -18,12 +18,9 @@ export type ContainerMenuSettings = Pick<Settings, "tabMenu" | "autoMuteNormal">
 /** storage.local key of the list. */
 export const CONTAINER_EXCLUSIONS_KEY = "containerExclusions";
 
-/** The storage.onChanged area name of the storage that holds the list. */
-const CONTAINER_EXCLUSIONS_AREA = "local";
-
 /** Whether a storage.onChanged event changed the list. */
 export function containerExclusionsChanged(changes: StorageChanges, areaName: string): boolean {
-  return areaName === CONTAINER_EXCLUSIONS_AREA && CONTAINER_EXCLUSIONS_KEY in changes;
+  return areaName === StorageAreaName.Local && CONTAINER_EXCLUSIONS_KEY in changes;
 }
 
 const CONTAINER_ID = /^firefox-container-([1-9]\d*)$/;

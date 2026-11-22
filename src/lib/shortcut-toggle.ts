@@ -7,7 +7,7 @@
 
 import { createSerialTaskQueue } from "./serial-task-queue.ts";
 import type { StorageArea } from "./settings.ts";
-import type { StorageChanges } from "./settings-storage.ts";
+import { StorageAreaName, type StorageChanges } from "./settings-storage.ts";
 import type { CommandShortcut } from "./shortcut.ts";
 
 export interface ShortcutToggleDeps {
@@ -28,12 +28,9 @@ export const ShortcutStorageKey = {
   Saved: "savedShortcuts",
 } as const;
 
-/** The storage.onChanged area name of the storage above. */
-const SHORTCUTS_AREA = "local";
-
 /** Whether a storage.onChanged event changed the switch or the kept shortcuts. */
 export function shortcutStorageChanged(changes: StorageChanges, areaName: string): boolean {
-  return areaName === SHORTCUTS_AREA && Object.values(ShortcutStorageKey).some((key) => key in changes);
+  return areaName === StorageAreaName.Local && Object.values(ShortcutStorageKey).some((key) => key in changes);
 }
 
 // Turning on and off one at a time, so a quick double click cannot save already cleared shortcuts.

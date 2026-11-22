@@ -19,6 +19,7 @@ Done means `npm run format`, `npm test` and `npm run lint` all pass.
 
 ## Code rules
 
+- Avoid magic constants in runtime code.
 - Logic takes a `FooDeps` interface with just the browser API slice it needs. Only entry points and
   `deps.ts` call `browser.*` at runtime (its types are fine anywhere). Tests pass fakes, never a real `browser`.
 - No `enum` or `namespace` (`erasableSyntaxOnly`). Named values are `const X = {…} as const` plus
@@ -31,13 +32,12 @@ Done means `npm run format`, `npm test` and `npm run lint` all pass.
   `data-i18n*`. Element ids and classes go in `elements.ts`. `test/static-ids.test.ts` checks they exist.
 - No `innerHTML`; the CSP allows only `'self'`. Keep working without the optional `tabs` permission.
 - The version lives only in `package.json`; never add it to `static/manifest.json`.
-- Short JSDoc on exports saying what and why, in plain English.
+- Short formal JSDoc on exports saying what and why, in plain English.
 
 ## When behaviour or UI changes
 
 - Add or adjust tests in the mirrored `test/` file.
-- User-visible feature: update README Features and the Description in `docs/amo-listing.md`
-  (shown on the add-on's AMO Details tab).
+- User-visible feature: update README Features and the Description in `docs/amo-listing.md`.
 - Options page or popup look: `npm run screenshots`.
 
 ## Dependencies
@@ -50,4 +50,4 @@ GitHub Actions stay pinned to commit SHAs.
 Only commit when asked. Subject: `type: Capitalised imperative subject` (feat, fix, refactor, docs, chore)
 saying what was done, not why. The body can explain why, with `-` bullets for details. Keep the body
 compact, with no lengthy explanation unless asked. A simple change needs only the subject.
-No `Co-Authored-By` or other agent attribution lines in commits or pull requests.
+No `Co-Authored-By` or other agent attribution lines.

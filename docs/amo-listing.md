@@ -42,6 +42,7 @@ Muffle Tabs mutes every new tab as it opens, so a video that starts playing on a
 - The toolbar button mutes every tab. Click again to unmute only the tabs it muted.
 - The button shows how many tabs it will restore. With tab access, it opens a list instead: the tabs it muted, to unmute one or all, or else the unmuted tabs, to mute one or all. The icon on the options page opens that list too.
 - Alt+Shift+M mutes or restores all tabs.
+- Right-click any tab and choose Muffle Tabs → "Mute all tabs" or "Unmute all tabs".
 
 **Good to know**
 
@@ -49,7 +50,7 @@ Muffle Tabs mutes every new tab as it opens, so a video that starts playing on a
 - Keyboard shortcuts are off after install. Turn them on in the Preferences.
 - To mute only the current tab, use Firefox's own shortcut, Ctrl+M by default.
 - To mute private tabs, allow the add-on in private windows (about:addons → Muffle Tabs → Run in Private Windows).
-- The tab menu is not shown in private windows. Type websites in the Preferences instead.
+- In private windows the tab menu only mutes and unmutes all tabs. Type websites in the Preferences instead.
 - Containers are listed by number, such as `firefox-container-3`, and do not sync between devices.
 - Empty space below the Preferences page comes from zooming in on about:addons, a Firefox bug. Reset the zoom to remove it.
 - Desktop Firefox only.
@@ -84,14 +85,15 @@ the files of the package. docs/DEVELOPING.md, "Building from source", has the de
 Permissions:
 - storage: the settings (storage.sync, or storage.local if the user turns sync off) and the tabs it muted
   (storage.session).
-- menus: the "Muffle Tabs" submenu in the tab context menu, to add or remove a website or container exception.
+- menus: the "Muffle Tabs" submenu in the tab context menu, to mute or unmute all tabs and to add or remove a
+  website or container exception.
 - tabs (optional): reads tab addresses so website exceptions can apply. Requested on the options page when
   the first website exception is added, or the localhost option is turned on.
 
 No network requests of its own (the CSP is default-src 'none' plus 'self' for scripts and styles; images may also be https or data, only so the toolbar list can show tab icons), no remote
 code, and no data collection (data_collection_permissions: required ["none"]).
 
-Private windows: nothing from private tabs is stored. The tab menu items are not shown there, and
+Private windows: nothing from private tabs is stored. Only the tab menu's "mute all" items show there, and
 storage.session holds only tab ids, in memory. Websites only get into the settings when the user adds them.
 
 To test:
@@ -101,7 +103,7 @@ To test:
   privacy.userContext.enabled in about:config).
 - The toolbar button opens a list of tabs only with tab access granted. Without tab access, a click mutes
   every tab and the next click unmutes them all.
-- The tab menu items do not show in private windows.
+- In private windows the tab menu shows only "Mute all tabs" and "Unmute all tabs".
 ```
 
 ## Submission checklist

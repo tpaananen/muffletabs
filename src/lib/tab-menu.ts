@@ -11,7 +11,8 @@ import {
 import { coversPattern, DomainForm, ExclusionKind, isExcluded, isIpHost, parseExclusion } from "./exclusions.ts";
 import { MessageId } from "./messages.ts";
 import { type ExceptionSettings, getSettings, SettingKey, type Settings, type StorageArea, saveSettings } from "./settings.ts";
-import { type StorageChanges, settingsChanged } from "./settings-storage.ts";
+import { StorageAreaName, type StorageChanges, settingsChanged } from "./settings-storage.ts";
+import { TrackedList } from "./tracked-tabs.ts";
 import type { ValueOf } from "./types.ts";
 
 /** The settings that decide every tab menu item, see tabMenuStateFor(). */
@@ -20,11 +21,15 @@ export type TabMenuSettings = ContainerMenuSettings & ExceptionSettings;
 /** A tab menu entry: an item with its title, or a separator, which has none. */
 export type TabMenuEntry = TabMenuItem | { id: string; separator: true };
 
-/** A tab menu item, with the titles it shows instead of `title` for the notes it can have. */
+/**
+ * A tab menu item, with the titles it shows instead of `title` for the notes it can have, and for a count, whose
+ * title takes the count as $1.
+ */
 export interface TabMenuItem {
   id: string;
   title: MessageId;
   noteTitles?: Partial<Record<MenuNote, MessageId>>;
+  countTitle?: MessageId;
 }
 
 /** Whether a tab menu item shows, and whether it can be clicked. */
@@ -33,6 +38,8 @@ export interface MenuItemState {
   enabled: boolean;
   /** What the item's title says more, see MenuNote and tabMenuTitle(). */
   note?: MenuNote;
+  /** A number the item's title shows, such as how many tabs "unmute all" unmutes, see tabMenuTitle(). */
+  count?: number;
 }
 
 /** Every item's state, by item id. */
@@ -65,6 +72,8 @@ export interface MenuContext {
   hasTabsPermission: boolean;
   /** Whether the tab is the right-clicked one, rather than the active one between menus. */
   rightClicked: boolean;
+  /** How many tabs "mute all" muted and will unmute; none while it is not active, see readGloballyMuted(). */
+  globallyMuted: number;
 }
 
 /** Which item of each website pair the menu offers. */
@@ -74,6 +83,13 @@ export interface WebsiteMenuItems {
 }
 
 type TabMenuAction = (storage: StorageArea, tab: MenuTab) => Promise<void>;
+
+/** Ids of the tab context menu items that mute every tab, and unmute them again, like the toolbar button's popup. */
+export const MUTE_ALL_MENU_ID = "mute-all-tabs";
+export const UNMUTE_ALL_MENU_ID = "unmute-all-tabs";
+
+/** Id of the separator between the "mute all" items and the website items. */
+export const MUTE_ALL_SEPARATOR_MENU_ID = "separator-mute-all";
 
 /** Ids of the tab context menu items that add the tab's website to the exceptions, and remove it again. */
 export const TAB_MENU_ID = "allow-sound-on-site";
@@ -104,6 +120,9 @@ export type MenuNote = ValueOf<typeof MenuNote>;
 
 /** Every tab menu entry, in the order they show: Firefox places items in the order they are created. */
 export const TAB_MENU_ITEMS: readonly TabMenuEntry[] = [
+  { id: MUTE_ALL_MENU_ID, title: MessageId.TabMenuMuteAll },
+  { id: UNMUTE_ALL_MENU_ID, title: MessageId.TabMenuUnmuteAll, countTitle: MessageId.TabMenuUnmuteAllCount },
+  { id: MUTE_ALL_SEPARATOR_MENU_ID, separator: true },
   { id: TAB_MENU_ID, title: MessageId.TabMenuAllowSound, noteTitles: { [MenuNote.NeedsTabAccess]: MessageId.TabMenuAllowSoundNoAccess } },
   { id: SITE_MUTE_MENU_ID, title: MessageId.TabMenuMuteSite },
   {
@@ -127,9 +146,16 @@ export const TAB_MENU_ITEMS: readonly TabMenuEntry[] = [
 /** The settings that decide which tab menu items show. */
 const TAB_MENU_KEYS = [SettingKey.TabMenu, SettingKey.AutoMuteNormal, SettingKey.AutoMuteExclusions];
 
-/** Whether a storage.onChanged event may have changed which tab menu items show. */
+/**
+ * Whether a storage.onChanged event may have changed which tab menu items show or can be clicked: a setting, the
+ * container exceptions, or the tabs "mute all" muted.
+ */
 export function tabMenuChanged(changes: StorageChanges, areaName: string): boolean {
-  return containerExclusionsChanged(changes, areaName) || settingsChanged(changes, areaName, TAB_MENU_KEYS);
+  return (
+    containerExclusionsChanged(changes, areaName) ||
+    settingsChanged(changes, areaName, TAB_MENU_KEYS) ||
+    (areaName === StorageAreaName.Session && TrackedList.GloballyMuted in changes)
+  );
 }
 
 const HIDDEN: MenuItemState = { visible: false, enabled: false };
@@ -165,10 +191,17 @@ function pairState(allowId: string, muteId: string, { allow, mute, note }: PairO
 
 /**
  * The title an item shows in a state: the item's title for the state's note if it has one, see MenuNote, such as
- * a website "allow sound" item saying that clicking it first asks for tab access.
+ * a website "allow sound" item saying that clicking it first asks for tab access, or for the state's count, which
+ * that title takes as $1, see tabMenuSubstitution().
  */
 export function tabMenuTitle(entry: TabMenuItem, state: MenuItemState | undefined): MessageId {
+  if (state?.count !== undefined && entry.countTitle) return entry.countTitle;
   return (state?.note && entry.noteTitles?.[state.note]) || entry.title;
+}
+
+/** What the title tabMenuTitle() gives takes as $1: the state's count, if it has one. */
+export function tabMenuSubstitution(state: MenuItemState | undefined): string | undefined {
+  return state?.count === undefined ? undefined : String(state.count);
 }
 
 /** Whether clicking an item asks for tab access first, see clickTabMenu() in background/tab-menu.ts. */
@@ -178,10 +211,14 @@ export function tabMenuItemNeedsTabAccess(menuItemId: string | number): boolean 
 
 /**
  * Every item's state. Firefox groups an add-on's items into a submenu named after the add-on only while two or
- * more of them show, so the items that do not apply to a tab show disabled rather than hidden: one item of each
+ * more of them show. "Mute all tabs" and "Unmute all tabs" always show, followed by a separator, and only one of
+ * them can be clicked: "unmute all" while "mute all" is active, that is `globallyMuted` tabs are left to unmute,
+ * which its title then counts, as the toolbar button's popup offers. Nothing shows while the tab menu setting is
+ * off.
+ *
+ * The website and container items that do not apply to a tab show disabled rather than hidden: one item of each
  * pair (the website, the website and its subdomains, the container) always shows, with a separator before the
- * container pair. Nothing shows while the tab menu setting is off, or when no item
- * could be clicked.
+ * container pair. When none of them could be clicked, as in a private window, they and the separators are hidden.
  *
  * The website items follow `website` and `subdomains`; with nothing to add or remove, the "allow sound" item shows
  * disabled. Without tab access a tab's address is unknown, so tabWebsiteMenuItems() offers the "allow sound" items,
@@ -191,17 +228,24 @@ export function tabMenuItemNeedsTabAccess(menuItemId: string | number): boolean 
 export function tabMenuState(
   settings: Pick<Settings, "tabMenu">,
   hasTabsPermission: boolean,
+  globallyMuted: number,
   container: PairOffer,
   website: WebsiteMenuItem,
   subdomains: WebsiteMenuItem,
 ): TabMenuState {
+  const allHidden = Object.fromEntries(TAB_MENU_ITEMS.map(({ id }) => [id, HIDDEN]));
+  if (!settings.tabMenu) return allHidden;
+  const muteAll: TabMenuState = {
+    [MUTE_ALL_MENU_ID]: { visible: true, enabled: globallyMuted === 0 },
+    [UNMUTE_ALL_MENU_ID]: globallyMuted > 0 ? { visible: true, enabled: true, count: globallyMuted } : { visible: true, enabled: false },
+  };
   const websiteEnabled = website !== WebsiteMenuItem.None;
   const subdomainsEnabled = subdomains !== WebsiteMenuItem.None;
   const containerEnabled = container.allow || container.mute;
-  if (!settings.tabMenu || !(websiteEnabled || subdomainsEnabled || containerEnabled)) {
-    return Object.fromEntries(TAB_MENU_ITEMS.map(({ id }) => [id, HIDDEN]));
-  }
+  if (!(websiteEnabled || subdomainsEnabled || containerEnabled)) return { ...allHidden, ...muteAll };
   return {
+    ...muteAll,
+    [MUTE_ALL_SEPARATOR_MENU_ID]: SHOWN,
     ...pairState(TAB_MENU_ID, SITE_MUTE_MENU_ID, websiteOffer(website, hasTabsPermission)),
     ...pairState(SUBDOMAINS_ALLOW_MENU_ID, SUBDOMAINS_MUTE_MENU_ID, websiteOffer(subdomains, hasTabsPermission)),
     [SEPARATOR_MENU_ID]: SHOWN,
@@ -443,7 +487,7 @@ export async function tabMenuStateFor(
 ): Promise<TabMenuState> {
   const container = await tabContainerOffer(settings, local, containerMenuTabs(tab, context), context.isMac);
   const { website, subdomains } = tabWebsiteMenuItems(tab, settings, context);
-  return tabMenuState(settings, context.hasTabsPermission, container, website, subdomains);
+  return tabMenuState(settings, context.hasTabsPermission, context.globallyMuted, container, website, subdomains);
 }
 
 /** What each website item does, by id. A Map, so that an id such as "toString" finds nothing. */

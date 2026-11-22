@@ -67,6 +67,18 @@
     "message": "Unmute all",
     "description": "Button under the toolbar button's list of muted tabs"
   },
+  "tabMenuMuteAll": {
+    "message": "Mute all tabs",
+    "description": "Tab context menu item that mutes every unmuted tab, like popupMuteAll; disabled while tabMenuUnmuteAll can be clicked"
+  },
+  "tabMenuUnmuteAll": {
+    "message": "Unmute all tabs",
+    "description": "Tab context menu item that unmutes the tabs tabMenuMuteAll muted, like popupUnmuteAll; disabled while there are none"
+  },
+  "tabMenuUnmuteAllCount": {
+    "message": "Unmute all tabs ($1)",
+    "description": "The tabMenuUnmuteAll item while it can be clicked; $1 is how many tabs it unmutes"
+  },
   "tabMenuAllowSound": {
     "message": "Allow sound on this website in new tabs",
     "description": "Tab context menu item that adds the right-clicked tab's website to the exceptions"
@@ -202,8 +214,8 @@
     "message": "Apply exceptions also in private windows"
   },
   "tabMenu": {
-    "message": "Show “Allow sound on this website” and “Allow sound in this container” in the tab context menu",
-    "description": "Checkbox; the quoted texts are shortened tab context menu items (tabMenuAllowSound, tabMenuAllowContainer)"
+    "message": "Show “Mute all tabs”, “Allow sound on this website” and “Allow sound in this container” in the tab context menu",
+    "description": "Checkbox; the quoted texts are shortened tab context menu items (tabMenuMuteAll, tabMenuAllowSound, tabMenuAllowContainer)"
   },
   "exclusionsPrivateHint": {
     "message": "Turn on “In private windows” above to change this."
