@@ -24,7 +24,7 @@
   },
   "commands": {
     "toggle-mute-all-tabs": {
-      "suggested_key": { "default": "Alt+Shift+M" },
+      "suggested_key": { "default": "Alt+Shift+K" },
       "description": "__MSG_commandToggleAllTabs__"
     }
   },

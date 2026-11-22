@@ -41,7 +41,7 @@ Muffle Tabs mutes every new tab as it opens, so a video that starts playing on a
 
 - The toolbar button mutes every tab. Click again to unmute only the tabs it muted.
 - The button shows how many tabs it will restore. With tab access, it opens a list instead: the tabs it muted, to unmute one or all, or else the unmuted tabs, to mute one or all. The icon on the options page opens that list too.
-- Alt+Shift+M mutes or restores all tabs.
+- Alt+Shift+K mutes or restores all tabs.
 - Right-click any tab and choose Muffle Tabs → "Mute all tabs" or "Unmute all tabs".
 
 **Good to know**
@@ -97,7 +97,7 @@ Private windows: nothing from private tabs is stored. Only the tab menu's "mute 
 storage.session holds only tab ids, in memory. Websites only get into the settings when the user adds them.
 
 To test:
-- The keyboard shortcut (Alt+Shift+M) is off after install; turn on "Use keyboard shortcuts" in the
+- The keyboard shortcut (Alt+Shift+K) is off after install; turn on "Use keyboard shortcuts" in the
   add-on's Preferences.
 - The container items need a tab in a Firefox container (Multi-Account Containers, or
   privacy.userContext.enabled in about:config).

@@ -27,7 +27,7 @@ const ALL_DESCRIPTION = "Mute or unmute all tabs";
 /** The suggested shortcuts, which commands.reset() restores; the add-on's own is the manifest's. */
 const SUGGESTED: Record<string, Record<string, string>> = {
   [OTHER]: { default: "Alt+K" },
-  [ALL]: { default: "Alt+Shift+M", mac: "Command+Shift+M" },
+  [ALL]: { default: "Alt+Shift+K" },
 };
 
 const LINUX: Platform = { os: "linux", isMac: false };
@@ -170,8 +170,8 @@ describe("options page: shortcuts", () => {
       assert.equal(button(ALL, RowClass.Reset).hidden, false);
     });
 
-    it("compares with the platform's own suggested shortcut", async () => {
-      await start({ [ALL]: "Command+Shift+M" }, { platform: MAC });
+    it("uses the same suggested shortcut on a Mac", async () => {
+      await start({ [ALL]: "Alt+Shift+K" }, { platform: MAC });
       assert.equal(button(ALL, RowClass.Reset).hidden, true, "the mac default");
     });
 

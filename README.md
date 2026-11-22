@@ -17,7 +17,7 @@ toolbar button mutes every tab, and the next unmutes only those it muted.
   the tab's website, the website with all its subdomains, or the tab's container as an exception. In private
   windows it offers only muting and unmuting all tabs. It can be hidden on the options page. A greyed-out item says why when it can. On macOS the menu cannot change
   once open, so the container items follow every tab in the window rather than the right-clicked one.
-- **Mute or unmute all tabs**: `Alt+Shift+M`, the toolbar button, or "Mute all tabs" and "Unmute all tabs" in
+- **Mute or unmute all tabs**: `Alt+Shift+K`, the toolbar button, or "Mute all tabs" and "Unmute all tabs" in
   the tab menu. The first press mutes every unmuted tab;
   the second unmutes only the tabs it muted. While active, the button shows how many tabs will be restored.
   With tab access, the button opens a list instead: of the tabs it muted, to unmute one or all of them, or
