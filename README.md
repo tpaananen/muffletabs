@@ -55,8 +55,8 @@ The image below cycles through the Classic and Nova looks in light and dark, wit
 
 ![Muffle Tabs options page, cycling through the Classic and Nova looks in light and dark themes, then the same without tab access: auto-mute switches for normal and private windows, the website and container exceptions with a table of websites and containers, the localhost and tab menu options, the keyboard shortcuts with their on/off switch, the Appearance choices of theme and style, and the Sync settings switch](docs/screenshots/options.webp)
 
-Without the optional `tabs` permission, exceptions cannot work. The page then shows a "Tab access needed"
-section with a button to allow it, and a note in the exceptions.
+Without the optional `tabs` permission, website exceptions cannot work. The page then shows a "Tab access needed"
+section with a button to allow it, and a note in the website exceptions.
 
 When *about:addons* is zoomed in, Firefox leaves empty space below the page, more the further you zoom. It is a
 Firefox bug that affects every add-on's options page (the frame's height counts the zoom twice) and is harmless:
