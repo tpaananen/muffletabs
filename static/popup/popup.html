@@ -14,7 +14,8 @@
       <h1 id="popupHeading"></h1>
       <!-- Icon buttons: their names come from data-i18n-aria-label and show as tooltips via data-i18n-title. -->
       <button type="button" id="unmuteAll" class="icon-button" data-i18n-aria-label="popupUnmuteAll" data-i18n-title="popupUnmuteAll">
-        <!-- Two speakers, like a stack of copies: unmute every tab in the list. -->
+        <!-- Two muted speakers, like a stack of copies: the list holds muted tabs, so the icon shows their state, as
+             Firefox does; the button unmutes them all. -->
         <svg viewBox="0 0 22 19" width="22" height="19" aria-hidden="true">
           <defs>
             <!-- Cuts a gap around the front speaker out of the one behind it. -->
@@ -26,12 +27,12 @@
           <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" mask="url(#unmuteAllGap)" />
           <g transform="translate(5 3)">
             <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
-            <path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.5 6.5 0 0 1 0 9" class="icon-stroke" />
+            <path d="M10.5 6l4 4M14.5 6l-4 4" class="icon-stroke" />
           </g>
         </svg>
       </button>
       <button type="button" id="muteAll" class="icon-button" data-i18n-aria-label="popupMuteAll" data-i18n-title="popupMuteAll" hidden>
-        <!-- Two muted speakers, like a stack of copies: mute every tab in the list. -->
+        <!-- Two speakers playing sound, like a stack of copies: the list holds unmuted tabs; the button mutes them all. -->
         <svg viewBox="0 0 22 19" width="22" height="19" aria-hidden="true">
           <defs>
             <mask id="muteAllGap">
@@ -42,7 +43,7 @@
           <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" mask="url(#muteAllGap)" />
           <g transform="translate(5 3)">
             <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
-            <path d="M10.5 6l4 4M14.5 6l-4 4" class="icon-stroke" />
+            <path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.5 6.5 0 0 1 0 9" class="icon-stroke" />
           </g>
         </svg>
       </button>
@@ -59,17 +60,17 @@
         <!-- Unmute or Mute: createRow() keeps the one for the list's mode and sets its accessible name, with the
              tab's title. -->
         <button type="button" class="tab-unmute icon-button" data-i18n-title="popupUnmute">
-          <!-- A speaker playing sound. -->
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
-            <path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.5 6.5 0 0 1 0 9" class="icon-stroke" />
-          </svg>
-        </button>
-        <button type="button" class="tab-mute icon-button" data-i18n-title="popupMute">
-          <!-- A muted speaker. -->
+          <!-- A muted speaker: the state of the tab this button unmutes. -->
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
             <path d="M10.5 6l4 4M14.5 6l-4 4" class="icon-stroke" />
+          </svg>
+        </button>
+        <button type="button" class="tab-mute icon-button" data-i18n-title="popupMute">
+          <!-- A speaker playing sound: the state of the tab this button mutes. -->
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
+            <path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.5 6.5 0 0 1 0 9" class="icon-stroke" />
           </svg>
         </button>
       </li>
