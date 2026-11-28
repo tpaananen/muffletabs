@@ -9,6 +9,7 @@ import {
   removeContainerExclusion,
 } from "./container-exclusions.ts";
 import { coversPattern, DomainForm, ExclusionKind, isExcluded, isIpHost, parseExclusion } from "./exclusions.ts";
+import type { TrackedCount } from "./global-mute.ts";
 import { MessageId } from "./messages.ts";
 import { type ExceptionSettings, getSettings, SettingKey, type Settings, type StorageArea, saveSettings } from "./settings.ts";
 import { StorageAreaName, type StorageChanges, settingsChanged } from "./settings-storage.ts";
@@ -72,8 +73,8 @@ export interface MenuContext {
   hasTabsPermission: boolean;
   /** Whether the tab is the right-clicked one, rather than the active one between menus. */
   rightClicked: boolean;
-  /** How many tabs "mute all" muted and will unmute; none while it is not active, see readGloballyMuted(). */
-  globallyMuted: number;
+  /** The tabs "mute all" tracks and how many of them are muted; none while it is not active. */
+  globallyMuted: TrackedCount;
 }
 
 /** Which item of each website pair the menu offers. */
@@ -212,9 +213,8 @@ export function tabMenuItemNeedsTabAccess(menuItemId: string | number): boolean 
 /**
  * Every item's state. Firefox groups an add-on's items into a submenu named after the add-on only while two or
  * more of them show. "Mute all tabs" and "Unmute all tabs" always show, followed by a separator, and only one of
- * them can be clicked: "unmute all" while "mute all" is active, that is `globallyMuted` tabs are left to unmute,
- * which its title then counts, as the toolbar button's popup offers. Nothing shows while the tab menu setting is
- * off.
+ * them can be clicked: "unmute all" while "mute all" is active, that is a tab it tracks is muted, and its title
+ * then counts those tabs, as the toolbar button's popup offers. Nothing shows while the tab menu setting is off.
  *
  * The website and container items that do not apply to a tab show disabled rather than hidden: one item of each
  * pair (the website, the website and its subdomains, the container) always shows, with a separator before the
@@ -228,16 +228,17 @@ export function tabMenuItemNeedsTabAccess(menuItemId: string | number): boolean 
 export function tabMenuState(
   settings: Pick<Settings, "tabMenu">,
   hasTabsPermission: boolean,
-  globallyMuted: number,
+  globallyMuted: TrackedCount,
   container: PairOffer,
   website: WebsiteMenuItem,
   subdomains: WebsiteMenuItem,
 ): TabMenuState {
   const allHidden = Object.fromEntries(TAB_MENU_ITEMS.map(({ id }) => [id, HIDDEN]));
   if (!settings.tabMenu) return allHidden;
+  const { muted } = globallyMuted;
   const muteAll: TabMenuState = {
-    [MUTE_ALL_MENU_ID]: { visible: true, enabled: globallyMuted === 0 },
-    [UNMUTE_ALL_MENU_ID]: globallyMuted > 0 ? { visible: true, enabled: true, count: globallyMuted } : { visible: true, enabled: false },
+    [MUTE_ALL_MENU_ID]: { visible: true, enabled: muted === 0 },
+    [UNMUTE_ALL_MENU_ID]: muted > 0 ? { visible: true, enabled: true, count: muted } : { visible: true, enabled: false },
   };
   const websiteEnabled = website !== WebsiteMenuItem.None;
   const subdomainsEnabled = subdomains !== WebsiteMenuItem.None;

@@ -20,7 +20,7 @@
  * After they are created, the items are only updated, never removed and created again, to change the native menu
  * as little as possible; createTabMenu() recreates them only when no menu is open.
  */
-import { readGloballyMuted } from "../lib/global-mute.ts";
+import { readTrackedCount } from "../lib/global-mute.ts";
 import type { MessageId } from "../lib/messages.ts";
 import { createSerialTaskQueue } from "../lib/serial-task-queue.ts";
 import { getSettings, type StorageArea } from "../lib/settings.ts";
@@ -101,22 +101,22 @@ async function getMenuSettings(deps: TabMenuDeps) {
 
 /**
  * Every item's state for a tab, see tabMenuStateFor(): the right-clicked one, or between menus the active one. On
- * macOS the container items follow the window's tabs, leaving out `closedTabId`, a tab that is closing.
+ * macOS the container items follow the window's tabs, leaving out `closedTabIds`, tabs that are closing.
  */
-async function menuState(deps: TabMenuDeps, tab?: MenuTab, closedTabId?: number): Promise<TabMenuState> {
+async function menuState(deps: TabMenuDeps, tab?: MenuTab, closedTabIds: readonly number[] = []): Promise<TabMenuState> {
   const [{ settings, isMac }, hasTabsPermission, target, windowTabs, globallyMuted] = await Promise.all([
     getMenuSettings(deps),
     deps.permissions.contains(TABS_PERMISSION),
     tab ?? queryActiveTab(deps.tabs),
     deps.tabs.query({ lastFocusedWindow: true }),
-    readGloballyMuted(deps.muteAll.globalMute.session).then((ids) => ids.length),
+    readTrackedCount(deps.muteAll.globalMute.session, deps.muteAll.globalMute.tabs),
   ]);
   return tabMenuStateFor(settings, deps.local, target, {
     isMac,
     hasTabsPermission,
     rightClicked: tab !== undefined,
     globallyMuted,
-    windowTabs: windowTabs.filter(({ id }) => id === undefined || id !== closedTabId),
+    windowTabs: windowTabs.filter(({ id }) => id === undefined || !closedTabIds.includes(id)),
   });
 }
 
@@ -176,11 +176,11 @@ export async function updateTabMenu(deps: TabMenuDeps): Promise<void> {
 
 /**
  * macOS: sets the items for the active tab and the window's tabs ahead of time, as an open menu cannot change
- * there. `closedTabId` is a tab that is closing, which Firefox may still list.
+ * there. `closedTabIds` are tabs that are closing, which Firefox may still list.
  */
-export async function followActiveTab(deps: TabMenuDeps, closedTabId?: number): Promise<void> {
+export async function followActiveTab(deps: TabMenuDeps, closedTabIds: readonly number[] = []): Promise<void> {
   const { isMac } = await getMenuSettings(deps);
-  if (isMac) await updateItems(deps, await menuState(deps, undefined, closedTabId));
+  if (isMac) await updateItems(deps, await menuState(deps, undefined, closedTabIds));
 }
 
 /** Elsewhere than macOS, sets the items for the right-clicked tab, which need not be the active one. */

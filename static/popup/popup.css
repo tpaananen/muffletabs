@@ -50,6 +50,14 @@ h1 {
   font-weight: 600;
 }
 
+/* A secondary line under the heading, lined up with its text after the icon. */
+.subheading {
+  margin: -0.25rem 0 0.5rem;
+  padding-inline-start: 1.75rem;
+  color: var(--muted-text);
+  font-size: 0.8125rem;
+}
+
 ul {
   max-height: 22rem;
   margin: 0;

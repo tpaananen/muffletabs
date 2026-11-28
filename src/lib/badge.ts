@@ -1,4 +1,4 @@
-import { readGloballyMuted } from "./global-mute.ts";
+import { type MutedTabsQuery, readTrackedCount, type TrackedCount } from "./global-mute.ts";
 import { MessageId } from "./messages.ts";
 import type { StorageArea } from "./settings.ts";
 
@@ -8,6 +8,7 @@ export interface BadgeDeps {
     setTitle(details: { title: string }): Promise<void>;
     setPopup(details: { popup: string }): Promise<void>;
   };
+  tabs: MutedTabsQuery;
   permissions: { contains(permissions: { permissions: string[] }): Promise<boolean> };
   session: StorageArea;
   getMessage(name: MessageId, substitutions?: string | string[]): string;
@@ -27,24 +28,26 @@ export async function flashNothingToMute(deps: BadgeDeps, ms = NOTHING_TO_MUTE_M
 }
 
 /** The tooltip for the button's current job. */
-function actionTitle(deps: BadgeDeps, count: number, popup: boolean): string {
-  if (count === 0) return deps.getMessage(popup ? MessageId.ActionTitleListUnmuted : MessageId.ActionTitleMute);
-  return deps.getMessage(popup ? MessageId.ActionTitleList : MessageId.ActionTitleRestore, String(count));
+function actionTitle(deps: BadgeDeps, { tracked, muted }: TrackedCount, popup: boolean): string {
+  // The popup lists the tracked tabs while there are any, muted or not; a click without it restores only muted ones.
+  if (popup)
+    return tracked > 0 ? deps.getMessage(MessageId.ActionTitleList, String(muted)) : deps.getMessage(MessageId.ActionTitleListUnmuted);
+  return muted > 0 ? deps.getMessage(MessageId.ActionTitleRestore, String(muted)) : deps.getMessage(MessageId.ActionTitleMute);
 }
 
 /**
- * Shows how many tabs "mute all" will restore, or nothing when it is not active. While tab titles are readable
+ * Shows how many of the tabs "mute all" tracks are muted, or nothing when none are. While tab titles are readable
  * (the optional "tabs" permission), a click opens a list instead of muting or restoring all tabs: of the tabs
  * "mute all" muted while it is active, else of the unmuted tabs. With a popup set, Firefox does not fire
  * action.onClicked.
  */
 export async function refreshBadge(deps: BadgeDeps): Promise<void> {
   const [count, hasTabs] = await Promise.all([
-    readGloballyMuted(deps.session).then((ids) => ids.length),
+    readTrackedCount(deps.session, deps.tabs),
     deps.permissions.contains({ permissions: ["tabs"] }),
   ]);
   await Promise.all([
-    deps.action.setBadgeText({ text: count > 0 ? String(count) : "" }),
+    deps.action.setBadgeText({ text: count.muted > 0 ? String(count.muted) : "" }),
     deps.action.setTitle({ title: actionTitle(deps, count, hasTabs) }),
     deps.action.setPopup({ popup: hasTabs ? MUTED_TABS_POPUP : "" }),
   ]);

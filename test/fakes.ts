@@ -89,11 +89,12 @@ export function fakeTabs(tabs: FakeTab[], closed = new Set<number>()) {
       return tab;
     },
     async get(tabId: number) {
-      const { id, url, incognito = false, cookieStoreId, title, windowId, favIconUrl } = find(tabId);
+      const { id, url, incognito = false, cookieStoreId, title, windowId, favIconUrl, muted } = find(tabId);
       return {
         id,
         index: tabs.indexOf(find(tabId)),
         incognito,
+        mutedInfo: { muted },
         ...(url === undefined ? {} : { url }),
         ...(cookieStoreId === undefined ? {} : { cookieStoreId }),
         ...(title === undefined ? {} : { title }),

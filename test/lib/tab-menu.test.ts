@@ -43,6 +43,11 @@ import { ascii, fakeStorage, unicode } from "../fakes.ts";
 
 const none = DEFAULT_SETTINGS;
 
+/** "Mute all" is not active. */
+const NOT_TRACKING = { tracked: 0, muted: 0 };
+/** "Mute all" tracks three tabs, all muted. */
+const THREE_MUTED = { tracked: 3, muted: 3 };
+
 describe("tabMenuPattern", () => {
   it("applies to the website of a tab", () => {
     assert.equal(tabMenuPattern({ url: "https://www.example.com/page" }, none), "example.com");
@@ -341,8 +346,8 @@ describe("tabSubdomainsMenuItem", () => {
 describe("tabWebsiteMenuItems", () => {
   const { Allow, Mute, None } = WebsiteMenuItem;
   const settings = { autoMuteExclusions: ascii("example.com", "*.wild.com") };
-  const linux = { isMac: false, hasTabsPermission: true, rightClicked: true, globallyMuted: 0 };
-  const mac = { isMac: true, hasTabsPermission: true, rightClicked: false, globallyMuted: 0 };
+  const linux = { isMac: false, hasTabsPermission: true, rightClicked: true, globallyMuted: NOT_TRACKING };
+  const mac = { isMac: true, hasTabsPermission: true, rightClicked: false, globallyMuted: NOT_TRACKING };
 
   it("follows a right-clicked tab outside macOS", () => {
     assert.deepEqual(tabWebsiteMenuItems({ url: "https://example.com/" }, settings, linux), { website: Mute, subdomains: Allow });
@@ -350,7 +355,7 @@ describe("tabWebsiteMenuItems", () => {
   });
 
   it("offers to allow sound between menus outside macOS, whatever the active tab", () => {
-    const between = { isMac: false, hasTabsPermission: true, rightClicked: false, globallyMuted: 0 };
+    const between = { isMac: false, hasTabsPermission: true, rightClicked: false, globallyMuted: NOT_TRACKING };
     assert.deepEqual(tabWebsiteMenuItems({ url: "https://example.com/" }, settings, between), { website: Allow, subdomains: Allow });
     assert.deepEqual(tabWebsiteMenuItems(undefined, settings, between), { website: Allow, subdomains: Allow });
   });
@@ -370,7 +375,7 @@ describe("tabWebsiteMenuItems", () => {
 
   it("offers nothing on a private tab on any platform", () => {
     const tab = { url: "https://example.com/", incognito: true };
-    for (const context of [linux, mac, { isMac: false, hasTabsPermission: false, rightClicked: true, globallyMuted: 0 }]) {
+    for (const context of [linux, mac, { isMac: false, hasTabsPermission: false, rightClicked: true, globallyMuted: NOT_TRACKING }]) {
       assert.deepEqual(tabWebsiteMenuItems(tab, settings, context), { website: None, subdomains: None });
     }
   });
@@ -474,21 +479,21 @@ describe("tabMenuState", () => {
   };
 
   it("shows one item of each pair and the separator, those that do not apply disabled, so that Firefox groups them in a submenu", () => {
-    assert.deepEqual(tabMenuState(on, true, 0, offer.None, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, offer.None, Allow, Allow), {
       ...base,
       [TAB_MENU_ID]: shown,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
       [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
     });
-    assert.deepEqual(tabMenuState(on, false, 0, offer.Allow, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, false, NOT_TRACKING, offer.Allow, Allow, Allow), {
       ...base,
       [TAB_MENU_ID]: noAccess,
       [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
       [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: shown,
     });
-    assert.deepEqual(tabMenuState(on, true, 0, offer.Allow, None, None), {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, offer.Allow, None, None), {
       ...base,
       [TAB_MENU_ID]: disabled,
       [SUBDOMAINS_ALLOW_MENU_ID]: disabled,
@@ -498,14 +503,14 @@ describe("tabMenuState", () => {
   });
 
   it("shows the subdomains items when only they apply", () => {
-    assert.deepEqual(tabMenuState(on, true, 0, offer.None, None, Mute), {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, offer.None, None, Mute), {
       ...base,
       [TAB_MENU_ID]: disabled,
       [SUBDOMAINS_MUTE_MENU_ID]: shown,
       [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
     });
-    assert.deepEqual(tabMenuState(on, true, 0, offer.None, None, Allow), {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, offer.None, None, Allow), {
       ...base,
       [TAB_MENU_ID]: disabled,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
@@ -515,7 +520,7 @@ describe("tabMenuState", () => {
   });
 
   it("shows the container's mute item for a listed one", () => {
-    assert.deepEqual(tabMenuState(on, true, 0, offer.Mute, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, offer.Mute, Allow, Allow), {
       ...base,
       [TAB_MENU_ID]: shown,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
@@ -525,14 +530,14 @@ describe("tabMenuState", () => {
   });
 
   it("shows the website's mute item instead of its allow item for a website that is an exception", () => {
-    assert.deepEqual(tabMenuState(on, true, 0, offer.None, Mute, Allow), {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, offer.None, Mute, Allow), {
       ...base,
       [SITE_MUTE_MENU_ID]: shown,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
       [SEPARATOR_MENU_ID]: shown,
       [CONTAINER_ALLOW_MENU_ID]: disabled,
     });
-    assert.deepEqual(tabMenuState(on, false, 0, offer.Allow, Mute, Mute), {
+    assert.deepEqual(tabMenuState(on, false, NOT_TRACKING, offer.Allow, Mute, Mute), {
       ...base,
       [TAB_MENU_ID]: noAccess,
       [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
@@ -542,7 +547,7 @@ describe("tabMenuState", () => {
   });
 
   it("offers the allow items without tab access, never the mute items, as nothing to remove can be known", () => {
-    assert.deepEqual(tabMenuState(on, false, 0, offer.None, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, false, NOT_TRACKING, offer.None, Allow, Allow), {
       ...base,
       [TAB_MENU_ID]: noAccess,
       [SUBDOMAINS_ALLOW_MENU_ID]: noAccess,
@@ -552,7 +557,7 @@ describe("tabMenuState", () => {
   });
 
   it("shows both container items when both can be clicked, and the allow item's note", () => {
-    assert.deepEqual(tabMenuState(on, true, 0, { allow: true, mute: true }, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, { allow: true, mute: true }, Allow, Allow), {
       ...base,
       [TAB_MENU_ID]: shown,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
@@ -560,7 +565,7 @@ describe("tabMenuState", () => {
       [CONTAINER_ALLOW_MENU_ID]: shown,
       [CONTAINER_MUTE_MENU_ID]: shown,
     });
-    assert.deepEqual(tabMenuState(on, true, 0, { allow: false, mute: false, note: MenuNote.AutoMuteOff }, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, { allow: false, mute: false, note: MenuNote.AutoMuteOff }, Allow, Allow), {
       ...base,
       [TAB_MENU_ID]: shown,
       [SUBDOMAINS_ALLOW_MENU_ID]: shown,
@@ -570,7 +575,7 @@ describe("tabMenuState", () => {
   });
 
   it('lets only one of the "mute all" items be clicked: unmute all while mute all is active', () => {
-    assert.deepEqual(tabMenuState(on, true, 3, offer.None, Allow, Allow), {
+    assert.deepEqual(tabMenuState(on, true, THREE_MUTED, offer.None, Allow, Allow), {
       ...base,
       [MUTE_ALL_MENU_ID]: disabled,
       [UNMUTE_ALL_MENU_ID]: { ...shown, count: 3 },
@@ -581,13 +586,21 @@ describe("tabMenuState", () => {
     });
   });
 
-  it('shows only the "mute all" items, without separators, when no other item could be clicked', () => {
-    assert.deepEqual(tabMenuState(on, true, 0, offer.None, None, None), {
+  it('lets "mute all" be clicked again while every tracked tab is unmuted', () => {
+    assert.deepEqual(tabMenuState(on, true, { tracked: 2, muted: 0 }, offer.None, None, None), {
       ...allHidden,
       [MUTE_ALL_MENU_ID]: shown,
       [UNMUTE_ALL_MENU_ID]: disabled,
     });
-    assert.deepEqual(tabMenuState(on, true, 3, offer.None, None, None), {
+  });
+
+  it('shows only the "mute all" items, without separators, when no other item could be clicked', () => {
+    assert.deepEqual(tabMenuState(on, true, NOT_TRACKING, offer.None, None, None), {
+      ...allHidden,
+      [MUTE_ALL_MENU_ID]: shown,
+      [UNMUTE_ALL_MENU_ID]: disabled,
+    });
+    assert.deepEqual(tabMenuState(on, true, THREE_MUTED, offer.None, None, None), {
       ...allHidden,
       [MUTE_ALL_MENU_ID]: disabled,
       [UNMUTE_ALL_MENU_ID]: { ...shown, count: 3 },
@@ -595,8 +608,8 @@ describe("tabMenuState", () => {
   });
 
   it("hides every item while the setting is off", () => {
-    assert.deepEqual(tabMenuState({ tabMenu: false }, true, 0, offer.Allow, Allow, Allow), allHidden);
-    assert.deepEqual(tabMenuState({ tabMenu: false }, true, 3, offer.None, None, None), allHidden);
+    assert.deepEqual(tabMenuState({ tabMenu: false }, true, NOT_TRACKING, offer.Allow, Allow, Allow), allHidden);
+    assert.deepEqual(tabMenuState({ tabMenu: false }, true, THREE_MUTED, offer.None, None, None), allHidden);
   });
 });
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type MuteAllDeps, muteAllTabs, restoreAllTabs, toggleAllTabs } from "../../src/background/mute-all.ts";
+import { type MuteAllDeps, muteAllTabs, muteOneTab, restoreAllTabs, toggleAllTabs } from "../../src/background/mute-all.ts";
 import { autoMuteNewTab } from "../../src/lib/automute.ts";
 import { MUTED_TABS_POPUP } from "../../src/lib/badge.ts";
 import { SettingKey } from "../../src/lib/settings.ts";
@@ -14,7 +14,7 @@ function setup(tabList: FakeTab[], settings: Record<string, unknown> = {}, hasTa
   const deps: MuteAllDeps = {
     globalMute: { tabs, session },
     autoMute: { tabs, settings: fakeStorage(settings), local: fakeStorage(), session },
-    badge: { action, permissions: fakeTabsPermission(hasTabs), session, getMessage: (name) => name },
+    badge: { action, tabs, permissions: fakeTabsPermission(hasTabs), session, getMessage: (name) => name },
     nothingToMuteMs: 0,
   };
   /** Every badge text shown, in order. */
@@ -53,6 +53,20 @@ describe("toggleAllTabs", () => {
   });
 });
 
+describe("toggleAllTabs after every tracked tab was unmuted from the list", () => {
+  it("mutes every tab again and counts them on the badge", async () => {
+    const { tabs, session, action, deps } = setup([
+      { id: 1, muted: false },
+      { id: 2, muted: false },
+    ]);
+    session.data[TrackedList.GloballyMuted] = [1];
+    await toggleAllTabs(deps);
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2]);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], [1, 2]);
+    assert.equal(action.text, "2");
+  });
+});
+
 describe("restoreAllTabs", () => {
   it("unmutes only the tabs mute all muted, and keeps the popup for the unmuted tabs", async () => {
     const { tabs, action, deps } = setup(
@@ -72,6 +86,21 @@ describe("restoreAllTabs", () => {
     assert.equal(action.popup, MUTED_TABS_POPUP);
     assert.equal(action.title, "actionTitleListUnmuted");
     assert.equal(action.text, "");
+  });
+
+  it("empties the list and unmutes tabs that became exceptions, when every tracked tab was unmuted", async () => {
+    const { tabs, session, deps } = setup(
+      [
+        { id: 1, muted: false },
+        { id: 2, muted: true, url: "https://video.test/" },
+      ],
+      { autoMuteExclusions: ascii("video.test") },
+    );
+    session.data[TrackedList.GloballyMuted] = [1];
+    session.data[TrackedList.AutoMuted] = [2];
+    await restoreAllTabs(deps);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], []);
+    assert.deepEqual(mutedIds(tabs.tabs), []);
   });
 
   it("mutes nothing when mute all is no longer active", async () => {
@@ -106,5 +135,18 @@ describe("muteAllTabs", () => {
     const { badges, deps } = setup([{ id: 1, muted: true }]);
     await muteAllTabs(deps);
     assert.deepEqual(badges, ["", "0", ""]);
+  });
+});
+
+describe("muteOneTab", () => {
+  it("mutes and tracks one tab, and counts it on the badge", async () => {
+    const { tabs, session, badges, deps } = setup([
+      { id: 1, muted: false },
+      { id: 2, muted: false },
+    ]);
+    await muteOneTab(deps, 2);
+    assert.deepEqual(mutedIds(tabs.tabs), [2]);
+    assert.deepEqual(session.data[TrackedList.GloballyMuted], [2]);
+    assert.deepEqual(badges, ["1"]);
   });
 });

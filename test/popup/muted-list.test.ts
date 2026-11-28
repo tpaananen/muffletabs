@@ -23,7 +23,7 @@ function setup(tabList: FakeTab[], tracked: number[]) {
   const tabs = fakeTabs(tabList);
   const session = fakeStorage({ [TrackedList.GloballyMuted]: tracked });
   const onStorageChanged = fakeStorageEvents();
-  const state = { closed: 0, restoreRequests: 0, muteRequests: 0, focusedWindows: [] as number[] };
+  const state = { closed: 0, restoreRequests: 0, muteRequests: 0, focusedWindows: [] as number[], mutedTabs: [] as number[] };
   const tabsChanged = fakeEvent<() => void>();
   const deps: MutedListDeps = {
     session,
@@ -40,6 +40,13 @@ function setup(tabList: FakeTab[], tracked: number[]) {
     },
     async muteAll() {
       state.muteRequests++;
+    },
+    // What the background script does, see muteOneTab(): mute the tab and track it.
+    async muteTab(tabId) {
+      state.mutedTabs.push(tabId);
+      await tabs.update(tabId, { muted: true });
+      const ids = (session.data[TrackedList.GloballyMuted] as number[] | undefined) ?? [];
+      if (!ids.includes(tabId)) setTracked([...ids, tabId]);
     },
     close() {
       state.closed++;
@@ -65,6 +72,13 @@ const TABS: FakeTab[] = [
   { id: 4, muted: true, title: "Other window", url: "about:blank", windowId: 2 },
 ];
 
+const UNMUTED: FakeTab[] = [
+  { id: 1, muted: false, title: "Other window", windowId: 2 },
+  { id: 2, muted: true, title: "Muted by hand", windowId: 1 },
+  { id: 3, muted: false, title: "Music", url: "https://music.example/", windowId: 1 },
+  { id: 4, muted: false, title: "News", windowId: 1 },
+];
+
 describe("muted tabs popup", () => {
   beforeEach(loadPopup);
 
@@ -80,34 +94,89 @@ describe("muted tabs popup", () => {
     assert.equal(rowButton(0, PopupRowClass.Unmute)?.getAttribute("aria-label"), "popupUnmuteLabel(Music)");
   });
 
-  it("shows the heading and Unmute all for the tabs mute all muted", async () => {
+  it("shows Unmute all and the hint while a tracked tab is muted", async () => {
     const { deps } = setup(structuredClone(TABS), [1]);
     await initMutedList(deps);
-    assert.equal(byId(PopupElementId.Heading).textContent, "popupHeading");
     assert.equal(byId(PopupElementId.UnmuteAll).hidden, false);
     assert.equal(byId(PopupElementId.MuteAll).hidden, true);
+    assert.equal(byId(PopupElementId.TrackingHint).hidden, false);
+    assert.equal(byId(PopupElementId.NothingToMute).hidden, true);
     assert.equal(rowButton(0, PopupRowClass.Mute), null);
   });
 
-  it("unmutes one tab and moves focus to the next row", async () => {
-    const { tabs, deps } = setup(structuredClone(TABS), [1, 2]);
+  it("lists the tracked tabs and the other unmuted tabs together, never the untracked muted ones", async () => {
+    const { deps } = setup(structuredClone(UNMUTED), [3]);
     await initMutedList(deps);
+    assert.deepEqual(rowTitles(), ["Music", "News", "Other window"]);
+  });
+
+  it("unmutes a tracked tab and keeps its row, with Mute once Firefox reports the change", async () => {
+    const { tabs, deps, tabsChanged } = setup(structuredClone(TABS), [1, 2]);
+    await initMutedList(deps);
+    rowButton(0, PopupRowClass.Unmute)?.focus();
     rowButton(0, PopupRowClass.Unmute)?.click();
     await settle();
     assert.deepEqual(mutedIds(tabs.tabs), [2, 3, 4]);
-    assert.deepEqual(rowTitles(), ["News"]);
-    assert.equal(document.activeElement, rowButton(0, PopupRowClass.Unmute));
+
+    tabsChanged.emit();
+    await settle();
+    assert.deepEqual(rowTitles(), ["Music", "News"]);
+    assert.equal(rowButton(0, PopupRowClass.Unmute), null);
+    assert.equal(rowButton(0, PopupRowClass.Mute)?.getAttribute("aria-label"), "popupMuteLabel(Music)");
+    assert.equal(document.activeElement, rowButton(0, PopupRowClass.Action));
   });
 
-  it("moves focus to the previous row after unmuting the last one, and to Unmute all after the only one", async () => {
-    const { deps } = setup(structuredClone(TABS), [1, 2]);
+  it("mutes a tab through the background script and keeps every row, with Unmute on it", async () => {
+    const { state, deps, tabsChanged } = setup(structuredClone(UNMUTED), []);
     await initMutedList(deps);
-    rowButton(1, PopupRowClass.Unmute)?.click();
+    rowButton(0, PopupRowClass.Mute)?.focus();
+    rowButton(0, PopupRowClass.Mute)?.click();
     await settle();
-    assert.equal(document.activeElement, rowButton(0, PopupRowClass.Unmute));
-    rowButton(0, PopupRowClass.Unmute)?.click();
+    tabsChanged.emit();
     await settle();
-    assert.equal(document.activeElement, byId(PopupElementId.UnmuteAll));
+    assert.deepEqual(state.mutedTabs, [3]);
+    assert.deepEqual(rowTitles(), ["Music", "News", "Other window"]);
+    assert.ok(rowButton(0, PopupRowClass.Unmute));
+    assert.ok(rowButton(1, PopupRowClass.Mute));
+    assert.equal(document.activeElement, rowButton(0, PopupRowClass.Action));
+    assert.equal(byId(PopupElementId.UnmuteAll).hidden, false);
+  });
+
+  it("mutes a tracked tab that was unmuted again", async () => {
+    const tabList = structuredClone(TABS).map((tab) => (tab.id === 1 ? { ...tab, muted: false } : tab));
+    const { tabs, state, deps, tabsChanged } = setup(tabList, [1, 2]);
+    await initMutedList(deps);
+    rowButton(0, PopupRowClass.Mute)?.click();
+    await settle();
+    tabsChanged.emit();
+    await settle();
+    assert.deepEqual(state.mutedTabs, [1]);
+    assert.deepEqual(mutedIds(tabs.tabs), [1, 2, 3, 4]);
+    assert.deepEqual(rowTitles(), ["Music", "News"]);
+    assert.ok(rowButton(0, PopupRowClass.Unmute));
+  });
+
+  it("offers Mute all instead of Unmute all while no listed tab is muted, and sends MuteAll", async () => {
+    const tabList = structuredClone(TABS).map((tab) => ({ ...tab, muted: false }));
+    const { state, deps } = setup(tabList, [2]);
+    await initMutedList(deps);
+    assert.equal(byId(PopupElementId.UnmuteAll).hidden, true);
+    assert.equal(byId(PopupElementId.MuteAll).hidden, false);
+    byId<HTMLButtonElement>(PopupElementId.MuteAll).click();
+    await settle();
+    assert.equal(state.muteRequests, 1);
+    assert.equal(state.restoreRequests, 0);
+    assert.equal(state.closed, 1);
+  });
+
+  it("says every tab is muted, without the hint, when the list is empty", async () => {
+    const { deps } = setup([{ id: 1, muted: true, title: "Only", windowId: 1 }], []);
+    await initMutedList(deps);
+    assert.deepEqual(rowTitles(), []);
+    assert.equal(byId(PopupElementId.NothingToMute).hidden, false);
+    assert.equal(byId(PopupElementId.MuteAll).hidden, true);
+    assert.equal(byId(PopupElementId.UnmuteAll).hidden, true);
+    assert.equal(byId(PopupElementId.TrackingHint).hidden, true);
   });
 
   it("shows the address of a tab without a title", async () => {
@@ -146,18 +215,13 @@ describe("muted tabs popup", () => {
   });
 
   it("follows the list as the background script changes it, keeping focus on the same tab", async () => {
-    const { state, deps, setTracked } = setup(structuredClone(TABS), [1, 2]);
+    const { deps, setTracked } = setup(structuredClone(TABS), [1, 2]);
     await initMutedList(deps);
     rowButton(1, PopupRowClass.Unmute)?.focus();
     setTracked([2]);
     await settle();
     assert.deepEqual(rowTitles(), ["News"]);
     assert.equal(document.activeElement, rowButton(0, PopupRowClass.Unmute));
-
-    setTracked([]);
-    await settle();
-    assert.equal(state.closed, 0);
-    assert.equal(byId(PopupElementId.Heading).textContent, "popupHeadingUnmuted");
   });
 
   it("ignores other storage changes", async () => {
@@ -168,6 +232,15 @@ describe("muted tabs popup", () => {
     onStorageChanged.emit({ [TrackedList.GloballyMuted]: { newValue: [] } }, "local");
     await settle();
     assert.deepEqual(rowTitles(), ["Music"]);
+  });
+
+  it("follows tabs that open", async () => {
+    const { tabs, deps, tabsChanged } = setup(structuredClone(UNMUTED), []);
+    await initMutedList(deps);
+    tabs.tabs.push({ id: 5, muted: false, title: "New", windowId: 2 });
+    tabsChanged.emit();
+    await settle();
+    assert.deepEqual(rowTitles(), ["Music", "News", "Other window", "New"]);
   });
 
   it("switches to a tab and its window when its row is clicked", async () => {
@@ -188,92 +261,6 @@ describe("muted tabs popup", () => {
     await settle();
     assert.equal(state.restoreRequests, 1);
     assert.equal(state.closed, 1);
-  });
-});
-
-describe("unmuted tabs popup", () => {
-  beforeEach(loadPopup);
-
-  const UNMUTED: FakeTab[] = [
-    { id: 1, muted: false, title: "Other window", windowId: 2 },
-    { id: 2, muted: true, title: "Muted by hand", windowId: 1 },
-    { id: 3, muted: false, title: "Music", url: "https://music.example/", windowId: 1 },
-    { id: 4, muted: false, title: "News", windowId: 1 },
-  ];
-
-  it("lists the unmuted tabs in tab strip order while mute all is not active", async () => {
-    const { deps } = setup(structuredClone(UNMUTED), []);
-    await initMutedList(deps);
-    assert.deepEqual(rowTitles(), ["Music", "News", "Other window"]);
-    assert.equal(byId(PopupElementId.Heading).textContent, "popupHeadingUnmuted");
-    assert.equal(byId(PopupElementId.MuteAll).hidden, false);
-    assert.equal(byId(PopupElementId.UnmuteAll).hidden, true);
-    assert.equal(byId(PopupElementId.NothingToMute).hidden, true);
-    assert.equal(rowButton(0, PopupRowClass.Unmute), null);
-    assert.equal(rowButton(0, PopupRowClass.Mute)?.getAttribute("aria-label"), "popupMuteLabel(Music)");
-  });
-
-  it("lists the unmuted tabs when every tab mute all muted has closed", async () => {
-    const { tabs, deps } = setup(structuredClone(UNMUTED), [9]);
-    tabs.closed.add(9);
-    await initMutedList(deps);
-    assert.deepEqual(rowTitles(), ["Music", "News", "Other window"]);
-  });
-
-  it("mutes one tab, moves focus to the next row and follows the tab change", async () => {
-    const { tabs, deps, tabsChanged } = setup(structuredClone(UNMUTED), []);
-    await initMutedList(deps);
-    rowButton(0, PopupRowClass.Mute)?.click();
-    await settle();
-    assert.deepEqual(mutedIds(tabs.tabs), [2, 3]);
-    assert.deepEqual(rowTitles(), ["News", "Other window"]);
-    assert.equal(document.activeElement, rowButton(0, PopupRowClass.Mute));
-
-    tabsChanged.emit();
-    await settle();
-    assert.deepEqual(rowTitles(), ["News", "Other window"]);
-    assert.equal(document.activeElement, rowButton(0, PopupRowClass.Mute));
-  });
-
-  it("moves focus to Mute all after muting the only tab, then says every tab is muted", async () => {
-    const { deps, tabsChanged } = setup([{ id: 1, muted: false, title: "Only", windowId: 1 }], []);
-    await initMutedList(deps);
-    rowButton(0, PopupRowClass.Mute)?.click();
-    await settle();
-    assert.equal(document.activeElement, byId(PopupElementId.MuteAll));
-
-    tabsChanged.emit();
-    await settle();
-    assert.deepEqual(rowTitles(), []);
-    assert.equal(byId(PopupElementId.NothingToMute).hidden, false);
-    assert.equal(byId(PopupElementId.MuteAll).hidden, true);
-  });
-
-  it("follows tabs that open", async () => {
-    const { tabs, deps, tabsChanged } = setup(structuredClone(UNMUTED), []);
-    await initMutedList(deps);
-    tabs.tabs.push({ id: 5, muted: false, title: "New", windowId: 2 });
-    tabsChanged.emit();
-    await settle();
-    assert.deepEqual(rowTitles(), ["Music", "News", "Other window", "New"]);
-  });
-
-  it("asks the background script to mute all, then closes", async () => {
-    const { state, deps } = setup(structuredClone(UNMUTED), []);
-    await initMutedList(deps);
-    byId<HTMLButtonElement>(PopupElementId.MuteAll).click();
-    await settle();
-    assert.equal(state.muteRequests, 1);
-    assert.equal(state.closed, 1);
-  });
-
-  it("switches to the list of tabs mute all muted once it is active", async () => {
-    const { deps, setTracked } = setup(structuredClone(UNMUTED), []);
-    await initMutedList(deps);
-    setTracked([3]);
-    await settle();
-    assert.deepEqual(rowTitles(), ["Music"]);
-    assert.equal(byId(PopupElementId.Heading).textContent, "popupHeading");
   });
 });
 

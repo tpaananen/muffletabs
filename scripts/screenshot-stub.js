@@ -21,12 +21,20 @@
   };
   /** A manifest text such as "__MSG_commandToggleAllTabs__", translated. */
   const manifestText = (text) => text.replace(/__MSG_(\w+)__/, (_, name) => getMessage(name));
-  /** The tabs "mute all" muted, listed by the popup. */
+  const muted = { muted: true };
+  /** The tabs "mute all" tracks, listed by the popup; the radio was unmuted from the list, so it stays in it. */
   const mutedTabs = [
-    { id: 11, windowId: 1, index: 0, title: "Live: City marathon coverage", url: "https://news.example/live" },
-    { id: 12, windowId: 1, index: 2, title: "Lo-fi radio for studying", url: "https://radio.example.com/lofi" },
-    { id: 13, windowId: 1, index: 3, title: "Product launch keynote", url: "https://video.example.org/watch?v=keynote" },
-    { id: 14, windowId: 2, index: 0, title: "Weather radar", url: "https://weather.example.net/radar" },
+    { id: 11, windowId: 1, index: 0, title: "Live: City marathon coverage", url: "https://news.example/live", mutedInfo: muted },
+    {
+      id: 12,
+      windowId: 1,
+      index: 2,
+      title: "Lo-fi radio for studying",
+      url: "https://radio.example.com/lofi",
+      mutedInfo: { muted: false },
+    },
+    { id: 13, windowId: 1, index: 3, title: "Product launch keynote", url: "https://video.example.org/watch?v=keynote", mutedInfo: muted },
+    { id: 14, windowId: 2, index: 0, title: "Weather radar", url: "https://weather.example.net/radar", mutedInfo: muted },
   ];
 
   globalThis.browser = {

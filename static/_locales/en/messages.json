@@ -20,20 +20,20 @@
     "description": "Toolbar button tooltip; $1 is the number of tabs"
   },
   "actionTitleList": {
-    "message": "Show the $1 tabs muted by this button",
-    "description": "Toolbar button tooltip while clicking it opens the list of muted tabs; $1 is the number of tabs"
+    "message": "Show the Muffle-tracked tabs, $1 of them muted",
+    "description": "Toolbar button tooltip while clicking it opens the list of tabs it tracks (see popupHeading); $1 is how many of them are muted"
   },
   "actionTitleListUnmuted": {
     "message": "Show the unmuted tabs, to mute one or all of them",
     "description": "Toolbar button tooltip while clicking it opens the list of unmuted tabs"
   },
   "popupHeading": {
-    "message": "Muted tabs",
-    "description": "Heading of the toolbar button's list of the tabs it muted"
+    "message": "Muffle-tracked tabs",
+    "description": "Heading of the toolbar button's list: the tabs it muted and still tracks, muted or unmuted from the list, and the other unmuted tabs; a tab leaves it when anything other than this add-on mutes it, such as the tab's speaker icon or another add-on; unmuting it, however done, keeps it"
   },
-  "popupHeadingUnmuted": {
-    "message": "Unmuted tabs",
-    "description": "Heading of the toolbar button's list of the tabs that are not muted, shown while it has muted none"
+  "popupTrackingHint": {
+    "message": "Shows unmuted tabs and ones muted here; muting a tab elsewhere removes it.",
+    "description": "Secondary line under popupHeading: which tabs the list shows, and that muting a tab anywhere but this list, such as with its speaker icon or another add-on, takes it off the list"
   },
   "popupMute": {
     "message": "Mute",
@@ -45,11 +45,11 @@
   },
   "popupMuteAll": {
     "message": "Mute all unmuted tabs",
-    "description": "Button above the toolbar button's list of unmuted tabs; the toolbar button can unmute them again"
+    "description": "Button above the toolbar button's list (popupHeading) while none of its tabs is muted; the toolbar button can unmute them again"
   },
   "popupNothingToMute": {
     "message": "All tabs are already muted.",
-    "description": "Shown instead of the list of unmuted tabs when there are none"
+    "description": "Shown instead of the toolbar button's list when it has no tabs: none is tracked and every tab is muted"
   },
   "popupSwitchToTab": {
     "message": "Switch to this tab",
@@ -65,7 +65,7 @@
   },
   "popupUnmuteAll": {
     "message": "Unmute all",
-    "description": "Button under the toolbar button's list of muted tabs"
+    "description": "Button above the toolbar button's list of tracked tabs (popupHeading); it unmutes them and empties the list"
   },
   "tabMenuMuteAll": {
     "message": "Mute all tabs",

@@ -20,13 +20,14 @@ import { type BadgeDeps, refreshBadge } from "../lib/badge.ts";
 import { Command } from "../lib/commands.ts";
 import type { GlobalMuteDeps } from "../lib/global-mute.ts";
 import { LogContext, logError } from "../lib/log.ts";
-import { isRuntimeMessage, RuntimeRequest } from "../lib/runtime-requests.ts";
+import { isRuntimeMessage, isTabMessage, RuntimeRequest } from "../lib/runtime-requests.ts";
+import { createCoalescedTask } from "../lib/serial-task-queue.ts";
 import { settingsStorage } from "../lib/settings-storage.ts";
 import { applyShortcutDefault, handleShortcutChanged, type ShortcutToggleDeps } from "../lib/shortcut-toggle.ts";
-import { handleTabUpdated } from "../lib/tab-events.ts";
+import { handleTabUpdated, type TabEventsDeps } from "../lib/tab-events.ts";
 import { tabMenuChanged } from "../lib/tab-menu.ts";
 import { enqueue, forgetTab } from "../lib/tracked-tabs.ts";
-import { type MuteAllDeps, muteAllTabs, restoreAllTabs, toggleAllTabs } from "./mute-all.ts";
+import { type MuteAllDeps, muteAllTabs, muteOneTab, restoreAllTabs, toggleAllTabs } from "./mute-all.ts";
 import { clickTabMenu, createTabMenu, followActiveTab, showTabMenu, type TabMenuDeps, updateTabMenu } from "./tab-menu.ts";
 
 // ── What each part is given ──────────────────────────────────────────────────────────────────────────
@@ -37,8 +38,9 @@ const settings = settingsStorage(local, sync);
 const getMessage = (name: string, substitutions?: string | string[]) => browser.i18n.getMessage(name, substitutions);
 
 const autoMuteDeps: AutoMuteDeps = { tabs: browser.tabs, settings, local, session };
+const tabEventsDeps: TabEventsDeps = { ...autoMuteDeps, extensionId: browser.runtime.id };
 const globalMuteDeps: GlobalMuteDeps = { tabs: browser.tabs, session };
-const badgeDeps: BadgeDeps = { action: browser.action, permissions: browser.permissions, session, getMessage };
+const badgeDeps: BadgeDeps = { action: browser.action, tabs: browser.tabs, permissions: browser.permissions, session, getMessage };
 const muteAllDeps: MuteAllDeps = { globalMute: globalMuteDeps, autoMute: autoMuteDeps, badge: badgeDeps };
 const shortcutDeps: ShortcutToggleDeps = { commands: browser.commands, local };
 const tabMenuDeps: TabMenuDeps = {
@@ -77,14 +79,17 @@ browser.action.onClicked.addListener(() => {
   toggleAllTabs(muteAllDeps).catch(logError(LogContext.ToggleAllTabs));
 });
 
-// "Mute all" and "Unmute all" in the popup. The popup mutes and unmutes single tabs itself; tabs.onUpdated
-// below then forgets the ones "mute all" muted.
+// "Mute all", "Unmute all" and Mute for a tab that is not tracked yet, in the popup. The popup mutes and unmutes
+// tracked tabs itself; they stay tracked, as tabs.onUpdated below only forgets tabs muted by others.
 browser.runtime.onMessage.addListener((message: unknown) => {
   if (isRuntimeMessage(message, RuntimeRequest.RestoreAll)) {
     return restoreAllTabs(muteAllDeps).catch(logError(LogContext.RestoreAllTabs));
   }
   if (isRuntimeMessage(message, RuntimeRequest.MuteAll)) {
     return muteAllTabs(muteAllDeps).catch(logError(LogContext.MuteAllTabs));
+  }
+  if (isTabMessage(message, RuntimeRequest.MuteTab)) {
+    return muteOneTab(muteAllDeps, message.tabId).catch(logError(LogContext.MuteTab));
   }
   return undefined;
 });
@@ -109,9 +114,15 @@ browser.menus.onShown.addListener((info, tab) => {
 // ── 3. Tabs open, change, close or are switched to ───────────────────────────────────────────────────
 
 // macOS: the website items of the tab menu follow the active tab, and the container items every tab in the
-// window, see followActiveTab(). `closedTabId` is a tab that is closing, which Firefox may still list.
+// window, see followActiveTab(). `closedTabId` is a tab that is closing, which Firefox may still list. Bursts of
+// events, such as "mute all" muting every tab or several tabs closing at once, update the menu once more rather
+// than once per event, leaving out every tab that closed meanwhile. The joined calls share one promise, so a
+// failure is caught and logged once, inside the task.
+const followActiveTabCoalesced = createCoalescedTask((closedTabIds: readonly number[]) =>
+  followActiveTab(tabMenuDeps, closedTabIds).catch(logError(LogContext.FollowActiveTab)),
+);
 const onActiveTabChanged = (closedTabId?: number) => {
-  followActiveTab(tabMenuDeps, closedTabId).catch(logError(LogContext.FollowActiveTab));
+  void followActiveTabCoalesced(closedTabId);
 };
 
 browser.tabs.onCreated.addListener((tab) => {
@@ -121,11 +132,12 @@ browser.tabs.onCreated.addListener((tab) => {
 
 browser.tabs.onUpdated.addListener(
   (tabId, changeInfo, tab) => {
-    handleTabUpdated(autoMuteDeps, tabId, changeInfo, tab)
+    handleTabUpdated(tabEventsDeps, tabId, changeInfo, tab)
       .then(() => (changeInfo.mutedInfo ? refreshBadge(badgeDeps) : undefined))
       .catch(logError(LogContext.TabUpdate));
-    // macOS: the website item of the tab menu follows the active tab's address, see followActiveTab().
-    if (changeInfo.url && tab.active) onActiveTabChanged();
+    // macOS: the website item of the tab menu follows the active tab's address, and the "unmute all" item counts
+    // the tracked tabs that are muted, see followActiveTab().
+    if ((changeInfo.url && tab.active) || changeInfo.mutedInfo) onActiveTabChanged();
   },
   { properties: ["mutedInfo", "url"] },
 );

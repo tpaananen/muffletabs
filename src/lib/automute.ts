@@ -23,6 +23,8 @@ export interface AutoMuteDeps {
     update(tabId: number, updateProperties: { muted: boolean }): Promise<unknown>;
     /** The address is only reported with the optional "tabs" permission. */
     get(tabId: number): Promise<TabPlace>;
+    /** Finds the muted tabs, to tell whether "mute all" is active. */
+    query(queryInfo: { muted: boolean }): Promise<{ id?: number }[]>;
   };
   /** Where settings live, see settings-storage.ts. */
   settings: StorageArea;
@@ -100,7 +102,7 @@ export function autoMuteNewTab(deps: AutoMuteDeps, tab: NewTab): Promise<void> {
     });
     if (!shouldAutoMute(tab, settings)) return;
     const containers = await readContainers(deps);
-    if (isAutoMuteLifted(tab, settings, containers) && !(await isGlobalMuteActive(deps.session))) return;
+    if (isAutoMuteLifted(tab, settings, containers) && !(await isGlobalMuteActive(deps.session, deps.tabs))) return;
     await deps.tabs.update(tab.id, { muted: true });
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
     await writeTabIds(deps.session, TrackedList.AutoMuted, [...tracked, tab.id]);
@@ -114,7 +116,7 @@ export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, tab: TabPlac
     if (!tracked.includes(tabId)) return;
     const [settings, containers] = await Promise.all([getSettings(deps.settings), getContainerExclusions(deps.local)]);
     if (!isAutoMuteLifted(tab, settings, containers)) return;
-    if (await isGlobalMuteActive(deps.session)) return;
+    if (await isGlobalMuteActive(deps.session, deps.tabs)) return;
     await writeTabIds(
       deps.session,
       TrackedList.AutoMuted,
@@ -132,7 +134,7 @@ export function unmuteIfExcluded(deps: AutoMuteDeps, tabId: number, tab: TabPlac
  */
 export function recheckExclusions(deps: AutoMuteDeps): Promise<void> {
   return enqueue(async () => {
-    if (await isGlobalMuteActive(deps.session)) return;
+    if (await isGlobalMuteActive(deps.session, deps.tabs)) return;
     const tracked = await readTabIds(deps.session, TrackedList.AutoMuted);
     if (tracked.length === 0) return;
 

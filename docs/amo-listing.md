@@ -40,7 +40,7 @@ Muffle Tabs mutes every new tab as it opens, so a video that starts playing on a
 **Mute everything with one click**
 
 - The toolbar button mutes every tab. Click again to unmute only the tabs it muted.
-- The button shows how many tabs it will restore. With tab access, it opens a list instead: the tabs it muted, to unmute one or all, or else the unmuted tabs, to mute one or all. The icon on the options page opens that list too.
+- The button shows how many of its tabs are muted. With tab access it opens a list of the "Muffle-tracked tabs": the tabs it muted and every other unmuted tab. Mute or unmute them one by one and they stay listed; a tab you mute there is tracked too. "Unmute all" unmutes them and clears the list. Unmuting a tab with Firefox's own controls keeps it listed; muting one with them takes it off the list. When none of them is muted, the next press mutes all tabs again. The icon on the options page opens that list too.
 - Alt+Shift+K mutes or restores all tabs.
 - Right-click any tab and choose Muffle Tabs → "Mute all tabs" or "Unmute all tabs".
 

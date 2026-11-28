@@ -139,6 +139,14 @@ describe("autoMuteNewTab", () => {
     assert.deepEqual(mutedIds(tabs.tabs), []);
   });
 
+  it("leaves an excluded tab unmuted while every tab mute all tracks is unmuted", async () => {
+    const { tabs, session, deps } = setup(["*.video.test"], [{ id: 1, muted: false }]);
+    session.data[TrackedList.GloballyMuted] = [1];
+    tabs.tabs.push({ id: 2, muted: false, url: "https://video.test/" });
+    await autoMuteNewTab(deps, { id: 2, incognito: false, url: "https://video.test/" });
+    assert.deepEqual(mutedIds(tabs.tabs), []);
+  });
+
   it("applies exclusions to private tabs by default", async () => {
     const { tabs, deps } = setup();
     await autoMuteNewTab(deps, { id: 1, incognito: true, url: "https://video.test/" });

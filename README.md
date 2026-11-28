@@ -19,11 +19,16 @@ toolbar button mutes every tab, and the next unmutes only those it muted.
   once open, so the container items follow every tab in the window rather than the right-clicked one.
 - **Mute or unmute all tabs**: `Alt+Shift+K`, the toolbar button, or "Mute all tabs" and "Unmute all tabs" in
   the tab menu. The first press mutes every unmuted tab;
-  the second unmutes only the tabs it muted. While active, the button shows how many tabs will be restored.
-  With tab access, the button opens a list instead: of the tabs it muted, to unmute one or all of them, or
-  otherwise of the unmuted tabs, to mute one or all of them. The add-on's icon on the options page opens it too.
+  the second unmutes only the tabs it muted. While active, the button shows how many of its tabs are muted.
+  With tab access, the button opens a list instead, the "Muffle-tracked tabs": the tabs it muted, muted or not,
+  and every other unmuted tab. Muting or unmuting a tab there only changes its button; a tab you mute there joins
+  the tabs it tracks. Unmuting a tab with Firefox's own controls, such as the tab's speaker icon, keeps it listed
+  too; muting one with them removes it from the list. "Unmute all" unmutes the tracked tabs and empties the list.
+  When none of them is muted, there is nothing to restore: the next press mutes all tabs again, and the list
+  offers "Mute all unmuted tabs" instead of "Unmute all". The add-on's icon on the options page opens the list
+  too.
 
-  <img src="docs/screenshots/popup-light.png" width="384" alt="The toolbar button's list, headed &quot;Muted tabs&quot;, with an Unmute all button and four muted tabs, each with its title, website icon and name, and an Unmute button">
+  <img src="docs/screenshots/popup-light.png" width="384" alt="The toolbar button's list, headed &quot;Muffle-tracked tabs&quot; with a hint on which tabs it shows and that muting a tab elsewhere removes it, an Unmute all button and four tabs, each with its title, website icon and name: three muted ones with an Unmute button, and one unmuted from the list with a Mute button">
 
 Keyboard shortcuts are off after install. They can be turned on and changed on the options page, or under
 *about:addons → ⚙ → Manage Extension Shortcuts*. To mute only the current tab, use Firefox's own shortcut, `Ctrl+M` by default.

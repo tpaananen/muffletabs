@@ -8,12 +8,11 @@
   </head>
   <body>
     <!-- Shown by the toolbar button while tab titles are readable, see refreshBadge(). It lists the tabs "mute all"
-         muted while it is active, else the unmuted tabs; see muted-list.ts. -->
+         tracks and every other unmuted tab; see muted-list.ts. -->
     <header>
-      <!-- Filled by the script, as it depends on which tabs the list shows. -->
       <span class="heading">
         <img src="../icons/icon.svg" alt="" class="heading-icon" />
-        <h1 id="popupHeading"></h1>
+        <h1 id="popupHeading" data-i18n="popupHeading"></h1>
       </span>
       <!-- Icon buttons: their names come from data-i18n-aria-label and show as tooltips via data-i18n-title. -->
       <button type="button" id="unmuteAll" class="icon-button" data-i18n-aria-label="popupUnmuteAll" data-i18n-title="popupUnmuteAll">
@@ -51,6 +50,8 @@
         </svg>
       </button>
     </header>
+    <!-- How a tab leaves the list; muted-list.ts hides it while the list is empty. -->
+    <p id="trackingHint" class="subheading" data-i18n="popupTrackingHint" hidden></p>
     <p id="nothingToMute" class="empty-note" data-i18n="popupNothingToMute" hidden></p>
     <ul id="mutedTabs" aria-labelledby="popupHeading"></ul>
 
@@ -63,16 +64,16 @@
             <span class="tab-host"></span>
           </span>
         </button>
-        <!-- Unmute or Mute: createRow() keeps the one for the list's mode and sets its accessible name, with the
+        <!-- Unmute or Mute: createRow() keeps the one for the tab's state and sets its accessible name, with the
              tab's title. -->
-        <button type="button" class="tab-unmute icon-button" data-i18n-title="popupUnmute">
+        <button type="button" class="tab-unmute tab-action icon-button" data-i18n-title="popupUnmute">
           <!-- A muted speaker: the state of the tab this button unmutes. -->
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />
             <path d="M10.5 6l4 4M14.5 6l-4 4" class="icon-stroke" />
           </svg>
         </button>
-        <button type="button" class="tab-mute icon-button" data-i18n-title="popupMute">
+        <button type="button" class="tab-mute tab-action icon-button" data-i18n-title="popupMute">
           <!-- A speaker playing sound: the state of the tab this button mutes. -->
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M1 5.5h3L8 2v12L4 10.5H1z" class="icon-fill" />

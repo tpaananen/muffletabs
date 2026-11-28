@@ -61,8 +61,6 @@ export const MessageId = {
   PopupSwitchToTab: "popupSwitchToTab",
   PopupUnmuteLabel: "popupUnmuteLabel",
   PopupMuteLabel: "popupMuteLabel",
-  PopupHeading: "popupHeading",
-  PopupHeadingUnmuted: "popupHeadingUnmuted",
 } as const;
 
 export type MessageId = ValueOf<typeof MessageId>;

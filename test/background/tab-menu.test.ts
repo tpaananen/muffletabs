@@ -86,7 +86,7 @@ function setup({ os = "linux", hasTabs = true, denyRequest = false, settings = {
     muteAll: {
       globalMute: { tabs: fake, session },
       autoMute: { tabs: fake, settings: sync, local, session },
-      badge: { action, permissions: fakeTabsPermission(hasTabs), session, getMessage: (name) => name },
+      badge: { action, tabs: fake, permissions: fakeTabsPermission(hasTabs), session, getMessage: (name) => name },
       nothingToMuteMs: 0,
     },
   };
@@ -226,8 +226,15 @@ describe("updateTabMenu", () => {
   });
 
   it('lets "unmute all" be clicked instead of "mute all" while mute all is active', async () => {
-    const { menus, session, deps } = setup({ tabs: [{ id: 1, muted: false, active: true }], existing: allShown });
-    session.data[TrackedList.GloballyMuted] = [1, 2];
+    const tabs = [
+      { id: 1, muted: false, active: true },
+      { id: 2, muted: true },
+      { id: 3, muted: true },
+      { id: 4, muted: false },
+    ];
+    const { menus, session, deps } = setup({ tabs, existing: allShown });
+    // Tab 4 is tracked but was unmuted from the toolbar button's list: it is not counted.
+    session.data[TrackedList.GloballyMuted] = [2, 3, 4];
     await updateTabMenu(deps);
     assert.deepEqual(state(menus.items), { ...menu(shown, shown, disabled), [MUTE_ALL_MENU_ID]: disabled, [UNMUTE_ALL_MENU_ID]: shown });
     assert.equal(menus.items[UNMUTE_ALL_MENU_ID]?.title, `${MessageId.TabMenuUnmuteAllCount}:2`);
@@ -402,7 +409,19 @@ describe("followActiveTab", () => {
       { id: 2, muted: false, cookieStoreId: work },
     ];
     const { menus, deps } = setup({ os: "mac", tabs: windowTabs, existing: allShown });
-    await followActiveTab(deps, 2);
+    await followActiveTab(deps, [2]);
+    assert.deepEqual(state(menus.items), menu(shown, shown, disabled));
+    assert.equal(menus.items[CONTAINER_ALLOW_MENU_ID]?.title, MessageId.TabMenuAllowContainerNoContainerTabs);
+  });
+
+  it("leaves out every tab of a burst that closed together on macOS", async () => {
+    const windowTabs: FakeTab[] = [
+      { id: 1, muted: false, active: true, url: "https://example.com/" },
+      { id: 2, muted: false, cookieStoreId: work },
+      { id: 3, muted: false, cookieStoreId: work },
+    ];
+    const { menus, deps } = setup({ os: "mac", tabs: windowTabs, existing: allShown });
+    await followActiveTab(deps, [2, 3]);
     assert.deepEqual(state(menus.items), menu(shown, shown, disabled));
     assert.equal(menus.items[CONTAINER_ALLOW_MENU_ID]?.title, MessageId.TabMenuAllowContainerNoContainerTabs);
   });

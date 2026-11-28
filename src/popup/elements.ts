@@ -5,6 +5,7 @@
 
 export const PopupElementId = {
   Heading: "popupHeading",
+  TrackingHint: "trackingHint",
   MutedTabs: "mutedTabs",
   MutedTabRow: "mutedTabRow",
   UnmuteAll: "unmuteAll",
@@ -21,4 +22,6 @@ export const PopupRowClass = {
   Host: "tab-host",
   Unmute: "tab-unmute",
   Mute: "tab-mute",
+  /** Both the Unmute and the Mute button: the row's one button that acts on its tab. */
+  Action: "tab-action",
 } as const;

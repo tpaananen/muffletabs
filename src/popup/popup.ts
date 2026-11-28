@@ -22,6 +22,7 @@ initMutedList({
   windows: browser.windows,
   restoreAll: () => browser.runtime.sendMessage({ type: RuntimeRequest.RestoreAll }),
   muteAll: () => browser.runtime.sendMessage({ type: RuntimeRequest.MuteAll }),
+  muteTab: (tabId) => browser.runtime.sendMessage({ type: RuntimeRequest.MuteTab, tabId }),
   close: () => window.close(),
   t,
 }).catch(logError(LogContext.RenderPopup));
